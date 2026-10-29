@@ -22,17 +22,17 @@ export const CashDeskPanel: React.FC<Props> = ({ pollMs, now, showToast, onPrint
   const [paid, setPaid] = useState<OpVisit | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
+  const [stuckFailed, setStuckFailed] = useState(false);
 
+  // The two lists settle on their own: a failure of one must not hide the other.
   const load = useCallback(
     () =>
-      Promise.all([receptionService.visits({ status: 'awaiting-cash' }), receptionService.visits({ status: 'needs-attention' })]).then(
-        ([waiting, attention]) => {
-          setVisits(waiting);
-          setStuck(attention);
-          setFailed(false);
-        },
-        () => setFailed(true)
-      ),
+      Promise.allSettled([receptionService.visits({ status: 'awaiting-cash' }), receptionService.visits({ status: 'needs-attention' })]).then(([waiting, attention]) => {
+        if (waiting.status === 'fulfilled') setVisits(waiting.value);
+        setFailed(waiting.status === 'rejected');
+        if (attention.status === 'fulfilled') setStuck(attention.value);
+        setStuckFailed(attention.status === 'rejected');
+      }),
     []
   );
 
@@ -74,13 +74,13 @@ export const CashDeskPanel: React.FC<Props> = ({ pollMs, now, showToast, onPrint
   };
 
   return (
-    <div className="medios-card" style={{ padding: 14, display: 'flex', flexDirection: 'column', gap: 10 }}>
+    <div className="medios-card" style={{ padding: visits && !visits.length && !paid && !stuck.length ? '10px 14px' : 14, display: 'flex', flexDirection: 'column', gap: 8 }}>
       <h3 style={{ fontSize: 'var(--fs-h3)', fontWeight: 700, display: 'flex', alignItems: 'center', gap: 8 }}>
         <Banknote size={18} color="var(--blue-text)" />
         Cash at the counter
         {!!visits?.length && (
           <span className="badge-pill" style={{ backgroundColor: 'var(--orange-light)', color: 'var(--orange-dark)' }}>
-            {visits.length}
+            {visits.length} waiting to pay
           </span>
         )}
       </h3>
@@ -143,9 +143,10 @@ export const CashDeskPanel: React.FC<Props> = ({ pollMs, now, showToast, onPrint
           </div>
         );
       })}
-      {visits && !visits.length && <p style={{ fontSize: 'var(--fs-sm)', color: 'var(--text-muted)', padding: '2px 0' }}>No one is waiting to pay cash.</p>}
+      {visits && !visits.length && <p style={{ fontSize: 'var(--fs-sm)', color: 'var(--text-muted)' }}>No one is waiting to pay cash.</p>}
       {!visits && !failed && <p style={{ fontSize: 'var(--fs-sm)', color: 'var(--text-muted)' }}>Loading…</p>}
 
+      {stuckFailed && <p style={{ fontSize: 'var(--fs-xs)', color: 'var(--red-dark)' }}>The needs-attention list is not updating.</p>}
       {stuck.length > 0 && (
         <div style={{ borderTop: '1px solid var(--border-subtle)', paddingTop: 10, display: 'flex', flexDirection: 'column', gap: 6 }}>
           <div style={{ fontSize: 'var(--fs-sm)', fontWeight: 700, display: 'flex', alignItems: 'center', gap: 6, color: 'var(--orange-dark)' }}>

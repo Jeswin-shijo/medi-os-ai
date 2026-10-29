@@ -280,8 +280,8 @@ export const QueueScreen: React.FC = () => {
       )}
 
       {tab === 'Queue' && (
-        <div className="split" style={{ ...split('380px'), gap: 12, alignItems: 'start' }}>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 12, minWidth: 0 }}>
+        <div className="split queue-split" style={{ ...split('380px'), gap: 12, alignItems: 'start' }}>
+          <div className="qs-main" style={{ display: 'flex', flexDirection: 'column', gap: 12, minWidth: 0 }}>
             <NowServing
               room={room}
               current={current}
@@ -438,31 +438,35 @@ export const QueueScreen: React.FC = () => {
           </div>
 
           {canOperate ? (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 12, minWidth: 0 }}>
-            {hasCashDesk && (
-              <CashDeskPanel
-                pollMs={POLL_MS}
-                now={now}
-                showToast={showToast}
-                onPrint={(visit) => printTokenSlip(slipForVisit(visit, hospitalName))}
-                onChanged={loadBoard}
-              />
-            )}
-            <CheckInPanel
-              doctors={doctors}
-              defaultDoctorId={doctorDefault(doctors, user, defaultDoctorId)}
-              appointments={appointments}
-              patients={patients}
-              heldBy={heldBy}
-              busy={busy}
-              lastIssued={lastIssued}
-              onIssue={issue}
-              onPrint={(t) => printTokenSlip(slipFor(t, hospitalName))}
-              onCards={(patient) => setCardDialog({ patient })}
-            />
-            </div>
+            <>
+              {hasCashDesk && (
+                <div className="qs-cash">
+                  <CashDeskPanel
+                    pollMs={POLL_MS}
+                    now={now}
+                    showToast={showToast}
+                    onPrint={(visit) => printTokenSlip(slipForVisit(visit, hospitalName))}
+                    onChanged={loadBoard}
+                  />
+                </div>
+              )}
+              <div className="qs-side">
+                <CheckInPanel
+                  doctors={doctors}
+                  defaultDoctorId={doctorDefault(doctors, user, defaultDoctorId)}
+                  appointments={appointments}
+                  patients={patients}
+                  heldBy={heldBy}
+                  busy={busy}
+                  lastIssued={lastIssued}
+                  onIssue={issue}
+                  onPrint={(t) => printTokenSlip(slipFor(t, hospitalName))}
+                  onCards={(patient) => setCardDialog({ patient })}
+                />
+              </div>
+            </>
           ) : (
-            <div className="medios-card" style={{ padding: 18, fontSize: 'var(--fs-sm)', color: 'var(--text-secondary)' }}>
+            <div className="medios-card qs-side" style={{ padding: 18, fontSize: 'var(--fs-sm)', color: 'var(--text-secondary)' }}>
               The front desk, nurses and doctors check patients in and call tokens. You can follow the queue here.
             </div>
           )}
