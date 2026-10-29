@@ -12,7 +12,7 @@ const POLL_MS = 10_000;
 
 const readCode = () => decodeURIComponent(window.location.hash.replace(/^#/, '')).trim();
 
-const roomText = (room: string) => (/^room\b/i.test(room) ? room : `Room ${room}`);
+const roomText = (room: string) => (/\broom\b/i.test(room) ? room : `Room ${room}`);
 
 type Load =
   | { kind: 'loading' }

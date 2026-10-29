@@ -212,9 +212,17 @@
   flex: 1;
   min-height: 0;
   overflow: hidden;
+  /* Rows that do not fit wrap into a hidden second column, so a row is never cut in half. */
+  display: flex;
+  flex-direction: column;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  column-gap: 4vw;
 }
 
 .qd-next li {
+  box-sizing: border-box;
+  width: 100%;
   display: flex;
   align-items: center;
   gap: 1vw;
