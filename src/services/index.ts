@@ -31,7 +31,13 @@ import {
   QueueSettings,
   QueueDisplayDevice,
   QueueDeviceKind,
-  PatientCard
+  PatientCard,
+  Department,
+  OpDoctor,
+  OpSession,
+  ReceptionSettings,
+  OpVisit,
+  OpVisitFilter
 } from '../types';
 import { api, refreshSession, session, SessionPayload } from './api';
 import { displayDate, displayTime } from '../utils/clinicDate';
@@ -252,7 +258,8 @@ export const settingsService = {
   /** The API merges each section sent over the stored one. */
   saveSettings: (settings: Partial<SettingsState>) => api<SettingsState>('/settings', { method: 'PUT', body: settings }),
   saveCallAgent: (callAgent: Partial<CallAgentSettings>) => api<SettingsState>('/settings', { method: 'PUT', body: { callAgent } }),
-  saveQueue: (queue: Partial<QueueSettings>) => api<SettingsState>('/settings', { method: 'PUT', body: { queue } })
+  saveQueue: (queue: Partial<QueueSettings>) => api<SettingsState>('/settings', { method: 'PUT', body: { queue } }),
+  saveReception: (reception: Partial<ReceptionSettings>) => api<SettingsState>('/settings', { method: 'PUT', body: { reception } })
 };
 
 // AI Call Agent: the backend places calls through a voice provider and applies each
@@ -287,6 +294,8 @@ export interface IssueTokenRequest {
   appointmentId?: string;
   priority?: boolean;
   note?: string;
+  /** The doctor's line to join; the default doctor when omitted. */
+  doctorId?: string;
 }
 
 /** What a call changed: the room's previous token (completed) and the one now called. */
@@ -323,4 +332,31 @@ export const queueService = {
   unlinkCard: (id: string) => api<{ id: string; removed: boolean }>(`/queue/cards/${enc(id)}`, { method: 'DELETE' }),
   /** A card tapped on the front-desk reader: the patient's token for today. 404 for an unknown card. */
   tapCard: (cardId: string) => api<{ token: QueueToken; existing: boolean; cardId: string }>('/queue/cards/tap', { method: 'POST', body: { cardId } })
+};
+
+// Outpatient catalog: the departments and doctors the reception kiosk offers.
+export type DepartmentInput = Omit<Department, 'id'>;
+export type DepartmentChanges = Partial<Omit<DepartmentInput, 'code'>>;
+export type OpDoctorInput = Omit<OpDoctor, 'id' | 'avgConsultMinutes' | 'active' | 'userId'> &
+  Partial<Pick<OpDoctor, 'avgConsultMinutes' | 'active' | 'userId'>>;
+export type OpDoctorChanges = Partial<Omit<OpDoctorInput, 'sessions'>> & { sessions?: OpSession[] };
+
+export const opdService = {
+  departments: (opts: { activeOnly?: boolean } = {}) =>
+    api<Department[]>('/opd/departments', { query: { active: opts.activeOnly ? 'true' : undefined } }),
+  doctors: (opts: { department?: string; activeOnly?: boolean } = {}) =>
+    api<OpDoctor[]>('/opd/doctors', { query: { department: opts.department, active: opts.activeOnly ? 'true' : undefined } }),
+  createDepartment: (input: DepartmentInput) => api<Department>('/opd/departments', { method: 'POST', body: input }),
+  updateDepartment: (id: string, changes: DepartmentChanges) => api<Department>(`/opd/departments/${enc(id)}`, { method: 'PATCH', body: changes }),
+  createDoctor: (input: OpDoctorInput) => api<OpDoctor>('/opd/doctors', { method: 'POST', body: input }),
+  updateDoctor: (id: string, changes: OpDoctorChanges) => api<OpDoctor>(`/opd/doctors/${enc(id)}`, { method: 'PATCH', body: changes }),
+  suggestPrefix: (departmentCode: string) => api<{ tokenPrefix: string }>('/opd/doctors/suggest-prefix', { query: { department: departmentCode } })
+};
+
+// Reception: the front desk's side of the kiosk (cash at the counter, the day's visits).
+export const receptionService = {
+  status: () => api<{ paymentProvider: 'sample' | 'none'; smsProvider: 'sample' | 'none' }>('/reception/status'),
+  visits: (query: { status?: OpVisitFilter; date?: string } = {}) => api<OpVisit[]>('/reception/visits', { query }),
+  confirmCash: (id: string) => api<OpVisit>(`/reception/visits/${enc(id)}/confirm-cash`, { method: 'POST' }),
+  cancel: (id: string) => api<OpVisit>(`/reception/visits/${enc(id)}/cancel`, { method: 'POST' })
 };
