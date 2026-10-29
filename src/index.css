@@ -2574,3 +2574,5 @@ button.stat-card-item:active {
   .app-sidebar,
   .app-sidebar.is-open { transition: none; }
 }
+
+.kiosk-qr svg { display: block; width: 100%; height: 100%; }

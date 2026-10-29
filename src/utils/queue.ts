@@ -1,4 +1,5 @@
-import { QueueToken, TokenStatus } from '../types';
+import { OpVisit, QueueToken, TokenStatus } from '../types';
+import { API_URL } from '../services/api';
 import { displayDate, displayTime } from './clinicDate';
 
 /**
@@ -10,6 +11,12 @@ export const displayLink = (key: string) => `${window.location.origin}/display#k
 
 /** The link a check-in kiosk opens, on the computer the USB card reader is plugged into. */
 export const kioskLink = (key: string) => `${window.location.origin}/kiosk#key=${encodeURIComponent(key)}`;
+
+/** The address the tablet app opens to set itself up (the app registers the `medios-reception` scheme). */
+export const kioskSetupLink = (key: string) => {
+  const api = new URL(API_URL, window.location.origin).href.replace(/\/$/, '');
+  return `medios-reception://setup?api=${encodeURIComponent(api)}&key=${key}`;
+};
 
 export const TOKEN_STATUS_META: Record<TokenStatus, { label: string; pill: string }> = {
   waiting: { label: 'Waiting', pill: 'waiting' },
@@ -45,7 +52,15 @@ export interface TokenSlip {
   issuedAt: string;
   /** People ahead when it was issued. */
   ahead?: number;
+  /** Extra lines for a paid OP visit; each is printed on its own line. */
+  details?: string[];
+  /** Printed under the details, e.g. the tracking link. */
+  trackText?: string;
 }
+
+/** "Dr. Shajin · Room 1", or a dash for a token issued before doctors had their own line. */
+export const lineOf = (token: Pick<QueueToken, 'doctorName' | 'room'>) =>
+  token.doctorName ? [token.doctorName, token.room].filter(Boolean).join(' · ') : '—';
 
 export const slipFor = (token: QueueToken, hospitalName: string): TokenSlip => ({
   hospitalName,
@@ -54,6 +69,25 @@ export const slipFor = (token: QueueToken, hospitalName: string): TokenSlip => (
   visit: token.appointmentTime ? `Appointment ${token.appointmentTime}` : 'Walk-in',
   issuedAt: token.createdAt
 });
+
+/** The slip for a paid OP visit. Printers have no rupee glyph, so the fee reads "Rs.". */
+export function slipForVisit(visit: OpVisit, hospitalName: string): TokenSlip {
+  const token = visit.token;
+  const method = visit.method === 'CASH' ? 'Cash' : visit.method === 'UPI' ? 'UPI' : visit.method === 'CARD' ? 'Card' : '';
+  return {
+    hospitalName,
+    label: token?.label ?? '',
+    name: visit.patient.name,
+    visit: visit.opNumber ?? 'OP visit',
+    issuedAt: token?.issuedAt ?? visit.paidAt ?? visit.createdAt,
+    ahead: token?.ahead,
+    details: [
+      [visit.doctor.name, token?.room || visit.doctor.room].filter(Boolean).join(' · '),
+      `Fee: Rs. ${visit.fee} (PAID${method ? ` – ${method}` : ''})`
+    ],
+    trackText: token?.trackUrl ? `Track your token: ${token.trackUrl}` : undefined
+  };
+}
 
 /**
  * Prints a token slip sized for an 80 mm receipt printer from a hidden frame, so
@@ -78,16 +112,17 @@ export function printTokenSlip(slip: TokenSlip) {
   .n { font-size: 72px; font-weight: 700; line-height: 1; margin: 6px 0 10px; }
   .p { font-size: 14px; font-weight: 600; }
   .m { font-size: 12px; margin-top: 4px; }
-  .f { font-size: 11px; margin-top: 14px; border-top: 1px dashed #000; padding-top: 8px; line-height: 1.5; }
+  .f { overflow-wrap: anywhere; font-size: 11px; margin-top: 14px; border-top: 1px dashed #000; padding-top: 8px; line-height: 1.5; }
 </style></head><body>
   <div class="h">${escapeHtml(slip.hospitalName || 'MediOS')}</div>
   <div class="l">Your token</div>
   <div class="n">${escapeHtml(slip.label)}</div>
   <div class="p">${escapeHtml(slip.name)}</div>
   <div class="m">${escapeHtml(slip.visit)}</div>
+  ${(slip.details ?? []).map((line) => `<div class="m">${escapeHtml(line)}</div>`).join('')}
   ${ahead ? `<div class="m">${escapeHtml(ahead)}</div>` : ''}
   <div class="m">Issued ${escapeHtml(`${displayDate(issued)}, ${displayTime(issued)}`)}</div>
-  <div class="f">Please wait until your number is shown on the screen and go to the room it names.</div>
+  <div class="f">Please wait until your number is shown on the screen and go to the room it names.${slip.trackText ? `<br>${escapeHtml(slip.trackText)}` : ''}</div>
 </body></html>`);
   doc.close();
   const win = frame.contentWindow!;
