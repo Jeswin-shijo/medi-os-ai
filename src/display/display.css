@@ -235,6 +235,19 @@
   min-width: 4ch;
 }
 
+.qd-next-id {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6vh;
+  min-width: 4ch;
+}
+
+.qd-next-room {
+  font-size: clamp(12px, 1.2vw, 24px);
+  color: var(--qd-muted);
+  white-space: nowrap;
+}
+
 .qd-star {
   color: var(--qd-amber);
   fill: var(--qd-amber);
