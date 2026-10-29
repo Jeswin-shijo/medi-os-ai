@@ -8,6 +8,12 @@ import { createRequire } from 'node:module';
 const API = (process.env.API || 'http://localhost:4500/api').replace(/\/+$/, '');
 const WEB = (process.env.WEB || 'http://localhost:5185').replace(/\/+$/, '');
 const OUT = process.env.OUT || './t16';
+// Local only: this script signs in as admin and creates/edits devices, doctors, visits and tokens.
+for (const [name, u] of [['API', API], ['WEB', WEB]]) {
+  let host = '';
+  try { host = new URL(u).hostname; } catch { /* invalid */ }
+  if (!['localhost', '127.0.0.1'].includes(host)) { console.error(`Refusing to run: ${name}=${u} is not localhost / 127.0.0.1.`); process.exit(2); }
+}
 const WIDTHS = [390, 768, 1024, 1280, 1366, 1440, 1920];
 mkdirSync(OUT, { recursive: true });
 
@@ -22,7 +28,7 @@ async function call(method, path, body, auth) {
   return j && 'data' in j ? j.data : j;
 }
 
-const created = { kiosk: null, display: null, doctor: null, doctorBody: null, adminAuth: '' };
+const created = { visitIds: [], tokenLabels: [], usedFallback: false, kiosk: null, display: null, doctor: null, doctorBody: null, adminAuth: '' };
 async function setup() {
   const login = await call('POST', '/auth/login', { email: 'admin@medios.ai', password: 'Admin@123' });
   const auth = `Bearer ${login.accessToken}`; created.adminAuth = auth;
@@ -39,7 +45,7 @@ async function setup() {
   const pts = await call('GET', '/patients?limit=100', undefined, auth);
   const list = Array.isArray(pts) ? pts : pts.patients ?? pts.items ?? pts.data ?? [];
   const digits = (p) => String(p.phone ?? '').replace(/\D/g, '').slice(-10);
-  let cash = 0; let trackCode = '';
+  let cash = 0; let trackCode = ''; let cashVisitId = '';
   for (const p of list.filter((x) => digits(x).length === 10)) {
     if (cash >= 2) break;
     try {
@@ -47,30 +53,37 @@ async function setup() {
       const ver = await call('POST', '/reception/kiosk/otp/verify', { phone: digits(p), code: sent.sampleCode }, kauth);
       const mine = ver.patients.find((x) => x.patient.uhid === p.uhid); if (!mine) continue;
       const v = await call('POST', '/reception/kiosk/visits', { session: mine.session, doctorId: doctor().id }, kauth);
+      created.visitIds.push(v.id);
       await call('POST', `/reception/kiosk/visits/${v.id}/pay`, { method: cash === 0 ? 'CASH' : 'UPI' }, kauth);
       if (cash === 1) {
         await call('POST', `/reception/kiosk/visits/${v.id}/sample-complete`, undefined, kauth);
         for (let i = 0; i < 20 && !trackCode; i++) {
           const vv = await call('GET', `/reception/kiosk/visits/${v.id}`, undefined, kauth);
-          trackCode = vv?.token?.trackCode ?? ''; if (!trackCode) await new Promise((r) => setTimeout(r, 250));
+          trackCode = vv?.token?.trackCode ?? ''; if (vv?.token?.label) created.tokenLabels.push(vv.token.label); if (!trackCode) await new Promise((r) => setTimeout(r, 250));
         }
       }
+      if (cash === 0) cashVisitId = v.id;
       cash++;
     } catch { /* patient already has a token; try the next */ }
   }
   if (!trackCode) {
     // Reruns use up the demo patients without a token; fall back to a card tap on the seeded patient that already holds one.
+    console.log('card-tap fallback used for the track code (token not created by this run, left alone)');
+    created.usedFallback = true;
     try { trackCode = (await call('POST', '/reception/kiosk/identify/card', { cardId: '04:a1:b2:c3' }, kauth)).activeToken?.trackCode ?? ''; } catch { /* none */ }
   }
-  return { displayKey: d.key, trackCode, cashVisits: cash };
+  return { displayKey: d.key, trackCode, cashVisits: cash, cashVisitId };
 }
 const doctor = () => created.doctor;
 
 async function cleanup() {
   const a = created.adminAuth; if (!a) return;
+  // Only what this run created: its visits (if still awaiting) and its tokens (if still waiting).
+  await Promise.allSettled(created.visitIds.map((id) => call('POST', `/reception/visits/${id}/cancel`, undefined, a)));
   try {
-    const waiting = await call('GET', '/reception/visits?status=awaiting-cash', undefined, a);
-    await Promise.allSettled(waiting.filter((v) => /T16/.test(JSON.stringify(v))).map((v) => call('POST', `/reception/visits/${v.id}/cancel`, undefined, a)));
+    const board = await call('GET', '/queue', undefined, a);
+    const mine = new Set(created.tokenLabels);
+    await Promise.allSettled((board.tokens ?? []).filter((t) => mine.has(t.label) && t.status === 'waiting').map((t) => call('POST', `/queue/tokens/${t.id ?? t._id}/cancel`, undefined, a)));
   } catch { /* best effort */ }
   await Promise.allSettled([
     created.doctor && call('PATCH', `/opd/doctors/${created.doctor.id}`, { ...created.doctorBody, active: false }, a),
@@ -107,8 +120,13 @@ async function goTo(page, label) {
   await page.waitForTimeout(700);
 }
 
-const info = await setup();
+const info = await setup().catch(async (err) => { console.error(`Setup failed: ${err.message}`); await cleanup(); process.exit(2); });
 console.log(`setup: ${info.cashVisits} visits created, track code ${info.trackCode ? 'yes' : 'NO'}`);
+if (!info.cashVisitId || !info.trackCode) {
+  console.error('Setup incomplete: need one cash visit and one tracking code. Reseed medios_reception_dev and rerun.');
+  await cleanup();
+  process.exit(2);
+}
 const browser = await chromium.launch();
 try {
   for (const w of WIDTHS) {
@@ -127,7 +145,9 @@ try {
           await page.waitForTimeout(700);
           await overflow(page, name, w);
           if (tab === 'Departments') {
-            await page.getByRole('button', { name: /Edit Dr\. E2E Test/ }).first().click();
+            const edit = page.getByRole('button', { name: /Edit Dr\. E2E Test/ }).first();
+            if (!(await edit.isVisible().catch(() => false))) throw new Error('"Edit Dr. E2E Test" button not found on Settings -> Departments');
+            await edit.click();
             await page.waitForTimeout(500);
             await overflow(page, 'doctor-dialog', w);
             await page.keyboard.press('Escape');
