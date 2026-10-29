@@ -58,11 +58,12 @@ export const DoctorDialog: React.FC<Props> = ({ doctor, departments, defaultDepa
     const feeNum = Number(fee);
     const avgNum = Number(avg);
     if (!name.trim()) return setError('Enter the doctor\'s name.');
-    if (!Number.isInteger(feeNum) || feeNum < 0) return setError('The fee must be a whole number of rupees.');
-    if (!Number.isInteger(avgNum) || avgNum < 1) return setError('Average consultation minutes must be a whole number, 1 or more.');
+    if (fee.trim() === '' || !Number.isInteger(feeNum) || feeNum < 0 || feeNum > 100000) return setError('Fee must be a whole number of rupees, up to 1,00,000.');
+    if (avg.trim() === '' || !Number.isInteger(avgNum) || avgNum < 3 || avgNum > 60) return setError('Average consultation must be 3 to 60 minutes.');
     if (!room) return setError('Choose a room. Add rooms in Token Queue settings first.');
     if (!/^[A-Z0-9]{1,3}$/.test(tokenPrefix)) return setError('Token letters are 1 to 3 characters, A to Z or 0 to 9.');
     if (sessions.some(s => s.days.length === 0)) return setError('Pick at least one day for every session, or remove the session.');
+    if (active && sessions.length === 0) return setError('Add at least one OP session, or switch the doctor off.');
     setSaving(true);
     setError(null);
     try {
