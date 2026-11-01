@@ -282,7 +282,7 @@ export const AppointmentsScreen: React.FC = () => {
     return true;
   });
 
-  const doctorOptions = ['All Doctors', ...Array.from(new Set(appointments.map((a) => a.doctorName ?? 'No doctor'))).sort()];
+  const doctorOptions = ['All Doctors', ...Array.from(new Set([...dayAppointments.map((a) => a.doctorName ?? 'No doctor'), ...(doctorFilter === 'All Doctors' ? [] : [doctorFilter])])).sort()];
 
   const pageCount = Math.max(1, Math.ceil(displayedAppointments.length / rowsPerPage));
   const currentPage = Math.min(page, pageCount);

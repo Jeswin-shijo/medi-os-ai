@@ -18,6 +18,8 @@ type PatientLite = Pick<Patient, 'id' | 'name' | 'uhid'>;
 interface BookAppointmentDialogProps {
   /** A fixed patient (booked from the patient's own page): the search is skipped. */
   initialPatient?: PatientLite;
+  /** Hide the search and "Change": the dialog is for this patient only. Without it, initialPatient is only a default. */
+  lockPatient?: boolean;
   /** Moves this appointment instead of booking a new one. */
   move?: SchedulingAppointment;
   initialDoctorId?: string;
@@ -32,7 +34,7 @@ interface BookAppointmentDialogProps {
 const dayOf = (label: string) => label.split(' at ')[0];
 
 /** Book an appointment by doctor from the doctor's free slots, or move an existing one. */
-export const BookAppointmentDialog: React.FC<BookAppointmentDialogProps> = ({ initialPatient, move, initialDoctorId, initialDate, onClose, onDone }) => {
+export const BookAppointmentDialog: React.FC<BookAppointmentDialogProps> = ({ initialPatient, lockPatient, move, initialDoctorId, initialDate, onClose, onDone }) => {
   const { patients } = useApp();
   const uid = useId();
   const { busy, error, setError, run } = useErAction();
@@ -73,7 +75,6 @@ export const BookAppointmentDialog: React.FC<BookAppointmentDialogProps> = ({ in
   const departments = useMemo(() => Array.from(new Set((doctors ?? []).map((d) => d.departmentCode))).sort((a, b) => deptName(a).localeCompare(deptName(b))), [doctors, catalogue]); // eslint-disable-line react-hooks/exhaustive-deps
   const doctor = doctors?.find((d) => d.id === doctorId) ?? null;
   const inDepartment = (doctors ?? []).filter((d) => !department || d.departmentCode === department);
-  const effectiveDepartment = department || (doctor ? doctor.departmentCode : '');
 
   // The free slots of the chosen doctor from the chosen day.
   useEffect(() => {
@@ -185,7 +186,7 @@ export const BookAppointmentDialog: React.FC<BookAppointmentDialogProps> = ({ in
                     <span style={{ fontSize: 'var(--fs-sm)' }}>
                       <strong>{patient.name}</strong> · {patient.uhid}
                     </span>
-                    {!initialPatient && (
+                    {!lockPatient && (
                       <button type="button" className="text-link" onClick={() => setPatient(null)}>
                         Change
                       </button>
@@ -242,7 +243,7 @@ export const BookAppointmentDialog: React.FC<BookAppointmentDialogProps> = ({ in
                   <select
                     id={`${uid}-dept`}
                     className="form-select"
-                    value={effectiveDepartment}
+                    value={department}
                     onChange={(e) => {
                       setDepartment(e.target.value);
                       if (doctor && e.target.value && doctor.departmentCode !== e.target.value) {
