@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useId, useMemo, useState } from 'react';
 import { Check, Pencil, Send, ThumbsUp, X } from 'lucide-react';
 import { useApp } from '../../context/appContextCore';
 import { schedulingService } from '../../services';
@@ -244,6 +244,7 @@ export const SchedulingConsults: React.FC<SchedulingConsultsProps> = ({ version,
 
 /** Page another doctor of the department; the time left carries on. */
 const RepageDialog: React.FC<{ consult: SchedulingConsult; onClose(): void; onDone(): void }> = ({ consult, onClose, onDone }) => {
+  const uid = useId();
   const { busy, error, run } = useErAction();
   const [doctors, setDoctors] = useState<SchedulingDoctor[] | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -253,12 +254,12 @@ const RepageDialog: React.FC<{ consult: SchedulingConsult; onClose(): void; onDo
     let alive = true;
     schedulingService
       .doctors({ activeOnly: true })
-      .then((d) => alive && setDoctors(d.filter((x) => x.departmentCode === consult.departmentCode && x.userId)))
+      .then((d) => alive && setDoctors(d.filter((x) => x.departmentCode === consult.departmentCode && x.userId && x.userId !== consult.pagedTo?.id)))
       .catch((err) => alive && setLoadError(errorMessage(err)));
     return () => {
       alive = false;
     };
-  }, [consult.departmentCode]);
+  }, [consult.departmentCode, consult.pagedTo?.id]);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -289,10 +290,10 @@ const RepageDialog: React.FC<{ consult: SchedulingConsult; onClose(): void; onDo
             <p className="data-empty">No other doctor with a login in this department.</p>
           ) : (
             <div>
-              <label className="form-label" htmlFor="repage-doctor">
+              <label className="form-label" htmlFor={`${uid}-doctor`}>
                 Page *
               </label>
-              <select id="repage-doctor" className="form-select" value={userId} onChange={(e) => setUserId(e.target.value)}>
+              <select id={`${uid}-doctor`} className="form-select" value={userId} onChange={(e) => setUserId(e.target.value)}>
                 <option value="" disabled>
                   Choose a doctor
                 </option>

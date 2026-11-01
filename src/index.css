@@ -4309,3 +4309,4 @@ button.sch-cal-block:focus-visible { outline: 2px solid var(--blue-primary); out
 .sch-cal-now { grid-row: 2; grid-column: 1 / -1; align-self: start; height: 0; border-top: 2px solid var(--red-rose); pointer-events: none; z-index: 2; }
 @media (prefers-reduced-motion: reduce) { button.sch-cal-block { transition: none; } }
 .sch-branch { flex-wrap: wrap; }
+.sch-cal-block.is-procedure.s-in-progress { background: var(--green-light); border-color: var(--green-emerald); color: var(--green-dark); box-shadow: 0 0 0 1px var(--green-emerald) inset; }

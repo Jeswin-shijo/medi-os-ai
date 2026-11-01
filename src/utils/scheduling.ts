@@ -1,4 +1,4 @@
-import type { SchedulingConflictKind, SchedulingConsultStatus, SchedulingPriority, SchedulingProcedureStatus, SchedulingRoomKind, SchedulingScheduleRow, SchedulingShift } from '../types';
+import type { SchedulingProcedure, SchedulingConflictKind, SchedulingConsultStatus, SchedulingPriority, SchedulingProcedureStatus, SchedulingRoomKind, SchedulingScheduleRow, SchedulingShift } from '../types';
 
 // The same role sets as the API (scheduling.controller.ts). Pharmacist and lab have no access.
 /** The page and every read. */
@@ -90,3 +90,19 @@ export function minutesToLabel(minutes: number | null | undefined): string {
 
 /** "07", "14" → "7 AM", "2 PM". */
 export const hourLabel = (hour: number): string => `${hour % 12 === 0 ? 12 : hour % 12} ${hour < 12 || hour === 24 ? 'AM' : 'PM'}`;
+
+/**
+ * Whether a waiting case was bumped for an emergency, and where it was planned: the `bumpedFrom` field when the API
+ * sends it, else the history ("Bumped for an emergency ..." after "Booked for <time> in <room>").
+ */
+export function bumpedNote(p: Pick<SchedulingProcedure, 'status' | 'history' | 'bumpedFrom'>): string | null {
+  if (p.status !== 'requested') return null;
+  const bumpedAt = p.history.findIndex((h) => h.what.startsWith('Bumped'));
+  if (!p.bumpedFrom && bumpedAt < 0) return null;
+  const was = p.history
+    .slice(0, bumpedAt < 0 ? 0 : bumpedAt)
+    .reverse()
+    .find((h) => h.what.startsWith('Booked for'));
+  const from = was ? was.what.replace(/^Booked for /, '') : p.bumpedFrom ? `${p.bumpedFrom.room}, ${p.bumpedFrom.start}` : '';
+  return from ? `Bumped for an emergency. Was planned: ${from}` : 'Bumped for an emergency';
+}

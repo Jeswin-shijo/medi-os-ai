@@ -2232,6 +2232,8 @@ export interface SchedulingProcedure {
   doneAt: string | null;
   cancelled: { at: string; by: string; reason: string } | null;
   history: { at: string; what: string; by: string }[];
+  /** Where a bumped case was planned; the API view does not send it yet, so the history is read instead. */
+  bumpedFrom?: { start: string; room: string } | null;
   createdAt: string | null;
 }
 

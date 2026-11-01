@@ -6,7 +6,7 @@ import { errorMessage } from '../../services/api';
 import type { SchedulingBoard, SchedulingProcedure, SchedulingProcedureStatus } from '../../types';
 import { clinicNow, displayDate, displayDay, displayTime, isoDay } from '../../utils/clinicDate';
 import { tableMin } from '../../utils/layout';
-import { PRIORITY_LABEL, PRIORITY_TONE, PROCEDURE_STATUS_LABEL, canClinicalScheduling, canTeamScheduling } from '../../utils/scheduling';
+import { PRIORITY_LABEL, PRIORITY_TONE, bumpedNote, PROCEDURE_STATUS_LABEL, canClinicalScheduling, canTeamScheduling } from '../../utils/scheduling';
 import { useErAction } from '../er/useErAction';
 import { ActivateCathLabDialog } from './ActivateCathLabDialog';
 import { BookProcedureDialog } from './BookProcedureDialog';
@@ -42,6 +42,16 @@ const shiftDay = (iso: string, days: number): string => {
 
 /** "09:30 AM" of an ISO time on the clinic calendar. */
 const timeOf = (iso: string | null): string => (iso ? displayTime(new Date(iso)) : '—');
+
+/** "Bumped" with the original time and room in the tooltip, on a requested case that an emergency moved. */
+const BumpedBadge: React.FC<{ p: SchedulingProcedure }> = ({ p }) => {
+  const note = bumpedNote(p);
+  return note ? (
+    <span className="status-pill sm red" style={{ marginLeft: 6 }} data-tip={note} aria-label={note}>
+      Bumped
+    </span>
+  ) : null;
+};
 
 interface SchedulingProceduresProps {
   version: number;
@@ -96,12 +106,18 @@ export const SchedulingProcedures: React.FC<SchedulingProceduresProps> = ({ vers
     for (const r of board?.rooms ?? []) {
       for (const p of r.bookings) {
         if (!p.start || !p.end || p.status === 'cancelled') continue;
-        out.push({ column: r.key, start: p.start, end: p.end, kind: 'procedure', label: `${p.procedureName} · ${p.patientName}`, status: PROCEDURE_STATUS_LABEL[p.status] });
+        out.push({ column: r.key, start: p.start, end: p.end, kind: 'procedure', label: `${p.number} · ${p.procedureName} · ${PROCEDURE_STATUS_LABEL[p.status]}`, status: PROCEDURE_STATUS_LABEL[p.status] });
       }
       for (const b of r.blocks) out.push({ column: r.key, start: b.from, end: b.to, kind: 'block', label: b.reason || 'Blocked', status: 'Blocked' });
     }
     return out;
   }, [board]);
+  // The grid starts at 7 AM, or earlier when a case (a STAT can start at any hour) begins before that.
+  const startHour = useMemo(() => {
+    const dayStart = new Date(`${day}T00:00:00`).getTime();
+    const earliest = blocks.reduce((m, b) => Math.min(m, Math.floor((new Date(b.start).getTime() - dayStart) / 3_600_000)), 7);
+    return Math.max(0, earliest);
+  }, [blocks, day]);
   const isToday = day === isoDay();
   const now = clinicNow();
 
@@ -204,6 +220,7 @@ export const SchedulingProcedures: React.FC<SchedulingProceduresProps> = ({ vers
                     </td>
                     <td>
                       <span className={`status-pill sm ${STATUS_TONE[p.status]}`}>{PROCEDURE_STATUS_LABEL[p.status]}</span>
+                      <BumpedBadge p={p} />
                     </td>
                     <td>
                       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
@@ -257,7 +274,7 @@ export const SchedulingProcedures: React.FC<SchedulingProceduresProps> = ({ vers
             Loading…
           </p>
         ) : (
-          <DayCalendar columns={columns} blocks={blocks} day={day} startHour={7} endHour={24} nowMinutes={isToday ? now.getHours() * 60 + now.getMinutes() : null} label="Room board" emptyText="No rooms to show." />
+          <DayCalendar columns={columns} blocks={blocks} day={day} startHour={startHour} endHour={24} nowMinutes={isToday ? now.getHours() * 60 + now.getMinutes() : null} label="Room board" emptyText="No rooms to show." />
         )}
         {waiting.length > 0 && (
           <div>
@@ -270,6 +287,7 @@ export const SchedulingProcedures: React.FC<SchedulingProceduresProps> = ({ vers
                   <span>
                     <strong>{p.procedureName}</strong> · {p.patientName} · {p.number}{' '}
                     <span className={`status-pill sm ${STATUS_TONE[p.status]}`}>{PROCEDURE_STATUS_LABEL[p.status]}</span>
+                    <BumpedBadge p={p} />
                   </span>
                 </li>
               ))}
