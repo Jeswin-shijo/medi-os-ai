@@ -2039,3 +2039,52 @@ export interface PharmacyExplain {
 }
 
 export type PharmacyItemStatus = { lineId: string; status: string; red: number; amber: number; waitingForStock: boolean } | { status: 'not-sent' };
+
+// ---------------------------------------------------------------- reception kiosk and OPD (copied from the kiosk)
+
+export interface Department {
+  id: string;
+  /** kebab-case, e.g. "general-medicine"; fixed after creation. */
+  code: string;
+  name: string;
+  /** 1-3 characters of A-Z or 0-9. */
+  tokenPrefix: string;
+  /** A MaterialIcons name, shown on the kiosk. */
+  icon: string;
+  /** #RRGGBB */
+  color: string;
+  order: number;
+  active: boolean;
+}
+
+/** One OP session: the weekdays it runs on (0 = Sunday ... 6 = Saturday) and its hours ('HH:mm'). */
+export interface OpSession {
+  days: number[];
+  start: string;
+  end: string;
+}
+
+export type AvailabilityState = 'now' | 'busy' | 'later' | 'done' | 'off';
+
+export interface Availability {
+  state: AvailabilityState;
+  label: string;
+  bookable: boolean;
+  /** 'HH:mm', set when state is 'later'. */
+  startsAt?: string;
+}
+
+export interface OpDoctor {
+  id: string;
+  name: string;
+  qualifications: string;
+  departmentCode: string;
+  /** Whole rupees. */
+  fee: number;
+  room: string;
+  tokenPrefix: string;
+  sessions: OpSession[];
+  avgConsultMinutes: number;
+  active: boolean;
+  userId?: string;
+}

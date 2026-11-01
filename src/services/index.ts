@@ -110,7 +110,10 @@ import {
   Ladder,
   RequestType,
   RuleView,
-  StaffUser
+  StaffUser,
+  Department,
+  OpDoctor,
+  OpSession
 } from '../types';
 import { api, refreshSession, session, SessionPayload } from './api';
 import { displayDate, displayTime } from '../utils/clinicDate';
@@ -578,4 +581,23 @@ export const pharmacyAgentService = {
   settings: () => api<PharmacySettings>('/pharmacy/settings'),
   /** Admin only: `targets` and/or `nearExpiryDays`. */
   saveSettings: (body: { targets?: Partial<Record<keyof PharmacyTargets, Partial<Record<'stat' | 'urgent' | 'routine', number>>>>; nearExpiryDays?: number }) => api<PharmacySettings>('/pharmacy/settings', { method: 'PUT', body })
+};
+
+// Outpatient catalog: the departments and doctors the reception kiosk offers.
+export type DepartmentInput = Omit<Department, 'id'>;
+export type DepartmentChanges = Partial<Omit<DepartmentInput, 'code'>>;
+export type OpDoctorInput = Omit<OpDoctor, 'id' | 'avgConsultMinutes' | 'active' | 'userId'> &
+  Partial<Pick<OpDoctor, 'avgConsultMinutes' | 'active' | 'userId'>>;
+export type OpDoctorChanges = Partial<Omit<OpDoctorInput, 'sessions'>> & { sessions?: OpSession[] };
+
+export const opdService = {
+  departments: (opts: { activeOnly?: boolean } = {}) =>
+    api<Department[]>('/opd/departments', { query: { active: opts.activeOnly ? 'true' : undefined } }),
+  doctors: (opts: { department?: string; activeOnly?: boolean } = {}) =>
+    api<OpDoctor[]>('/opd/doctors', { query: { department: opts.department, active: opts.activeOnly ? 'true' : undefined } }),
+  createDepartment: (input: DepartmentInput) => api<Department>('/opd/departments', { method: 'POST', body: input }),
+  updateDepartment: (id: string, changes: DepartmentChanges) => api<Department>(`/opd/departments/${enc(id)}`, { method: 'PATCH', body: changes }),
+  createDoctor: (input: OpDoctorInput) => api<OpDoctor>('/opd/doctors', { method: 'POST', body: input }),
+  updateDoctor: (id: string, changes: OpDoctorChanges) => api<OpDoctor>(`/opd/doctors/${enc(id)}`, { method: 'PATCH', body: changes }),
+  suggestPrefix: (departmentCode: string) => api<{ tokenPrefix: string }>('/opd/doctors/suggest-prefix', { query: { department: departmentCode } })
 };

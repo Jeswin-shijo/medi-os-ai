@@ -62,6 +62,7 @@ import {
   LucideIcon
 } from 'lucide-react';
 import { cols } from '../../utils/layout';
+import { DepartmentsPanel } from '../settings/DepartmentsPanel';
 
 type SettingsTab =
   | 'general'
@@ -107,7 +108,7 @@ const TABS: { id: SettingsTab; label: string; icon: LucideIcon }[] = [
 const INPUT: React.CSSProperties = { height: 32, fontSize: 12.5, padding: '0 11px' };
 const SELECT_BASE: React.CSSProperties = { ...INPUT, appearance: 'none', WebkitAppearance: 'none', paddingRight: 32, cursor: 'pointer' };
 
-const SectionTitle: React.FC<{ icon: LucideIcon; color: string; title: string; fill?: boolean; subtitle?: string; right?: React.ReactNode }> = ({ icon: Icon, color, title, fill, subtitle, right }) => (
+export const SectionTitle: React.FC<{ icon: LucideIcon; color: string; title: string; fill?: boolean; subtitle?: string; right?: React.ReactNode }> = ({ icon: Icon, color, title, fill, subtitle, right }) => (
   <div style={{ display: 'flex', alignItems: 'center', gap: 12, minHeight: 28 }}>
     <Icon size={24} color={color} strokeWidth={2.1} fill={fill ? color : 'none'} style={{ flexShrink: 0 }} />
     <div style={{ flex: 1, minWidth: 0 }}>
@@ -118,7 +119,7 @@ const SectionTitle: React.FC<{ icon: LucideIcon; color: string; title: string; f
   </div>
 );
 
-const Field: React.FC<{ label: string; children: React.ReactNode; style?: React.CSSProperties }> = ({ label, children, style }) => (
+export const Field: React.FC<{ label: string; children: React.ReactNode; style?: React.CSSProperties }> = ({ label, children, style }) => (
   <div style={style}>
     <label className="form-label" style={{ fontSize: 12.5, marginBottom: 4, lineHeight: '15px' }}>{label}</label>
     {children}
@@ -134,7 +135,7 @@ interface SelectProps {
 }
 
 /** Native select with the design's chevron (and an optional leading icon). */
-const Select: React.FC<SelectProps> = ({ value, onChange, options, leading, style }) => (
+export const Select: React.FC<SelectProps> = ({ value, onChange, options, leading, style }) => (
   <div style={{ position: 'relative' }}>
     {leading && (
       <span style={{ position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)', display: 'flex', pointerEvents: 'none' }}>{leading}</span>
@@ -156,7 +157,7 @@ const Select: React.FC<SelectProps> = ({ value, onChange, options, leading, styl
 
 type ToggleProps = { checked: boolean; onChange: (checked: boolean) => void; disabled?: boolean };
 
-const Toggle: React.FC<ToggleProps & { label: string }> = ({ checked, onChange, label, disabled }) => (
+export const Toggle: React.FC<ToggleProps & { label: string }> = ({ checked, onChange, label, disabled }) => (
   <label className="switch-label" aria-label={label} style={disabled ? { opacity: 0.5, cursor: 'not-allowed' } : undefined}>
     <input type="checkbox" checked={checked} disabled={disabled} onChange={e => onChange(e.target.checked)} />
     <span className="switch-slider"></span>
@@ -762,41 +763,7 @@ export const SettingsScreen: React.FC = () => {
       )}
 
       {/* ===================== DEPARTMENTS ===================== */}
-      {activeTab === 'departments' && (
-        <div className="medios-card" style={{ padding: '14px 18px 18px' }}>
-          <SectionTitle
-            icon={ClipboardPlus}
-            color="var(--blue-text)"
-            title="Hospital Clinical Departments"
-            subtitle="Active OPD units, IPD wards, doctor rosters, and service specialties"
-            right={<button className="btn-primary" onClick={() => showToast('Add department form opened')}><Plus size={15} /> Add Department</button>}
-          />
-          <div className="divider" style={{ margin: '14px 0 16px' }} />
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: 14 }}>
-            {[
-              { name: 'General Medicine', head: 'Dr. Shajin', staff: '8 Doctors', activePatients: 42 },
-              { name: 'Cardiology', head: 'Dr. Venkat Raman', staff: '4 Doctors', activePatients: 28 },
-              { name: 'Radiology & Imaging', head: 'Dr. Ravi Kumar', staff: '3 Specialists', activePatients: 19 },
-              { name: 'Pathology & Lab', head: 'Dr. Meena Swaminathan', staff: '6 Technicians', activePatients: 64 },
-              { name: 'Pediatrics', head: 'Dr. Anita Thomas', staff: '5 Doctors', activePatients: 21 },
-              { name: 'Orthopedics', head: 'Dr. K. Chandran', staff: '4 Surgeons', activePatients: 15 }
-            ].map(dept => (
-              <div key={dept.name} style={BOX}>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
-                  <span style={{ fontWeight: 700, fontSize: 'var(--fs-h4)', color: 'var(--text-primary)' }}>{dept.name}</span>
-                  <span className="badge-pill badge-green">Active</span>
-                </div>
-                <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--text-secondary)', marginBottom: 4 }}>Head: <strong style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{dept.head}</strong></div>
-                <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--text-muted)', marginBottom: 12 }}>Staff: {dept.staff}</div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingTop: 10, borderTop: '1px solid var(--border-subtle)', fontSize: 'var(--fs-sm)' }}>
-                  <span style={{ color: 'var(--text-secondary)' }}>Today's Patients: <strong style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{dept.activePatients}</strong></span>
-                  <button className="btn-secondary btn-sm" onClick={() => showToast(`Configuring ${dept.name}`)}>Configure</button>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
+      {activeTab === 'departments' && <DepartmentsPanel />}
 
       {/* ===================== CLINICAL SETTINGS ===================== */}
       {activeTab === 'clinical' && (
