@@ -37,6 +37,7 @@ import { Capsules } from '../common/icons';
 import { Avatar } from '../common/Avatar';
 import { canReadLab } from '../../utils/lab';
 import { canReadPharmacy } from '../../utils/pharmacy';
+import { canReadScheduling } from '../../utils/scheduling';
 import { canUseCallAgent } from '../../utils/callAgent';
 
 /** The bed pages, and the roles that cannot open them (as the API). */
@@ -51,7 +52,7 @@ const AGENT_NAV: { id: ScreenId; label: string; icon: LucideIcon; built: boolean
   { id: 'lab-agent', label: 'Lab Agent', icon: FlaskRound, built: true },
   { id: 'pharmacy-agent', label: 'Pharmacy Agent', icon: Pill, built: true },
   { id: 'discharge-agent', label: 'Discharge Agent', icon: CalendarCheck2, built: false },
-  { id: 'scheduling-agent', label: 'Scheduling Agent', icon: CalendarClock, built: false },
+  { id: 'scheduling-agent', label: 'Scheduling Agent', icon: CalendarClock, built: true },
   { id: 'revenue-agent', label: 'Revenue Agent', icon: CircleDollarSign, built: false },
   { id: 'patient-support-agent', label: 'Patient Support Agent', icon: HeartHandshake, built: false }
 ];
@@ -96,7 +97,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ open, onClose }) => {
   };
   const role = user?.role ?? '';
   // Each agent that has its own read rule uses it (pharmacists see Lab and Pharmacy, lab staff see Lab only); the others keep the bed-pages rule.
-  const agentItems = AGENT_NAV.filter((a) => (a.id === 'lab-agent' ? canReadLab(role) : a.id === 'pharmacy-agent' ? canReadPharmacy(role) : !NO_BED_ACCESS.includes(role)));
+  const agentItems = AGENT_NAV.filter((a) => (a.id === 'lab-agent' ? canReadLab(role) : a.id === 'pharmacy-agent' ? canReadPharmacy(role) : a.id === 'scheduling-agent' ? canReadScheduling(role) : !NO_BED_ACCESS.includes(role)));
   const showAgents = agentItems.length > 0;
 
   useEffect(() => {

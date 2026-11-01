@@ -4263,3 +4263,49 @@ button.co-row:focus-visible { outline: 2px solid var(--blue-primary); outline-of
 .ps-table .ls-inputs .input-field { width: 72px; }
 @media (max-width: 480px) { .ps-table th, .ps-table td { padding: 6px 4px; } .ps-table .ls-inputs .input-field { width: 64px; } }
 @media (max-width: 480px) { .ps-table thead th:first-child, .ps-table tbody th { width: 60px; } }
+
+/* ===== Scheduling Agent page ===== */
+.sch-body { min-width: 0; }
+.sch-card { min-width: 0; }
+.sch-seg { display: inline-flex; border: 1px solid var(--border-color); border-radius: var(--radius-sm); overflow: hidden; background: var(--bg-card); }
+.sch-seg button { border: 0; background: transparent; padding: 5px 12px; font: inherit; font-size: var(--fs-sm); font-weight: 600; color: var(--text-secondary); cursor: pointer; }
+.sch-seg button + button { border-left: 1px solid var(--border-color); }
+.sch-seg button[aria-pressed='true'] { background: var(--blue-light); color: var(--blue-text); }
+.sch-seg button:focus-visible { outline: 2px solid var(--blue-primary); outline-offset: -2px; }
+.sch-sched-wrap { max-height: 420px; overflow-y: auto; }
+.sch-sched-wrap thead th { position: sticky; top: 0; z-index: 1; background: var(--bg-card); }
+.sch-group-row th { text-align: left; font-size: var(--fs-xs); font-weight: 700; letter-spacing: 0.02em; text-transform: uppercase; color: var(--text-muted); background: var(--bg-subtle); padding: 6px 12px; }
+.sch-conflicts { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.sch-conflict { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; padding-bottom: 10px; border-bottom: 1px solid var(--border-subtle); font-size: var(--fs-sm); color: var(--text-primary); }
+.sch-conflict:last-child { border-bottom: 0; padding-bottom: 0; }
+.sch-rooms { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.sch-room { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 10px; align-items: baseline; font-size: var(--fs-sm); }
+.sch-room .meter { grid-column: 1 / -1; }
+.sch-room-name { font-weight: 600; color: var(--text-primary); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sch-room-qty { font-variant-numeric: tabular-nums; color: var(--text-secondary); white-space: nowrap; }
+.sch-summary { margin: 0; font-size: var(--fs-body); line-height: 1.5; color: var(--text-primary); }
+.sch-summary-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; }
+
+/* The day calendar: a time column and one lane per doctor or room. */
+.sch-cal-scroll { max-height: 520px; overflow: auto; border: 1px solid var(--border-color); border-radius: var(--radius-sm); background: var(--bg-card); }
+.sch-cal-scroll:focus-visible { outline: 2px solid var(--blue-primary); outline-offset: 1px; }
+.sch-cal-scroll > .sch-cal { min-width: 0; }
+.sch-cal { display: grid; grid-template-columns: 52px repeat(var(--sch-cols, 1), minmax(116px, 1fr)); grid-template-rows: auto auto; position: relative; width: 100%; min-width: calc(52px + var(--sch-cols, 1) * 116px); }
+.sch-cal-head { position: sticky; top: 0; z-index: 3; padding: 7px 8px; font-size: var(--fs-sm); font-weight: 600; color: var(--text-primary); background: var(--bg-subtle); border-bottom: 1px solid var(--border-color); border-left: 1px solid var(--border-subtle); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sch-cal-corner { left: 0; z-index: 5; border-left: 0; }
+.sch-cal-hours { position: sticky; left: 0; z-index: 2; background: var(--bg-card); border-right: 1px solid var(--border-color); }
+.sch-cal-hour { position: absolute; right: 6px; transform: translateY(-50%); font-size: var(--fs-2xs); font-variant-numeric: tabular-nums; color: var(--text-muted); white-space: nowrap; background: var(--bg-card); padding: 0 2px; }
+.sch-cal-hour:first-child { transform: none; }
+.sch-cal-lane { position: relative; border-left: 1px solid var(--border-subtle); background-image: repeating-linear-gradient(to bottom, transparent 0, transparent 43px, var(--border-subtle) 43px, var(--border-subtle) 44px); }
+.sch-cal-block { position: absolute; box-sizing: border-box; margin: 0; padding: 1px 5px; border: 1px solid var(--blue-border); border-left-width: 3px; border-radius: var(--radius-xs); background: var(--blue-light); color: var(--blue-text); font: inherit; font-size: var(--fs-2xs); font-weight: 600; line-height: 1.25; text-align: left; overflow: hidden; display: flex; align-items: flex-start; }
+.sch-cal-block.is-procedure { background: var(--purple-light); border-color: var(--purple-border); color: var(--purple-dark); }
+.sch-cal-block.is-block { background: repeating-linear-gradient(135deg, var(--bg-subtle) 0 6px, var(--border-subtle) 6px 12px); border-color: var(--border-strong); color: var(--text-secondary); }
+.sch-cal-block.s-completed, .sch-cal-block.s-done { opacity: 0.62; }
+.sch-cal-block.s-in-progress, .sch-cal-block.s-in-consultation { box-shadow: 0 0 0 1px currentColor inset; }
+button.sch-cal-block { cursor: pointer; transition: box-shadow 120ms ease; }
+button.sch-cal-block:hover { box-shadow: 0 0 0 1px currentColor inset; }
+button.sch-cal-block:focus-visible { outline: 2px solid var(--blue-primary); outline-offset: 1px; z-index: 1; }
+.sch-cal-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sch-cal-now { grid-row: 2; grid-column: 1 / -1; align-self: start; height: 0; border-top: 2px solid var(--red-rose); pointer-events: none; z-index: 2; }
+@media (prefers-reduced-motion: reduce) { button.sch-cal-block { transition: none; } }
+.sch-branch { flex-wrap: wrap; }

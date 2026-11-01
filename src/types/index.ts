@@ -1155,7 +1155,7 @@ export const AGENT_LIST: AgentInfo[] = [
     job: 'Books procedures, consults, tests and follow-ups; manages cath lab and OPD slots and the duty roster; feeds the token queue',
     owns: 'Appointments, slots, roster',
     neverDoes: 'Book over a clinical priority',
-    built: false
+    built: true
   },
   {
     key: 'revenue',
@@ -2087,4 +2087,323 @@ export interface OpDoctor {
   avgConsultMinutes: number;
   active: boolean;
   userId?: string;
+}
+
+// ---------------------------------------------------------------- Scheduling Agent (mirrors the backend views)
+
+export type SchedulingPriority = 'stat' | 'urgent' | 'routine';
+export type SchedulingShift = 'morning' | 'evening' | 'night' | 'on-call';
+export type SchedulingCardKey = 'appointmentsToday' | 'proceduresToday' | 'openConsults' | 'waitlist' | 'conflicts';
+export type SchedulingSeriesRange = '24h' | '7d';
+export type SchedulingConflictKind = 'doctor-overlap' | 'room-blocked' | 'leave' | 'running-late' | 'late-start' | 'roster-gap';
+export type SchedulingProcedureStatus = 'requested' | 'booked' | 'in-progress' | 'done' | 'cancelled' | 'cant-book';
+export type SchedulingConsultStatus = 'paged' | 'accepted' | 'seen' | 'cancelled';
+export type SchedulingWaitStatus = 'open' | 'resolved' | 'cancelled';
+export type SchedulingRoomKind = 'cath-lab' | 'ot' | 'procedure' | 'xray' | 'ct' | 'ultrasound';
+
+export interface SchedulingScheduleRow {
+  kind: 'opd' | 'procedure' | 'imaging' | 'consult';
+  /** ISO time on the clinic calendar. */
+  time: string;
+  label: string;
+  /** The patient's UHID, never a name. */
+  who: string;
+  status: string;
+  doctorOrRoom: string;
+}
+
+export interface SchedulingCalendarColumn {
+  /** A doctor id or a room key. */
+  key: string;
+  label: string;
+  kind: 'doctor' | 'room';
+}
+
+export interface SchedulingCalendarBlock {
+  column: string;
+  start: string;
+  end: string;
+  kind: 'opd' | 'procedure' | 'block';
+  label: string;
+  status: string;
+}
+
+export interface SchedulingRoomUse {
+  room: string;
+  bookedMin: number;
+  openMin: number;
+}
+
+export interface SchedulingConflict {
+  kind: SchedulingConflictKind;
+  ref: string;
+  /** Names a doctor, room, time or PR number; never a patient. */
+  text: string;
+  at: string;
+}
+
+export interface SchedulingOverview {
+  at: string;
+  day: string;
+  cards: Record<SchedulingCardKey, StatCardData>;
+  schedule: SchedulingScheduleRow[];
+  calendar: { columns: SchedulingCalendarColumn[]; blocks: SchedulingCalendarBlock[] };
+  roomUse: SchedulingRoomUse[];
+  conflicts: SchedulingConflict[];
+}
+
+export type SchedulingSeriesPoint = { at: string } & Record<SchedulingCardKey, number | null>;
+
+export interface SchedulingSummary {
+  text: string;
+  /** True for canned text: show the SAMPLE tag. */
+  sample: boolean;
+  source: 'ai' | 'rules';
+}
+
+export interface SchedulingCatalogue {
+  rooms: { key: string; name: string; kind: SchedulingRoomKind; open: string; close: string; turnover: number }[];
+  procedures: { key: string; name: string; roomKind: SchedulingRoomKind; minutes: number; team: Record<string, unknown>[]; preTests: string[]; contrast: boolean }[];
+  skills: { key: string; label: string }[];
+  shifts: { key: SchedulingShift; start: string; end: string }[];
+  priorities: SchedulingPriority[];
+  departments: { code: string; name: string }[];
+}
+
+export interface SchedulingLeave {
+  from: string;
+  to: string;
+  reason: string;
+}
+
+export interface SchedulingDoctor {
+  id: string;
+  name: string;
+  departmentCode: string;
+  room: string;
+  active: boolean;
+  userId: string | null;
+  slotMinutes: number;
+  leave: SchedulingLeave[];
+}
+
+export interface SchedulingSlot {
+  date: string;
+  time: string;
+  label: string;
+}
+
+/** An appointment as the scheduling routes return it: the shared Appointment plus its doctor. */
+export type SchedulingAppointment = Appointment & { doctorId?: string; doctorName?: string; departmentCode?: string };
+
+export interface SchedulingTeamMember {
+  role: string;
+  roleLabel: string;
+  staffId: string | null;
+  name: string | null;
+  unfilled: boolean;
+}
+
+export interface SchedulingProcedure {
+  id: string;
+  number: string;
+  patientId: string;
+  patientUhid: string;
+  patientName: string;
+  caseId: string;
+  procedure: string;
+  procedureName: string;
+  roomKind: SchedulingRoomKind | null;
+  priority: SchedulingPriority;
+  status: SchedulingProcedureStatus;
+  room: string | null;
+  roomName: string | null;
+  start: string | null;
+  end: string | null;
+  team: SchedulingTeamMember[];
+  requestedBy: { id: string; name: string };
+  note: string;
+  earliest: string;
+  startedAt: string | null;
+  doneAt: string | null;
+  cancelled: { at: string; by: string; reason: string } | null;
+  history: { at: string; what: string; by: string }[];
+  createdAt: string | null;
+}
+
+export interface SchedulingBoard {
+  day: string;
+  rooms: {
+    key: string;
+    name: string;
+    kind: SchedulingRoomKind;
+    open: string;
+    close: string;
+    turnover: number;
+    bookings: SchedulingProcedure[];
+    blocks: { id: string; from: string; to: string; reason: string }[];
+  }[];
+  /** Requests not booked yet (requested or can't book). */
+  waiting: SchedulingProcedure[];
+}
+
+export interface SchedulingConsult {
+  id: string;
+  number: string;
+  patientId: string;
+  patientUhid: string;
+  patientName: string;
+  caseId: string;
+  departmentCode: string;
+  department: string;
+  priority: SchedulingPriority;
+  reason: string;
+  status: SchedulingConsultStatus;
+  pagedTo: { id: string; name: string } | null;
+  pagedIds: string[];
+  requestedBy: { id: string; name: string };
+  requestedAt: string;
+  dueAt: string;
+  acceptedAt: string | null;
+  seenAt: string | null;
+  cancelled: { at: string; by: string; reason: string } | null;
+}
+
+export interface SchedulingRosterEntry {
+  id: string;
+  date: string;
+  shift: SchedulingShift;
+  staffId: string;
+  staffName: string;
+  departmentCode?: string;
+  titles: string[];
+  note?: string;
+}
+
+export interface SchedulingRoster {
+  from: string;
+  days: string[];
+  entries: SchedulingRosterEntry[];
+}
+
+export interface SchedulingStaff {
+  _id: string;
+  name: string;
+  skills: string[];
+  departmentCode: string;
+  userId?: string;
+  active: boolean;
+}
+
+export interface SchedulingOnDuty {
+  entryId: string;
+  staffId: string;
+  userId?: string;
+  name: string;
+  skills: string[];
+  departmentCode?: string;
+  shift: SchedulingShift;
+  window: { start: string; end: string };
+  titles: string[];
+}
+
+export interface SchedulingRoomBlock {
+  id: string;
+  room: string;
+  from: string;
+  to: string;
+  reason: string;
+  by: string;
+}
+
+export interface SchedulingRoom {
+  key: string;
+  name: string;
+  kind: SchedulingRoomKind;
+  open: string;
+  close: string;
+  turnover: number;
+  blocks: SchedulingRoomBlock[];
+}
+
+export interface SchedulingWaitItem {
+  id: string;
+  kind: 'appointment' | 'procedure';
+  refId: string;
+  reason: string;
+  priority: SchedulingPriority;
+  patientUhid: string;
+  patientName: string;
+  doctorId?: string;
+  original: Record<string, unknown>;
+  offered: Record<string, unknown>[];
+  wantsEarlier: boolean;
+  status: SchedulingWaitStatus;
+  createdAt: string;
+  resolvedAt?: string;
+}
+
+export interface SchedulingConfig {
+  shifts: Record<SchedulingShift, { start: string; end: string }>;
+  consultTargets: Record<SchedulingPriority, number>;
+  waitTargets: { stat: number; urgent: number };
+  roomHours: Record<string, { open: string; close: string; turnover: number }>;
+  procedureMinutes: Record<string, number>;
+}
+
+export interface SchedulingBookInput {
+  patientId: string;
+  doctorId: string;
+  date: string;
+  time: string;
+  type?: string;
+  condition?: string;
+}
+
+export interface SchedulingMoveInput {
+  date: string;
+  time: string;
+  doctorId?: string;
+}
+
+export interface SchedulingProcedureInput {
+  patientId: string;
+  procedure: string;
+  priority: SchedulingPriority;
+  /** A clinic day or a moment; default now. */
+  earliest?: string;
+  note?: string;
+}
+
+export interface SchedulingConsultInput {
+  patientId: string;
+  departmentCode: string;
+  priority: SchedulingPriority;
+  reason: string;
+}
+
+export interface SchedulingRosterEntryInput {
+  date: string;
+  shift: SchedulingShift;
+  staffId: string;
+  departmentCode?: string;
+  titles?: string[];
+  note?: string;
+}
+
+export interface SchedulingStaffInput {
+  id?: string;
+  name: string;
+  skills?: string[];
+  departmentCode?: string;
+  userId?: string | null;
+  active?: boolean;
+}
+
+export interface SchedulingFollowUpInput {
+  patientId: string;
+  doctorId?: string;
+  departmentCode?: string;
+  inDays: number;
+  note?: string;
 }

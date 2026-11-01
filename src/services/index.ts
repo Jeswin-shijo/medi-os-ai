@@ -113,7 +113,37 @@ import {
   StaffUser,
   Department,
   OpDoctor,
-  OpSession
+  OpSession,
+  SchedulingAppointment,
+  SchedulingBoard,
+  SchedulingBookInput,
+  SchedulingCatalogue,
+  SchedulingConfig,
+  SchedulingConsult,
+  SchedulingConsultInput,
+  SchedulingConsultStatus,
+  SchedulingDoctor,
+  SchedulingFollowUpInput,
+  SchedulingLeave,
+  SchedulingMoveInput,
+  SchedulingOnDuty,
+  SchedulingOverview,
+  SchedulingProcedure,
+  SchedulingProcedureInput,
+  SchedulingProcedureStatus,
+  SchedulingRoom,
+  SchedulingRoomBlock,
+  SchedulingRoster,
+  SchedulingRosterEntry,
+  SchedulingRosterEntryInput,
+  SchedulingSeriesPoint,
+  SchedulingSeriesRange,
+  SchedulingSlot,
+  SchedulingStaff,
+  SchedulingStaffInput,
+  SchedulingSummary,
+  SchedulingWaitItem,
+  SchedulingWaitStatus
 } from '../types';
 import { api, refreshSession, session, SessionPayload } from './api';
 import { displayDate, displayTime } from '../utils/clinicDate';
@@ -600,4 +630,78 @@ export const opdService = {
   createDoctor: (input: OpDoctorInput) => api<OpDoctor>('/opd/doctors', { method: 'POST', body: input }),
   updateDoctor: (id: string, changes: OpDoctorChanges) => api<OpDoctor>(`/opd/doctors/${enc(id)}`, { method: 'PATCH', body: changes }),
   suggestPrefix: (departmentCode: string) => api<{ tokenPrefix: string }>('/opd/doctors/suggest-prefix', { query: { department: departmentCode } })
+};
+
+
+// Scheduling Agent: one method per route under /api/scheduling. Times are on the clinic clock.
+export const schedulingService = {
+  overview: (day?: string) => api<SchedulingOverview>('/scheduling/overview', { query: { day } }),
+  snapshots: (range: SchedulingSeriesRange = '24h') => api<{ range: SchedulingSeriesRange; points: SchedulingSeriesPoint[] }>('/scheduling/snapshots', { query: { range } }),
+  /** "Summarise today": the AI sees counts only. */
+  summary: () => api<SchedulingSummary>('/scheduling/summary', { method: 'POST' }),
+  catalogue: () => api<SchedulingCatalogue>('/scheduling/catalogue'),
+
+  // Doctors and appointments
+  /** Pickers pass `activeOnly: true`. */
+  doctors: (opts: { activeOnly?: boolean } = {}) =>
+    api<{ doctors: SchedulingDoctor[] }>('/scheduling/doctors', { query: { activeOnly: opts.activeOnly ? 'true' : undefined } }).then((r) => r.doctors),
+  /** Admin: slot length and leave. A doctor: leave on their own profile. */
+  setDoctorProfile: (id: string, body: { slotMinutes?: number; leave?: (Pick<SchedulingLeave, 'from' | 'to'> & { reason?: string })[] }) =>
+    api<SchedulingDoctor>(`/scheduling/doctors/${enc(id)}/profile`, { method: 'PUT', body }),
+  doctorSlots: (id: string, opts: { from?: string; count?: number } = {}) =>
+    api<{ slots: SchedulingSlot[] }>(`/scheduling/doctors/${enc(id)}/slots`, { query: { from: opts.from, count: opts.count } }).then((r) => r.slots),
+  appointments: (date: string, doctorId?: string) =>
+    api<{ appointments: SchedulingAppointment[] }>('/scheduling/appointments', { query: { date, doctorId } }).then((r) => r.appointments),
+  book: (body: SchedulingBookInput) => api<SchedulingAppointment>('/scheduling/appointments', { method: 'POST', body }),
+  moveAppointment: (id: string, body: SchedulingMoveInput) => api<SchedulingAppointment>(`/scheduling/appointments/${enc(id)}/move`, { method: 'PATCH', body }),
+  cancelAppointment: (id: string, reason: string) => api<SchedulingAppointment>(`/scheduling/appointments/${enc(id)}/cancel`, { method: 'PATCH', body: { reason } }),
+  wantsEarlier: (id: string) => api<SchedulingWaitItem>(`/scheduling/appointments/${enc(id)}/wants-earlier`, { method: 'POST' }),
+
+  // Procedures
+  procedures: (opts: { status?: SchedulingProcedureStatus; day?: string } = {}) =>
+    api<{ procedures: SchedulingProcedure[] }>('/scheduling/procedures', { query: { status: opts.status, day: opts.day } }).then((r) => r.procedures),
+  board: (day: string) => api<SchedulingBoard>('/scheduling/procedures/board', { query: { day } }),
+  requestProcedure: (body: SchedulingProcedureInput) => api<SchedulingProcedure>('/scheduling/procedures', { method: 'POST', body }),
+  activateCathLab: (patientId: string, note?: string) => api<SchedulingProcedure>('/scheduling/procedures/activate-cath-lab', { method: 'POST', body: { patientId, note } }),
+  startProcedure: (id: string) => api<SchedulingProcedure>(`/scheduling/procedures/${enc(id)}/start`, { method: 'POST' }),
+  finishProcedure: (id: string, note?: string) => api<SchedulingProcedure>(`/scheduling/procedures/${enc(id)}/done`, { method: 'POST', body: { note } }),
+  cancelProcedure: (id: string, reason: string) => api<SchedulingProcedure>(`/scheduling/procedures/${enc(id)}/cancel`, { method: 'POST', body: { reason } }),
+
+  // Consults
+  consults: (status?: SchedulingConsultStatus) => api<{ consults: SchedulingConsult[] }>('/scheduling/consults', { query: { status } }).then((r) => r.consults),
+  requestConsult: (body: SchedulingConsultInput) => api<SchedulingConsult>('/scheduling/consults', { method: 'POST', body }),
+  acceptConsult: (id: string) => api<SchedulingConsult>(`/scheduling/consults/${enc(id)}/accept`, { method: 'POST' }),
+  seenConsult: (id: string) => api<SchedulingConsult>(`/scheduling/consults/${enc(id)}/seen`, { method: 'POST' }),
+  repageConsult: (id: string, userId: string) => api<SchedulingConsult>(`/scheduling/consults/${enc(id)}/repage`, { method: 'POST', body: { userId } }),
+  cancelConsult: (id: string, reason: string) => api<SchedulingConsult>(`/scheduling/consults/${enc(id)}/cancel`, { method: 'POST', body: { reason } }),
+
+  // Roster and staff
+  roster: (from: string) => api<SchedulingRoster>('/scheduling/roster', { query: { from } }),
+  /** Admin only. */
+  setRosterEntry: (body: SchedulingRosterEntryInput) => api<SchedulingRosterEntry>('/scheduling/roster/entries', { method: 'PUT', body }),
+  removeRosterEntry: (id: string) => api<{ ok?: boolean }>(`/scheduling/roster/entries/${enc(id)}`, { method: 'DELETE' }),
+  copyWeek: (from: string, to: string) => api<{ copied: number; skipped: number }>('/scheduling/roster/copy-week', { method: 'POST', body: { from, to } }),
+  staff: () => api<{ staff: SchedulingStaff[] }>('/scheduling/staff').then((r) => r.staff),
+  /** Admin only: creates a staff member, or updates the one with `id`. */
+  saveStaff: (body: SchedulingStaffInput) => api<SchedulingStaff>('/scheduling/staff', { method: 'PUT', body }),
+  dutyNow: () => api<{ onDuty: SchedulingOnDuty[] }>('/scheduling/duty-now').then((r) => r.onDuty),
+
+  // Rooms
+  rooms: () => api<{ rooms: SchedulingRoom[] }>('/scheduling/rooms').then((r) => r.rooms),
+  /** Admin only. `from` and `to` are moments like 2026-10-05T14:30. */
+  blockRoom: (key: string, body: { from: string; to: string; reason?: string }) => api<SchedulingRoomBlock>(`/scheduling/rooms/${enc(key)}/blocks`, { method: 'POST', body }),
+  removeRoomBlock: (id: string) => api<{ ok?: boolean }>(`/scheduling/rooms/blocks/${enc(id)}`, { method: 'DELETE' }),
+
+  // Waitlist and follow-ups
+  waitlist: (status: SchedulingWaitStatus = 'open') => api<{ items: SchedulingWaitItem[] }>('/scheduling/waitlist', { query: { status } }).then((r) => r.items),
+  bookOffered: (id: string, index: number) => api<SchedulingWaitItem>(`/scheduling/waitlist/${enc(id)}/book`, { method: 'POST', body: { index } }),
+  findOtherTimes: (id: string) => api<SchedulingWaitItem>(`/scheduling/waitlist/${enc(id)}/find`, { method: 'POST' }),
+  cancelWaiting: (id: string, reason: string) => api<SchedulingWaitItem>(`/scheduling/waitlist/${enc(id)}/cancel`, { method: 'POST', body: { reason } }),
+  orderFollowUp: (body: SchedulingFollowUpInput) =>
+    api<{ followUpId: string; status: 'booked' | 'waitlisted'; appointmentId?: string; date?: string; time?: string; waitItemId?: string }>('/scheduling/followups', { method: 'POST', body }),
+
+  // Settings
+  settings: () => api<SchedulingConfig>('/scheduling/settings'),
+  /** Admin only: any of the sections of SchedulingConfig. */
+  saveSettings: (body: Partial<SchedulingConfig>) => api<SchedulingConfig>('/scheduling/settings', { method: 'PUT', body })
 };
