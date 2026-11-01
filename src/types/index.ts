@@ -105,6 +105,10 @@ export interface Appointment {
   confirmedAt?: string;
   /** '' (front desk) or 'AI call'. */
   bookedVia?: string;
+  /** The doctor the appointment is with (set when booked through Scheduling). */
+  doctorId?: string;
+  doctorName?: string;
+  departmentCode?: string;
 }
 
 export type AppointmentConfirmation = 'Unconfirmed' | 'Confirmed' | 'Reschedule Requested' | 'Cancelled by Patient' | 'Unreachable';
@@ -2194,7 +2198,7 @@ export interface SchedulingSlot {
 }
 
 /** An appointment as the scheduling routes return it: the shared Appointment plus its doctor. */
-export type SchedulingAppointment = Appointment & { doctorId?: string; doctorName?: string; departmentCode?: string };
+export type SchedulingAppointment = Appointment;
 
 export interface SchedulingTeamMember {
   role: string;

@@ -4,6 +4,7 @@ import { useScheduling } from '../../hooks/useScheduling';
 import { SCHEDULING_TAB_KEY, canReadScheduling } from '../../utils/scheduling';
 import { ScreenHeader } from '../common/ScreenHeader';
 import { LivePill } from '../beds/LivePill';
+import { SchedulingAppointments } from '../scheduling/SchedulingAppointments';
 import { SchedulingOverview } from '../scheduling/SchedulingOverview';
 
 type Tab = 'overview' | 'appointments' | 'procedures' | 'consults' | 'roster' | 'waitlist';
@@ -96,6 +97,8 @@ const SchedulingAgentPage: React.FC = () => {
       <div id={`${tabsId}-panel`} role="tabpanel" aria-labelledby={`${tabsId}-${tab}`} className="bagent-panel">
         {tab === 'overview' ? (
           <SchedulingOverview overview={scheduling.overview} error={scheduling.error} lastEvent={scheduling.lastEvent} onRetry={scheduling.reload} />
+        ) : tab === 'appointments' ? (
+          <SchedulingAppointments version={scheduling.version} onChanged={scheduling.reload} />
         ) : (
           <section className="medios-card bagent-card" aria-label={TABS.find((t) => t.id === tab)?.label}>
             <p className="data-empty">Comes next.</p>
