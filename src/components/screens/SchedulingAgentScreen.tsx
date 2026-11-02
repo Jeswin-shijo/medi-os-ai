@@ -8,6 +8,8 @@ import { SchedulingAppointments } from '../scheduling/SchedulingAppointments';
 import { SchedulingConsults } from '../scheduling/SchedulingConsults';
 import { SchedulingOverview } from '../scheduling/SchedulingOverview';
 import { SchedulingProcedures } from '../scheduling/SchedulingProcedures';
+import { SchedulingRosterPanel } from '../scheduling/SchedulingRoster';
+import { SchedulingWaitlist } from '../scheduling/SchedulingWaitlist';
 
 type Tab = 'overview' | 'appointments' | 'procedures' | 'consults' | 'roster' | 'waitlist';
 
@@ -105,10 +107,10 @@ const SchedulingAgentPage: React.FC = () => {
           <SchedulingProcedures version={scheduling.version} onChanged={scheduling.reload} />
         ) : tab === 'consults' ? (
           <SchedulingConsults version={scheduling.version} onChanged={scheduling.reload} />
+        ) : tab === 'roster' ? (
+          <SchedulingRosterPanel version={scheduling.version} onChanged={scheduling.reload} />
         ) : (
-          <section className="medios-card bagent-card" aria-label={TABS.find((t) => t.id === tab)?.label}>
-            <p className="data-empty">Comes next.</p>
-          </section>
+          <SchedulingWaitlist version={scheduling.version} onChanged={scheduling.reload} />
         )}
       </div>
     </div>
