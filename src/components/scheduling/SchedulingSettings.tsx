@@ -282,6 +282,74 @@ const Procedures: React.FC<{ cfg: SchedulingConfig; catalogue: SchedulingCatalog
   );
 };
 
+const StaffEdit: React.FC<{
+  member: SchedulingStaff;
+  catalogue: SchedulingCatalogue;
+  onSave(change: { name: string; departmentCode: string; userId: string | null }): Promise<boolean>;
+  onDone(): void;
+}> = ({ member, catalogue, onSave, onDone }) => {
+  const [name, setName] = useState(member.name);
+  const [dept, setDept] = useState(member.departmentCode);
+  const [userId, setUserId] = useState(member.userId ?? '');
+  const [logins, setLogins] = useState<{ id: string; name: string; email: string; role: string }[] | null>(null);
+  const [loginError, setLoginError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    schedulingService
+      .staffLogins(member._id)
+      .then((l) => alive && setLogins(l))
+      .catch((err) => alive && setLoginError(errorMessage(err)));
+    return () => {
+      alive = false;
+    };
+  }, [member._id]);
+  const canSave = name.trim().length > 0 && !saving;
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 6 }}>
+      <div className="cols-2">
+        <input aria-label={`${member.name} name`} className="input-field" maxLength={80} value={name} onChange={(e) => setName(e.target.value)} />
+        <select aria-label={`${member.name} department`} className="form-select" value={dept} onChange={(e) => setDept(e.target.value)}>
+          <option value="">No department</option>
+          {catalogue.departments.map((d) => (
+            <option key={d.code} value={d.code}>
+              {d.name}
+            </option>
+          ))}
+        </select>
+      </div>
+      <select aria-label={`${member.name} login`} className="form-select" value={userId} onChange={(e) => setUserId(e.target.value)}>
+        <option value="">No login</option>
+        {(logins ?? []).map((l) => (
+          <option key={l.id} value={l.id}>
+            {l.name} ({l.role}, {l.email})
+          </option>
+        ))}
+      </select>
+      {loginError && (
+        <p className="cs-error" role="alert">
+          {loginError}
+        </p>
+      )}
+      <div className="cs-actions es-end">
+        <button
+          type="button"
+          className="btn-primary btn-sm"
+          disabled={!canSave}
+          onClick={async () => {
+            setSaving(true);
+            const ok = await onSave({ name: name.trim(), departmentCode: dept, userId: userId || null });
+            setSaving(false);
+            if (ok) onDone();
+          }}
+        >
+          {saving ? 'Saving…' : 'Save'}
+        </button>
+      </div>
+    </div>
+  );
+};
+
 const StaffCard: React.FC<{ catalogue: SchedulingCatalogue }> = ({ catalogue }) => {
   const { showToast } = useApp();
   const [staff, setStaff] = useState<SchedulingStaff[] | null>(null);
@@ -293,14 +361,18 @@ const StaffCard: React.FC<{ catalogue: SchedulingCatalogue }> = ({ catalogue }) 
     void load();
   }, [load]);
   // The API replaces the whole record, so every save sends all of it and changes only the edited field.
-  const full = (m: SchedulingStaff, change: Partial<Pick<SchedulingStaff, 'skills' | 'active'>>) => ({
-    id: m._id,
-    name: m.name,
-    skills: change.skills ?? m.skills,
-    departmentCode: m.departmentCode,
-    ...(m.userId ? { userId: m.userId } : {}),
-    active: change.active ?? m.active
-  });
+  const full = (m: SchedulingStaff, change: Partial<Pick<SchedulingStaff, 'skills' | 'active' | 'name' | 'departmentCode'>> & { userId?: string | null } = {}) => {
+    const userId = change.userId === undefined ? m.userId : change.userId;
+    return {
+      id: m._id,
+      name: change.name ?? m.name,
+      skills: change.skills ?? m.skills,
+      departmentCode: change.departmentCode ?? m.departmentCode,
+      ...(userId ? { userId } : { userId: null }),
+      active: change.active ?? m.active
+    };
+  };
+  const [editing, setEditing] = useState<string | null>(null);
   const save = async (body: Parameters<typeof schedulingService.saveStaff>[0]) => {
     setError(null);
     try {
@@ -326,9 +398,16 @@ const StaffCard: React.FC<{ catalogue: SchedulingCatalogue }> = ({ catalogue }) 
         <ul className="sch-conflicts">
           {staff.map((m) => (
             <li key={m._id} className="sch-conflict" style={{ opacity: m.active ? 1 : 0.6 }}>
-              <strong>
-                {m.name} <span className="bagent-hint">{m.departmentCode}</span>
-              </strong>
+              <span style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', justifyContent: 'space-between' }}>
+                <strong>
+                  {m.name} <span className="bagent-hint">{m.departmentCode || 'No department'}</span>
+                </strong>
+                <span className="bagent-hint">{m.userId ? 'Has a login' : 'No login: cannot be paged or hold a duty title'}</span>
+                <button type="button" className="btn-secondary btn-sm" aria-expanded={editing === m._id} onClick={() => setEditing(editing === m._id ? null : m._id)}>
+                  {editing === m._id ? 'Close' : 'Edit'}
+                </button>
+              </span>
+              {editing === m._id && <StaffEdit key={m._id} member={m} catalogue={catalogue} onSave={(change) => save(full(m, change))} onDone={() => setEditing(null)} />}
               <span style={{ display: 'flex', flexWrap: 'wrap', gap: '2px 12px' }}>
                 {catalogue.skills.map((sk) => (
                   <label key={sk.key} style={{ display: 'inline-flex', gap: 5, alignItems: 'center' }}>

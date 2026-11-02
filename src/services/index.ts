@@ -684,6 +684,8 @@ export const schedulingService = {
   staff: () => api<{ staff: SchedulingStaff[] }>('/scheduling/staff').then((r) => r.staff),
   /** Admin only: creates a staff member, or updates the one with `id`. */
   saveStaff: (body: SchedulingStaffInput) => api<SchedulingStaff>('/scheduling/staff', { method: 'PUT', body }),
+  /** Admin only: logins not linked to another staff member; `staffId` keeps that member's own login in the list. */
+  staffLogins: (staffId?: string) => api<{ logins: { id: string; name: string; email: string; role: string }[] }>('/scheduling/staff/logins', { query: { staffId } }).then((r) => r.logins),
   dutyNow: () => api<{ onDuty: SchedulingOnDuty[] }>('/scheduling/duty-now').then((r) => r.onDuty),
 
   // Rooms
