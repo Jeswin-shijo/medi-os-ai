@@ -190,7 +190,7 @@ export const SchedulingWaitlist: React.FC<Props> = ({ version, onChanged }) => {
                         <button type="button" className="btn-secondary btn-sm" disabled={busy !== null} onClick={() => void find(item)}>
                           <Search size={13} /> Find another
                         </button>
-                        {callsOn && item.kind === 'appointment' && (
+                        {callsOn && item.kind === 'appointment' && item.reason !== 'no-slot' && (
                           <button type="button" className="btn-secondary btn-sm" disabled={calling !== null} onClick={() => void callPatient(item)}>
                             <PhoneCall size={13} /> Call patient
                           </button>
