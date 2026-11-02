@@ -4,7 +4,9 @@ import { useApp } from '../../context/appContextCore';
 import { coordinatorService, schedulingService } from '../../services';
 import { errorMessage } from '../../services/api';
 import type { RuleView, SchedulingCatalogue, SchedulingConfig, SchedulingDoctor, SchedulingPriority, SchedulingRoom, SchedulingShift, SchedulingStaff } from '../../types';
+import { displayDateTime } from '../../utils/clinicDate';
 import { PRIORITY_LABEL, SHIFT_LABEL } from '../../utils/scheduling';
+import { LeaveList } from './LeaveList';
 
 const BUMP_KEY = 'emergency-bump';
 const SHIFTS: SchedulingShift[] = ['morning', 'evening', 'night', 'on-call'];
@@ -12,6 +14,12 @@ const PRIORITIES: SchedulingPriority[] = ['stat', 'urgent', 'routine'];
 
 /** Number text for the server; empty becomes 0 so the server's own message explains the problem. */
 const num = (v: string): number => (v.trim() === '' ? 0 : Number(v));
+
+/** A block's moment (ISO UTC from the API) as clinic-local text, as the room board shows it. */
+const blockTime = (iso: string): string => {
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? iso : displayDateTime(d);
+};
 
 /** A card that saves one section and shows the server's refusal next to its own button. */
 function useSection(save: () => Promise<unknown>, done: string) {
@@ -220,7 +228,7 @@ const Rooms: React.FC<{ cfg: SchedulingConfig; rooms: SchedulingRoom[]; onSaved(
           r.blocks.map((b) => (
             <li key={b.id} className="sch-conflict" style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
               <span>
-                <strong>{r.name}</strong>: {b.from.replace('T', ' ').slice(0, 16)} to {b.to.replace('T', ' ').slice(0, 16)}
+                <strong>{r.name}</strong>: {blockTime(b.from)} to {blockTime(b.to)}
                 {b.reason ? `, ${b.reason}` : ''}
               </span>
               <button type="button" className="cs-ib" aria-label={`Remove block on ${r.name}`} onClick={() => void unblock(b.id)}>
@@ -407,9 +415,9 @@ const SlotLengths: React.FC = () => {
     }
   };
   return (
-    <section className="medios-card cs-card" aria-label="Slot length per doctor">
+    <section className="medios-card cs-card" aria-label="Slot length and leave per doctor">
       <div className="card-header-row">
-        <h3 className="card-title">Slot length per doctor</h3>
+        <h3 className="card-title">Slot length and leave per doctor</h3>
       </div>
       {!doctors ? (
         <p className="data-empty" role={loadError ? 'alert' : undefined}>
@@ -428,6 +436,11 @@ const SlotLengths: React.FC = () => {
                 </button>
               </span>
             </div>
+            {d.leave.length > 0 && (
+              <div style={{ margin: '0 0 8px' }}>
+                <LeaveList doctor={d} leave={d.leave} onChanged={(leave) => setDoctors((list) => (list ?? []).map((x) => (x.id === d.id ? { ...x, leave } : x)))} />
+              </div>
+            )}
             {errors[d.id] && (
               <p className="cs-error" role="alert">
                 {errors[d.id]}

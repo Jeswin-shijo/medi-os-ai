@@ -3,13 +3,14 @@ import { CalendarClock, CalendarOff, CalendarPlus, ChevronLeft, ChevronRight, Ho
 import { useApp } from '../../context/appContextCore';
 import { schedulingService } from '../../services';
 import { errorMessage } from '../../services/api';
-import type { SchedulingAppointment, SchedulingDoctor } from '../../types';
+import type { SchedulingAppointment, SchedulingDoctor, SchedulingLeave } from '../../types';
 import { clockMinutes, displayDay, isoDay } from '../../utils/clinicDate';
 import { tableMin } from '../../utils/layout';
 import { canAdminScheduling, canBookScheduling } from '../../utils/scheduling';
 import { LabDialogShell } from '../lab/LabDialogShell';
 import { useErAction } from '../er/useErAction';
 import { BookAppointmentDialog } from './BookAppointmentDialog';
+import { LeaveList } from './LeaveList';
 
 const STATUS_TONE: Record<SchedulingAppointment['status'], string> = {
   Scheduled: 'gray',
@@ -252,6 +253,10 @@ export const SchedulingAppointments: React.FC<SchedulingAppointmentsProps> = ({ 
             showToast(`Leave added for ${d.name}`);
             reload();
           }}
+          onRemoved={(d) => {
+            showToast(`Leave removed for ${d.name}`);
+            reload();
+          }}
         />
       )}
     </section>
@@ -311,27 +316,32 @@ interface AddLeaveDialogProps {
   initialDay: string;
   onClose(): void;
   onDone(doctor: SchedulingDoctor): void;
+  /** A leave period was removed from the doctor's list. */
+  onRemoved(doctor: SchedulingDoctor): void;
 }
 
 /** Add leave to a doctor: bookings in the range move to the waitlist with new times offered. */
-const AddLeaveDialog: React.FC<AddLeaveDialogProps> = ({ idPrefix, doctors, initialDoctorId, initialDay, onClose, onDone }) => {
+const AddLeaveDialog: React.FC<AddLeaveDialogProps> = ({ idPrefix, doctors, initialDoctorId, initialDay, onClose, onDone, onRemoved }) => {
   const { busy, error, run } = useErAction();
   const [doctorId, setDoctorId] = useState(initialDoctorId ?? '');
+  // Leave removed in this dialog, so the list and the next add use the saved list, not the one the page loaded.
+  const [saved, setSaved] = useState<Record<string, SchedulingLeave[]>>({});
   const [from, setFrom] = useState(initialDay);
   const [to, setTo] = useState(initialDay);
   const [reason, setReason] = useState('');
-  const doctor = doctors.find((d) => d.id === doctorId);
+  const found = doctors.find((d) => d.id === doctorId);
+  const doctor = found && saved[found.id] ? { ...found, leave: saved[found.id] } : found;
   const valid = !!doctor && !!from && !!to && to >= from;
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!doctor || !valid) return;
-    const saved = await run('leave', () =>
+    const result = await run('leave', () =>
       schedulingService.setDoctorProfile(doctor.id, {
         leave: [...doctor.leave.map((l) => ({ from: l.from, to: l.to, reason: l.reason })), { from, to, ...(reason.trim() ? { reason: reason.trim() } : {}) }]
       })
     );
-    if (saved) {
+    if (result) {
       onDone(doctor);
       onClose();
     }
@@ -375,8 +385,20 @@ const AddLeaveDialog: React.FC<AddLeaveDialogProps> = ({ idPrefix, doctors, init
           </div>
           <p style={{ fontSize: 'var(--fs-sm)', color: 'var(--text-secondary)' }}>
             Bookings in these days are moved to the waitlist, and new times are offered.
-            {doctor && doctor.leave.length > 0 ? ` ${doctor.name} already has ${doctor.leave.length} leave period${doctor.leave.length === 1 ? '' : 's'}.` : ''}
           </p>
+          {doctor && (
+            <div>
+              <span className="form-label">{doctor.name}'s leave</span>
+              <LeaveList
+                doctor={doctor}
+                leave={doctor.leave}
+                onChanged={(leave) => {
+                  setSaved((m) => ({ ...m, [doctor.id]: leave }));
+                  onRemoved(doctor);
+                }}
+              />
+            </div>
+          )}
           {error && (
             <p role="alert" style={{ fontSize: 'var(--fs-sm)', color: 'var(--red-dark)' }}>
               {error}
