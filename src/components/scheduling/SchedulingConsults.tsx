@@ -35,6 +35,7 @@ export const SchedulingConsults: React.FC<SchedulingConsultsProps> = ({ version,
   const { busy, error: actionError, run } = useErAction();
 
   const [showAll, setShowAll] = useState(false);
+  // The Open view asks the server for paged and accepted consults, so an old open one is never cut off by a newest-200 limit.
   const [rows, setRows] = useState<SchedulingConsult[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [tries, setTries] = useState(0);
@@ -49,7 +50,7 @@ export const SchedulingConsults: React.FC<SchedulingConsultsProps> = ({ version,
   useEffect(() => {
     let alive = true;
     schedulingService
-      .consults()
+      .consults(showAll ? undefined : 'open')
       .then((r) => {
         if (!alive) return;
         setRows(r);
@@ -59,7 +60,7 @@ export const SchedulingConsults: React.FC<SchedulingConsultsProps> = ({ version,
     return () => {
       alive = false;
     };
-  }, [version, tries]);
+  }, [version, tries, showAll]);
 
   const reload = useCallback(() => {
     setTries((n) => n + 1);
@@ -128,12 +129,12 @@ export const SchedulingConsults: React.FC<SchedulingConsultsProps> = ({ version,
           <table className="data-table lab-table">
             <thead>
               <tr>
+                {canAct && <th scope="col">Actions</th>}
                 <th scope="col">Consult</th>
                 <th scope="col">Patient</th>
                 <th scope="col">Paged to</th>
                 <th scope="col">Time left</th>
                 <th scope="col">Status</th>
-                {canAct && <th scope="col">Actions</th>}
               </tr>
             </thead>
             <tbody>
@@ -143,27 +144,6 @@ export const SchedulingConsults: React.FC<SchedulingConsultsProps> = ({ version,
                 const mine = c.requestedBy.id === user?.id || isAdmin;
                 return (
                   <tr key={c.id}>
-                    <td>
-                      <span className="er-name">{c.department}</span>
-                      <span className="er-sub lab-block">
-                        {c.number} · <span className={`status-pill sm ${PRIORITY_TONE[c.priority]}`}>{PRIORITY_LABEL[c.priority]}</span>
-                      </span>
-                      <span className="er-sub lab-block" style={{ whiteSpace: 'normal' }}>
-                        {c.reason}
-                      </span>
-                    </td>
-                    <td>
-                      <span className="er-name">{c.patientName}</span>
-                      <span className="er-sub lab-block">{c.patientUhid}</span>
-                    </td>
-                    <td>
-                      {c.pagedTo?.name ?? '—'}
-                      <span className="er-sub lab-block">from {c.requestedBy.name}</span>
-                    </td>
-                    <td>{left ? <span className={left.late ? 'text-red' : ''} style={left.late ? { color: 'var(--red-dark)', fontWeight: 600 } : undefined}>{left.text}</span> : <span className="er-sub">—</span>}</td>
-                    <td>
-                      <span className={`status-pill sm ${STATUS_TONE[c.status]}`}>{CONSULT_STATUS_LABEL[c.status]}</span>
-                    </td>
                     {canAct && (
                       <td>
                         {live ? (
@@ -192,6 +172,27 @@ export const SchedulingConsults: React.FC<SchedulingConsultsProps> = ({ version,
                         )}
                       </td>
                     )}
+                    <td>
+                      <span className="er-name">{c.department}</span>
+                      <span className="er-sub lab-block">
+                        {c.number} · <span className={`status-pill sm ${PRIORITY_TONE[c.priority]}`}>{PRIORITY_LABEL[c.priority]}</span>
+                      </span>
+                      <span className="er-sub lab-block" style={{ whiteSpace: 'normal' }}>
+                        {c.reason}
+                      </span>
+                    </td>
+                    <td>
+                      <span className="er-name">{c.patientName}</span>
+                      <span className="er-sub lab-block">{c.patientUhid}</span>
+                    </td>
+                    <td>
+                      {c.pagedTo?.name ?? '—'}
+                      <span className="er-sub lab-block">from {c.requestedBy.name}</span>
+                    </td>
+                    <td>{left ? <span className={left.late ? 'text-red' : ''} style={left.late ? { color: 'var(--red-dark)', fontWeight: 600 } : undefined}>{left.text}</span> : <span className="er-sub">—</span>}</td>
+                    <td>
+                      <span className={`status-pill sm ${STATUS_TONE[c.status]}`}>{CONSULT_STATUS_LABEL[c.status]}</span>
+                    </td>
                   </tr>
                 );
               })}

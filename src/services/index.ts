@@ -668,7 +668,7 @@ export const schedulingService = {
   cancelProcedure: (id: string, reason: string) => api<SchedulingProcedure>(`/scheduling/procedures/${enc(id)}/cancel`, { method: 'POST', body: { reason } }),
 
   // Consults
-  consults: (status?: SchedulingConsultStatus, patientId?: string) => api<{ consults: SchedulingConsult[] }>('/scheduling/consults', { query: { status, patientId } }).then((r) => r.consults),
+  consults: (status?: SchedulingConsultStatus | 'open', patientId?: string) => api<{ consults: SchedulingConsult[] }>('/scheduling/consults', { query: { status, patientId } }).then((r) => r.consults),
   requestConsult: (body: SchedulingConsultInput) => api<SchedulingConsult>('/scheduling/consults', { method: 'POST', body }),
   acceptConsult: (id: string) => api<SchedulingConsult>(`/scheduling/consults/${enc(id)}/accept`, { method: 'POST' }),
   seenConsult: (id: string) => api<SchedulingConsult>(`/scheduling/consults/${enc(id)}/seen`, { method: 'POST' }),
