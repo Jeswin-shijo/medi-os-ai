@@ -42,6 +42,8 @@ import {
   UserRound,
   Printer,
   BedDouble,
+  Scissors,
+  CalendarClock,
   type LucideIcon
 } from 'lucide-react';
 import { split, tableMin } from '../../utils/layout';
@@ -51,6 +53,9 @@ import { canOrderLab } from '../../utils/lab';
 import { MedicineOrderFlow } from '../pharmacy/PharmacyPatientMedicines';
 import { canOrderPharmacy } from '../../utils/pharmacy';
 import { RequestBedDialog } from '../beds/RequestBedDialog';
+import { BookProcedureDialog } from '../scheduling/BookProcedureDialog';
+import { OrderFollowUpDialog } from '../scheduling/OrderFollowUpDialog';
+import { canClinicalScheduling, followUpToast } from '../../utils/scheduling';
 
 const PAGE_TABS = [
   'All Patients',
@@ -195,6 +200,8 @@ export const PatientsScreen: React.FC = () => {
   const [openMenu, setOpenMenu] = useState<string | null>(null);
   const [admitPatient, setAdmitPatient] = useState<Patient | null>(null);
   const [labPatient, setLabPatient] = useState<Patient | null>(null);
+  const [procPatient, setProcPatient] = useState<Patient | null>(null);
+  const [followPatient, setFollowPatient] = useState<Patient | null>(null);
   const [medPatient, setMedPatient] = useState<Patient | null>(null);
 
   // Filters
@@ -368,6 +375,7 @@ export const PatientsScreen: React.FC = () => {
     { label: 'Book Appointment', icon: CalendarPlus, onClick: () => openFor(p, 'appointments') },
     ...(canOrderLab(user?.role ?? '') ? [{ label: 'Order tests', icon: FlaskConical, onClick: () => setLabPatient(p) }] : []),
     ...(canOrderPharmacy(user?.role ?? '') ? [{ label: 'Order medicines', icon: Pill, onClick: () => setMedPatient(p) }] : []),
+    ...(canClinicalScheduling(user?.role ?? '') ? [{ label: 'Book procedure', icon: Scissors, onClick: () => setProcPatient(p) }, { label: 'Order follow-up', icon: CalendarClock, onClick: () => setFollowPatient(p) }] : []),
     ...(canAdmit && p.status !== 'Admitted' ? [{ label: 'Admit to a bed', icon: BedDouble, onClick: () => setAdmitPatient(p) }] : [])
   ];
 
@@ -706,6 +714,7 @@ export const PatientsScreen: React.FC = () => {
                       { label: 'Book Appointment', icon: CalendarPlus, onClick: () => openFor(selectedPatient, 'appointments') },
                       ...(canOrderLab(user?.role ?? '') ? [{ label: 'Order tests', icon: FlaskConical, onClick: () => setLabPatient(selectedPatient) }] : []),
                       ...(canOrderPharmacy(user?.role ?? '') ? [{ label: 'Order medicines', icon: Pill, onClick: () => setMedPatient(selectedPatient) }] : []),
+                      ...(canClinicalScheduling(user?.role ?? '') ? [{ label: 'Book procedure', icon: Scissors, onClick: () => setProcPatient(selectedPatient) }, { label: 'Order follow-up', icon: CalendarClock, onClick: () => setFollowPatient(selectedPatient) }] : []),
                       { label: 'Patient Documents', icon: FileText, onClick: () => openFor(selectedPatient, 'documents') },
                       { label: 'Print Summary', icon: Printer, onClick: () => showToast(`Preparing summary of ${selectedPatient.name} for print…`) }
                     ]}
@@ -1135,6 +1144,15 @@ export const PatientsScreen: React.FC = () => {
 
       {labPatient && user && <LabOrderFlow patient={labPatient} role={user.role} onClose={() => setLabPatient(null)} />}
       {medPatient && <MedicineOrderFlow patient={medPatient} onClose={() => setMedPatient(null)} />}
+      {procPatient && (
+        <BookProcedureDialog
+          initialPatient={procPatient}
+          lockPatient
+          onClose={() => setProcPatient(null)}
+          onDone={(proc, testsNote) => showToast(testsNote ? `${proc.number} booked. ${testsNote}` : `${proc.number} requested: ${proc.procedureName}`)}
+        />
+      )}
+      {followPatient && <OrderFollowUpDialog initialPatient={followPatient} lockPatient onClose={() => setFollowPatient(null)} onDone={(r) => showToast(followUpToast(r))} />}
       {admitPatient && (
         <RequestBedDialog
           patient={admitPatient}

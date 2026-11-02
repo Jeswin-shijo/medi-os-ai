@@ -13,6 +13,8 @@ import { PatientPicker, type PatientLite } from './PatientPicker';
 
 interface BookProcedureDialogProps {
   initialPatient?: PatientLite;
+  /** The patient cannot be changed (opened from a patient's own screen). */
+  lockPatient?: boolean;
   onClose(): void;
   /** After the request is saved; `testsNote` says what happened to the pre-procedure tests, if they were asked for. */
   onDone(procedure: SchedulingProcedure, testsNote: string | null): void;
@@ -21,7 +23,7 @@ interface BookProcedureDialogProps {
 const PRIORITIES: SchedulingPriority[] = ['routine', 'urgent', 'stat'];
 
 /** Request a procedure; the planner picks the room and team. Optionally orders the procedure's pre-tests in Lab. */
-export const BookProcedureDialog: React.FC<BookProcedureDialogProps> = ({ initialPatient, onClose, onDone }) => {
+export const BookProcedureDialog: React.FC<BookProcedureDialogProps> = ({ initialPatient, lockPatient, onClose, onDone }) => {
   const { user } = useApp();
   const uid = useId();
   const { busy, error, setError, run } = useErAction();
@@ -104,7 +106,7 @@ export const BookProcedureDialog: React.FC<BookProcedureDialogProps> = ({ initia
             </p>
           ) : (
             <>
-              <PatientPicker patient={patient} onChange={setPatient} />
+              <PatientPicker patient={patient} onChange={setPatient} locked={lockPatient && !!initialPatient} />
               <div>
                 <label className="form-label" htmlFor={`${uid}-proc`}>
                   Procedure *

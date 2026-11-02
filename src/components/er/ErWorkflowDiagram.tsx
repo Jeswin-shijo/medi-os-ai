@@ -12,9 +12,9 @@ interface Linked {
 }
 const LINKED: Linked[] = [
   { key: 'bed', name: 'Bed', icon: BedDouble, live: true },
-  { key: 'lab', name: 'Lab', icon: FlaskConical, live: false },
-  { key: 'pharmacy', name: 'Pharmacy', icon: Pill, live: false },
-  { key: 'scheduling', name: 'Scheduling', icon: CalendarDays, live: false }
+  { key: 'lab', name: 'Lab', icon: FlaskConical, live: true },
+  { key: 'pharmacy', name: 'Pharmacy', icon: Pill, live: true },
+  { key: 'scheduling', name: 'Scheduling', icon: CalendarDays, live: true }
 ];
 
 /**

@@ -10,10 +10,12 @@ const MATCH_LIMIT = 6;
 interface PatientPickerProps {
   patient: PatientLite | null;
   onChange(patient: PatientLite | null): void;
+  /** Hides Change: the patient comes from the screen the dialog opened on. */
+  locked?: boolean;
 }
 
 /** Search registered patients by name, UHID or phone; the chosen one shows with a Change link. */
-export const PatientPicker: React.FC<PatientPickerProps> = ({ patient, onChange }) => {
+export const PatientPicker: React.FC<PatientPickerProps> = ({ patient, onChange, locked }) => {
   const { patients } = useApp();
   const uid = useId();
   const [query, setQuery] = useState('');
@@ -32,9 +34,11 @@ export const PatientPicker: React.FC<PatientPickerProps> = ({ patient, onChange 
           <span style={{ fontSize: 'var(--fs-sm)' }}>
             <strong>{patient.name}</strong> · {patient.uhid}
           </span>
-          <button type="button" className="text-link" onClick={() => onChange(null)}>
-            Change
-          </button>
+          {!locked && (
+            <button type="button" className="text-link" onClick={() => onChange(null)}>
+              Change
+            </button>
+          )}
         </div>
       ) : (
         <>

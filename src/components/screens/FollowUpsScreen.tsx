@@ -13,6 +13,8 @@ import { BookByCallDialog } from '../common/BookByCallDialog';
 import { usePatientChart } from '../../hooks/usePatientChart';
 import { clinicNow } from '../../utils/clinicDate';
 import { canUseCallAgent } from '../../utils/callAgent';
+import { canClinicalScheduling, followUpToast } from '../../utils/scheduling';
+import { OrderFollowUpDialog } from '../scheduling/OrderFollowUpDialog';
 import {
   CalendarDays,
   CalendarCheck,
@@ -115,6 +117,9 @@ export const FollowUpsScreen: React.FC = () => {
   // A booking call updates the follow-up with the booked slot.
   const runCall = useCallRunner(() => reload());
   const [bookingFor, setBookingFor] = useState<FollowUpItem | null>(null);
+  const canOrder = canClinicalScheduling(user?.role ?? '');
+  // null: closed; 'new': pick any patient; a follow-up row: that row's patient, locked.
+  const [ordering, setOrdering] = useState<'new' | FollowUpItem | null>(null);
   const [selectedId, setSelectedId] = useState('');
   const [weekOffset, setWeekOffset] = useState(0);
   const [subTab, setSubTab] = useState('follow-up-list');
@@ -245,16 +250,12 @@ export const FollowUpsScreen: React.FC = () => {
         title="Follow-ups"
         subtitle="Schedule, track and manage patient follow-ups with AI assistance"
         actions={
-          <>
-            <button className="btn-outline-blue" onClick={() => showToast('Opening follow-up scheduler')}>
-              <CalendarDays size={17} />
-              <span>Schedule Follow-up</span>
-            </button>
-            <button className="btn-primary" onClick={() => showToast('Follow-up scheduling form is not built yet', 'info')}>
+          canOrder ? (
+            <button className="btn-primary" onClick={() => setOrdering('new')}>
               <Plus size={18} />
-              <span>New Follow-up</span>
+              <span>Book follow-up</span>
             </button>
-          </>
+          ) : undefined
         }
       />
 
@@ -403,6 +404,20 @@ export const FollowUpsScreen: React.FC = () => {
                                   <Send size={13} />
                                   <span>Send Reminder</span>
                                 </button>
+                                {canOrder && patients.some((pt) => pt.uhid === item.uhid) && (
+                                  <button
+                                    onClick={() => {
+                                      setMenuFor(null);
+                                      setOrdering(item);
+                                    }}
+                                    style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 8, padding: '7px 10px', fontSize: 12, borderRadius: 6, textAlign: 'left' }}
+                                    onMouseEnter={(e) => (e.currentTarget.style.background = 'var(--bg-hover)')}
+                                    onMouseLeave={(e) => (e.currentTarget.style.background = 'transparent')}
+                                  >
+                                    <CalendarClock size={13} />
+                                    <span>Book follow-up</span>
+                                  </button>
+                                )}
                                 {callsAllowed && (
                                   <button
                                     onClick={() => {
@@ -685,6 +700,17 @@ export const FollowUpsScreen: React.FC = () => {
           </div>
         </div>
       </div>
+      {ordering && (
+        <OrderFollowUpDialog
+          initialPatient={ordering === 'new' ? undefined : patients.find((pt) => pt.uhid === ordering.uhid)}
+          lockPatient={ordering !== 'new'}
+          onClose={() => setOrdering(null)}
+          onDone={(r) => {
+            showToast(followUpToast(r));
+            reload();
+          }}
+        />
+      )}
       {callsAllowed && bookingFor && (
         <BookByCallDialog
           uhid={bookingFor.uhid}

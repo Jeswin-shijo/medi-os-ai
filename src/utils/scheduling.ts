@@ -98,3 +98,7 @@ export function bumpedNote(p: Pick<SchedulingProcedure, 'status' | 'bumpedFrom'>
   const when = d.toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true });
   return `Bumped for an emergency. Was planned: ${when}, ${p.bumpedFrom.roomName}`;
 }
+
+/** The toast text for an ordered follow-up. */
+export const followUpToast = (r: { status: 'booked' | 'waitlisted'; date?: string; time?: string }): string =>
+  r.status === 'booked' ? `Follow-up booked${r.date ? ` for ${r.date}${r.time ? ` at ${r.time}` : ''}` : ''}` : 'No slot yet: the follow-up is on the waitlist';

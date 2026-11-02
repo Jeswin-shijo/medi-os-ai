@@ -13,12 +13,14 @@ const REASON_MAX = 500;
 
 interface RequestConsultDialogProps {
   initialPatient?: PatientLite;
+  /** The patient cannot be changed (opened from a patient's own screen). */
+  lockPatient?: boolean;
   onClose(): void;
   onDone(consult: SchedulingConsult): void;
 }
 
 /** Ask another department for a doctor's opinion; the on-call doctor (or the duty doctor) is paged. */
-export const RequestConsultDialog: React.FC<RequestConsultDialogProps> = ({ initialPatient, onClose, onDone }) => {
+export const RequestConsultDialog: React.FC<RequestConsultDialogProps> = ({ initialPatient, lockPatient, onClose, onDone }) => {
   const uid = useId();
   const { busy, error, run } = useErAction();
   const [catalogue, setCatalogue] = useState<SchedulingCatalogue | null>(null);
@@ -73,7 +75,7 @@ export const RequestConsultDialog: React.FC<RequestConsultDialogProps> = ({ init
             </p>
           ) : (
             <>
-              <PatientPicker patient={patient} onChange={setPatient} />
+              <PatientPicker patient={patient} onChange={setPatient} locked={lockPatient && !!initialPatient} />
               <div className="cols-2" style={{ gap: 12 }}>
                 <div>
                   <label className="form-label" htmlFor={`${uid}-dept`}>

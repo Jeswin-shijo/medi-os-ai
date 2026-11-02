@@ -8,12 +8,14 @@ import { PatientPicker, type PatientLite } from './PatientPicker';
 
 interface ActivateCathLabDialogProps {
   initialPatient?: PatientLite;
+  /** The patient cannot be changed (opened from a patient's own screen). */
+  lockPatient?: boolean;
   onClose(): void;
   onDone(procedure: SchedulingProcedure): void;
 }
 
 /** Activate the cath lab: a STAT coronary angiography. A confirm step names the patient and warns about bumping. */
-export const ActivateCathLabDialog: React.FC<ActivateCathLabDialogProps> = ({ initialPatient, onClose, onDone }) => {
+export const ActivateCathLabDialog: React.FC<ActivateCathLabDialogProps> = ({ initialPatient, lockPatient, onClose, onDone }) => {
   const { busy, error, run } = useErAction();
   const [patient, setPatient] = useState<PatientLite | null>(initialPatient ?? null);
   const [step, setStep] = useState<'pick' | 'confirm'>('pick');
@@ -33,7 +35,7 @@ export const ActivateCathLabDialog: React.FC<ActivateCathLabDialogProps> = ({ in
       <div className="modal-body">
         {step === 'pick' ? (
           <>
-            <PatientPicker patient={patient} onChange={setPatient} />
+            <PatientPicker patient={patient} onChange={setPatient} locked={lockPatient && !!initialPatient} />
             <div>
               <label className="form-label" htmlFor="cath-note">
                 Note
