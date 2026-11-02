@@ -158,7 +158,7 @@ export const BookProcedureDialog: React.FC<BookProcedureDialogProps> = ({ initia
                 <label className="form-label" htmlFor={`${uid}-note`}>
                   Note
                 </label>
-                <input id={`${uid}-note`} type="text" className="input-field" maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. Chest pain, ST changes" />
+                <input id={`${uid}-note`} type="text" className="input-field" maxLength={300} value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. Chest pain, ST changes" />
               </div>
               {offerTests && (
                 <label style={{ display: 'flex', gap: 8, alignItems: 'flex-start', fontSize: 'var(--fs-sm)' }}>

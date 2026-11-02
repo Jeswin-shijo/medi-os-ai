@@ -40,7 +40,7 @@ export const ActivateCathLabDialog: React.FC<ActivateCathLabDialogProps> = ({ in
               <label className="form-label" htmlFor="cath-note">
                 Note
               </label>
-              <input id="cath-note" type="text" className="input-field" maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. Anterior STEMI" />
+              <input id="cath-note" type="text" className="input-field" maxLength={300} value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. Anterior STEMI" />
             </div>
           </>
         ) : (

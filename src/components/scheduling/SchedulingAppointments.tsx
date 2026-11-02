@@ -43,7 +43,7 @@ export const SchedulingAppointments: React.FC<SchedulingAppointmentsProps> = ({ 
   const canBook = canBookScheduling(role);
   const isAdmin = canAdminScheduling(role);
   const uid = useId();
-  const { busy, run } = useErAction();
+  const { busy, error: actionError, run } = useErAction();
 
   const [day, setDay] = useState(() => isoDay());
   const [doctorId, setDoctorId] = useState('');
@@ -139,6 +139,11 @@ export const SchedulingAppointments: React.FC<SchedulingAppointmentsProps> = ({ 
         </select>
       </div>
 
+      {actionError && (
+        <p role="alert" className="cs-error">
+          {actionError}
+        </p>
+      )}
       {error ? (
         <p className="data-empty" role="alert">
           {error}{' '}

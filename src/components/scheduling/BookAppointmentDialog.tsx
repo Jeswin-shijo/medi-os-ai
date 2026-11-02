@@ -35,7 +35,7 @@ const dayOf = (label: string) => label.split(' at ')[0];
 
 /** Book an appointment by doctor from the doctor's free slots, or move an existing one. */
 export const BookAppointmentDialog: React.FC<BookAppointmentDialogProps> = ({ initialPatient, lockPatient, move, initialDoctorId, initialDate, onClose, onDone }) => {
-  const { patients } = useApp();
+  const { patients, user, setActiveScreen } = useApp();
   const uid = useId();
   const { busy, error, setError, run } = useErAction();
 
@@ -170,6 +170,27 @@ export const BookAppointmentDialog: React.FC<BookAppointmentDialogProps> = ({ in
             <p className="data-empty" role="status">
               Loading doctors…
             </p>
+          ) : doctors.length === 0 ? (
+            <div className="data-empty" role="status">
+              <p>There are no doctors to book with yet.</p>
+              {user?.role === 'admin' ? (
+                <>
+                  <p className="bagent-hint">Add an OP doctor in Settings → Departments, then come back.</p>
+                  <button
+                    type="button"
+                    className="btn-secondary btn-sm"
+                    onClick={() => {
+                      onClose();
+                      setActiveScreen('settings');
+                    }}
+                  >
+                    Open Settings
+                  </button>
+                </>
+              ) : (
+                <p className="bagent-hint">Ask an admin to add an OP doctor in Settings → Departments.</p>
+              )}
+            </div>
           ) : (
             <>
               {/* Patient */}

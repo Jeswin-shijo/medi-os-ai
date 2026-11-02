@@ -8,18 +8,15 @@ import type { SchedulingWaitItem } from '../../types';
 import { canUseCallAgent } from '../../utils/callAgent';
 import { tableMin } from '../../utils/layout';
 import { PRIORITY_LABEL, PRIORITY_TONE, canBookScheduling } from '../../utils/scheduling';
-import { BookByCallDialog } from '../common/BookByCallDialog';
 import { useErAction } from '../er/useErAction';
 import { ReasonDialog } from './ReasonDialog';
 
 const REASON_LABEL: Record<string, string> = {
-  leave: 'Doctor on leave',
+  'doctor-leave': 'Doctor on leave',
   bumped: 'Bumped',
   'earlier-wanted': 'Wants an earlier time',
   'patient-request': 'Patient asked to change',
-  'no-slot': 'No slot was free',
-  'room-blocked': 'Room blocked',
-  conflict: 'Conflict'
+  'no-slot': 'No slot was free'
 };
 const reasonLabel = (r: string): string => REASON_LABEL[r] ?? (r ? r.charAt(0).toUpperCase() + r.slice(1).replace(/-/g, ' ') : '—');
 
@@ -51,7 +48,7 @@ export const SchedulingWaitlist: React.FC<Props> = ({ version, onChanged }) => {
   const [tries, setTries] = useState(0);
   const [callsOn, setCallsOn] = useState(false);
   const [cancelFor, setCancelFor] = useState<SchedulingWaitItem | null>(null);
-  const [callFor, setCallFor] = useState<SchedulingWaitItem | null>(null);
+  const [calling, setCalling] = useState<string | null>(null);
   const runCall = useCallRunner(() => setTries((n) => n + 1));
 
   useEffect(() => {
@@ -99,6 +96,16 @@ export const SchedulingWaitlist: React.FC<Props> = ({ version, onChanged }) => {
       reload();
     } else {
       setTries((n) => n + 1); // a taken time refreshes the offers
+    }
+  };
+  // The existing confirmation call on the item's own appointment; if the patient asks for another time, that same appointment moves.
+  const callPatient = async (item: SchedulingWaitItem) => {
+    if (calling) return;
+    setCalling(item.id);
+    try {
+      await runCall(() => callAgentService.confirmAppointment(item.refId));
+    } finally {
+      setCalling(null);
     }
   };
   const find = async (item: SchedulingWaitItem) => {
@@ -184,7 +191,7 @@ export const SchedulingWaitlist: React.FC<Props> = ({ version, onChanged }) => {
                           <Search size={13} /> Find another
                         </button>
                         {callsOn && item.kind === 'appointment' && (
-                          <button type="button" className="btn-secondary btn-sm" onClick={() => setCallFor(item)}>
+                          <button type="button" className="btn-secondary btn-sm" disabled={calling !== null} onClick={() => void callPatient(item)}>
                             <PhoneCall size={13} /> Call patient
                           </button>
                         )}
@@ -214,7 +221,6 @@ export const SchedulingWaitlist: React.FC<Props> = ({ version, onChanged }) => {
           }}
         />
       )}
-      {callsOn && callFor && <BookByCallDialog uhid={callFor.patientUhid} visitReason="a new appointment time" onClose={() => setCallFor(null)} onSubmit={runCall} />}
     </section>
   );
 };
