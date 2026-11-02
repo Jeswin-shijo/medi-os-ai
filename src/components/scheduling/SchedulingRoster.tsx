@@ -42,18 +42,21 @@ const EntryDialog: React.FC<DialogProps> = ({ date, staff, titles, staffId, entr
   const [who, setWho] = useState(staffId ?? '');
   const [day, setDay] = useState(date);
   const [shift, setShift] = useState<SchedulingShift>('morning');
-  const [held, setHeld] = useState<string[]>([]);
-  const [note, setNote] = useState('');
+  const first = entries.find((e) => e.staffId === staffId && e.date === date && e.shift === 'morning');
+  const [held, setHeld] = useState<string[]>(first?.titles ?? []);
+  const [note, setNote] = useState(first?.note ?? '');
   const person = staff.find((s) => s._id === who);
   const existing = entries.find((e) => e.staffId === who && e.date === day && e.shift === shift);
   // Choosing someone, a day or a shift they already hold fills in that entry's titles and note.
   // The key is the entry's content, so a background refresh of the week doesn't wipe what is being typed.
   const existingKey = JSON.stringify(existing ? [existing.titles, existing.note ?? ''] : [[], '']);
-  useEffect(() => {
+  const [shownKey, setShownKey] = useState(existingKey);
+  if (shownKey !== existingKey) {
     const [t, n] = JSON.parse(existingKey) as [string[], string];
+    setShownKey(existingKey);
     setHeld(t);
     setNote(n);
-  }, [existingKey]);
+  }
 
   const send = async (e: React.FormEvent) => {
     e.preventDefault();

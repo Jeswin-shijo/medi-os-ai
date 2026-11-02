@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useApp } from '../../context/appContextCore';
 import { TaskAlertItem } from '../../types';
 import { labAgentService, schedulingService, taskService } from '../../services';
@@ -109,7 +109,7 @@ const isLabLine = (t: TaskAlertItem) => !!t.link?.startsWith('lab-line:');
 /** A pharmacy query alert. It closes only when the doctor answers the query, so it has no tick box and no plain Acknowledge. */
 const isPharmacyLine = (t: TaskAlertItem) => !!t.link?.startsWith('pharmacy-line:');
 /** A Coordinator escalation that closes with the plain Acknowledge (never a lab-critical one). */
-/** A scheduling consult page: the Accept button (or Open in Scheduling) closes it; it has no checkbox. */
+/** A scheduling consult page: Accept (while paged), Seen (once accepted) and Open in Scheduling; it has no checkbox. */
 const isSchedulingConsult = (t: TaskAlertItem) => !!t.link?.startsWith('scheduling-consult:');
 
 const plainEscalation = (t: TaskAlertItem) => !!t.escalation && !isLabLine(t) && !isPharmacyLine(t) && !isSchedulingConsult(t);
@@ -270,19 +270,44 @@ export const TasksAlertsScreen: React.FC = () => {
   const canOpenScheduling = canReadScheduling(user?.role ?? '');
   const [accepting, setAccepting] = useState<string | null>(null);
   const [acceptErrors, setAcceptErrors] = useState<Record<string, string>>({});
-  const acceptConsult = async (task: TaskAlertItem) => {
+  // Each open consult's status (paged or accepted), so Accept shows only while a consult is still paged and Seen only after it is accepted.
+  const [consultStatus, setConsultStatus] = useState<Record<string, string>>({});
+  const loadConsultStatus = async () => {
+    try {
+      const list = await schedulingService.consults('open');
+      setConsultStatus(Object.fromEntries(list.map((c) => [c.id, c.status])));
+    } catch {
+      // Without it the buttons stay hidden and Open in Scheduling remains.
+    }
+  };
+  const consultKey = tasks.filter((t) => isSchedulingConsult(t) && t.status !== 'Completed').map((t) => t.link).join('|');
+  useEffect(() => {
+    if (!consultKey || !canOpenScheduling) return;
+    let alive = true;
+    schedulingService
+      .consults('open')
+      .then((list) => alive && setConsultStatus(Object.fromEntries(list.map((c) => [c.id, c.status]))))
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, [consultKey, canOpenScheduling]);
+  const runConsult = async (task: TaskAlertItem, kind: 'accept' | 'seen') => {
     if (accepting) return;
-    setAccepting(task.id);
+    setAccepting(`${kind}-${task.id}`);
     setAcceptErrors((m) => {
       const { [task.id]: _gone, ...rest } = m;
       return rest;
     });
+    const id = task.link!.slice('scheduling-consult:'.length);
     try {
-      await schedulingService.acceptConsult(task.link!.slice('scheduling-consult:'.length));
-      showToast('Consult accepted');
+      await (kind === 'accept' ? schedulingService.acceptConsult(id) : schedulingService.seenConsult(id));
+      showToast(kind === 'accept' ? 'Consult accepted' : 'Consult marked seen');
       setTasks(await taskService.getTasks());
+      await loadConsultStatus();
     } catch (err) {
       setAcceptErrors((m) => ({ ...m, [task.id]: errorMessage(err) }));
+      void loadConsultStatus();
     } finally {
       setAccepting(null);
     }
@@ -295,18 +320,28 @@ export const TasksAlertsScreen: React.FC = () => {
     }
     setActiveScreen('scheduling-agent');
   };
-  const consultAction = (task: TaskAlertItem) =>
-    task.status === 'Completed' ? null : (
+  const consultAction = (task: TaskAlertItem) => {
+    if (task.status === 'Completed') return null;
+    const status = consultStatus[task.link!.slice('scheduling-consult:'.length)];
+    return (
       <>
-        {canAccept ? (
-          <button type="button" className="btn-outline-blue cs-ack" style={{ height: 30, padding: '0 12px' }} disabled={accepting !== null} aria-label={`Accept the consult: ${task.title}`} onClick={() => void acceptConsult(task)}>
-            {accepting === task.id ? 'Accepting…' : 'Accept'}
-          </button>
-        ) : canOpenScheduling ? (
-          <button type="button" className="text-link" style={{ fontSize: 12, whiteSpace: 'nowrap' }} onClick={openScheduling}>
-            Open in Scheduling
-          </button>
-        ) : null}
+        <span style={{ display: 'inline-flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+          {canAccept && status === 'paged' && (
+            <button type="button" className="btn-outline-blue cs-ack" style={{ height: 30, padding: '0 12px' }} disabled={accepting !== null} aria-label={`Accept the consult: ${task.title}`} onClick={() => void runConsult(task, 'accept')}>
+              {accepting === `accept-${task.id}` ? 'Accepting…' : 'Accept'}
+            </button>
+          )}
+          {canAccept && status === 'accepted' && (
+            <button type="button" className="btn-outline-blue cs-ack" style={{ height: 30, padding: '0 12px' }} disabled={accepting !== null} aria-label={`Mark the consult seen: ${task.title}`} onClick={() => void runConsult(task, 'seen')}>
+              {accepting === `seen-${task.id}` ? 'Saving…' : 'Seen'}
+            </button>
+          )}
+          {canOpenScheduling && (
+            <button type="button" className="text-link" style={{ fontSize: 12, whiteSpace: 'nowrap' }} onClick={openScheduling}>
+              Open in Scheduling
+            </button>
+          )}
+        </span>
         {acceptErrors[task.id] && (
           <span className="cs-ack-err" role="alert">
             {acceptErrors[task.id]}
@@ -314,6 +349,7 @@ export const TasksAlertsScreen: React.FC = () => {
         )}
       </>
     );
+  };
   const escalationLine = (task: TaskAlertItem) =>
     task.escalation ? (
       <>
