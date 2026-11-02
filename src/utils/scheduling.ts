@@ -1,3 +1,4 @@
+import { displayDay } from './clinicDate';
 import type { SchedulingProcedure, SchedulingConflictKind, SchedulingConsultStatus, SchedulingPriority, SchedulingProcedureStatus, SchedulingRoomKind, SchedulingScheduleRow, SchedulingShift } from '../types';
 
 // The same role sets as the API (scheduling.controller.ts). Pharmacist and lab have no access.
@@ -101,4 +102,4 @@ export function bumpedNote(p: Pick<SchedulingProcedure, 'status' | 'bumpedFrom'>
 
 /** The toast text for an ordered follow-up. */
 export const followUpToast = (r: { status: 'booked' | 'waitlisted'; date?: string; time?: string }): string =>
-  r.status === 'booked' ? `Follow-up booked${r.date ? ` for ${r.date}${r.time ? ` at ${r.time}` : ''}` : ''}` : 'No slot yet: the follow-up is on the waitlist';
+  r.status === 'booked' ? `Follow-up booked${r.date ? ` for ${displayDay(r.date)}${r.time ? ` at ${r.time}` : ''}` : ''}` : 'No slot yet: the follow-up is on the waitlist';

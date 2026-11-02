@@ -47,12 +47,12 @@ export const PatientSchedule: React.FC<Props> = ({ patientId, since, patient, ti
     let alive = true;
     const timer = window.setTimeout(
       () => {
-        Promise.all([schedulingService.consults(), schedulingService.procedures()])
+        Promise.all([schedulingService.consults(undefined, patientId), schedulingService.procedures({ patientId })])
           .then(([c, p]) => {
             if (!alive) return;
             const keep = (at: string | null | undefined) => !since || !at || Date.parse(at) >= Date.parse(since);
-            setConsults(c.filter((x) => x.patientId === patientId && keep(x.requestedAt)));
-            setProcedures(p.filter((x) => x.patientId === patientId && keep(x.createdAt)));
+            setConsults(c.filter((x) => keep(x.requestedAt)));
+            setProcedures(p.filter((x) => keep(x.createdAt)));
             setError(null);
           })
           .catch((err) => alive && setError(errorMessage(err)));
