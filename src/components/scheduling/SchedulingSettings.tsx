@@ -284,6 +284,15 @@ const StaffCard: React.FC<{ catalogue: SchedulingCatalogue }> = ({ catalogue }) 
   useEffect(() => {
     void load();
   }, [load]);
+  // The API replaces the whole record, so every save sends all of it and changes only the edited field.
+  const full = (m: SchedulingStaff, change: Partial<Pick<SchedulingStaff, 'skills' | 'active'>>) => ({
+    id: m._id,
+    name: m.name,
+    skills: change.skills ?? m.skills,
+    departmentCode: m.departmentCode,
+    ...(m.userId ? { userId: m.userId } : {}),
+    active: change.active ?? m.active
+  });
   const save = async (body: Parameters<typeof schedulingService.saveStaff>[0]) => {
     setError(null);
     try {
@@ -318,13 +327,13 @@ const StaffCard: React.FC<{ catalogue: SchedulingCatalogue }> = ({ catalogue }) 
                     <input
                       type="checkbox"
                       checked={m.skills.includes(sk.key)}
-                      onChange={(e) => void save({ id: m._id, name: m.name, skills: e.target.checked ? [...m.skills, sk.key] : m.skills.filter((k) => k !== sk.key) })}
+                      onChange={(e) => void save(full(m, { skills: e.target.checked ? [...m.skills, sk.key] : m.skills.filter((k) => k !== sk.key) }))}
                     />
                     {sk.label}
                   </label>
                 ))}
                 <label style={{ display: 'inline-flex', gap: 5, alignItems: 'center' }}>
-                  <input type="checkbox" checked={m.active} onChange={(e) => void save({ id: m._id, name: m.name, active: e.target.checked })} />
+                  <input type="checkbox" checked={m.active} onChange={(e) => void save(full(m, { active: e.target.checked }))} />
                   Active
                 </label>
               </span>

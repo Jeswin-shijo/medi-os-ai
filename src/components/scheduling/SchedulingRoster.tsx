@@ -151,6 +151,7 @@ export const SchedulingRosterPanel: React.FC<Props> = ({ version, onChanged }) =
   const [error, setError] = useState<string | null>(null);
   const [tries, setTries] = useState(0);
   const [adding, setAdding] = useState<{ date: string; staffId?: string } | null>(null);
+  const [removing, setRemoving] = useState<SchedulingRosterEntry | null>(null);
 
   useEffect(() => {
     let alive = true;
@@ -207,11 +208,19 @@ export const SchedulingRosterPanel: React.FC<Props> = ({ version, onChanged }) =
     return [...out.entries()].sort(([a], [b]) => a.localeCompare(b));
   }, [roster]);
 
+  // Every duty title: the rostered holders now, else the fixed holders, else it falls to admins.
   const holders = useMemo(() => {
-    const m = new Map<string, string[]>();
-    for (const d of onDuty ?? []) for (const t of d.titles) m.set(t, [...(m.get(t) ?? []), d.name]);
-    return [...m.entries()].sort(([a], [b]) => titleLabel(a).localeCompare(titleLabel(b)));
-  }, [onDuty, titleLabel]);
+    const rostered = new Map<string, string[]>();
+    for (const d of onDuty ?? []) for (const t of d.titles) rostered.set(t, [...(rostered.get(t) ?? []), d.name]);
+    const keys = new Set<string>([...titles.map((t) => t.key), ...rostered.keys()]);
+    return [...keys]
+      .map((key) => {
+        const fixed = titles.find((t) => t.key === key)?.holderNames ?? [];
+        const r = rostered.get(key) ?? [];
+        return { key, kind: r.length ? 'Rostered' : fixed.length ? 'Fixed' : 'Falls to admins', names: r.length ? r : fixed.length ? fixed : ['Admins'] };
+      })
+      .sort((a, b) => titleLabel(a.key).localeCompare(titleLabel(b.key)));
+  }, [onDuty, titles, titleLabel]);
 
   const remove = async (e: SchedulingRosterEntry) => {
     const ok = await run(`rm-${e.id}`, () => schedulingService.removeRosterEntry(e.id));
@@ -309,7 +318,7 @@ export const SchedulingRosterPanel: React.FC<Props> = ({ version, onChanged }) =
                                 {SHIFT_LABEL[e.shift]}
                                 {e.titles.length > 0 && ' *'}
                                 {isAdmin && (
-                                  <button type="button" aria-label={`Remove ${r.name}, ${SHIFT_LABEL[e.shift]}, ${dayLabel(d)}`} disabled={busy !== null} onClick={() => void remove(e)} style={{ marginLeft: 4, display: 'inline-flex' }}>
+                                  <button type="button" aria-label={`Remove ${r.name}, ${SHIFT_LABEL[e.shift]}, ${dayLabel(d)}`} disabled={busy !== null} onClick={() => setRemoving(e)} style={{ marginLeft: 4, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', minWidth: 24, minHeight: 24 }}>
                                     <X size={11} />
                                   </button>
                                 )}
@@ -365,19 +374,46 @@ export const SchedulingRosterPanel: React.FC<Props> = ({ version, onChanged }) =
               Loading…
             </p>
           ) : holders.length === 0 ? (
-            <p className="data-empty">No one on duty holds a title right now. Alerts go to admins.</p>
+            <p className="data-empty">No duty titles are set up.</p>
           ) : (
             <ul className="sch-conflicts">
-              {holders.map(([key, names]) => (
-                <li key={key} className="sch-conflict">
-                  <strong>{titleLabel(key)}</strong>
-                  <span>{names.join(', ')}</span>
+              {holders.map((h) => (
+                <li key={h.key} className="sch-conflict">
+                  <strong>{titleLabel(h.key)}</strong>
+                  <span>
+                    {h.names.join(', ')} <span className={`status-pill sm ${h.kind === 'Rostered' ? 'blue' : h.kind === 'Fixed' ? 'gray' : 'orange'}`}>{h.kind}</span>
+                  </span>
                 </li>
               ))}
             </ul>
           )}
         </section>
       </div>
+      {removing && (
+        <LabDialogShell title="Remove from roster" icon={<X size={18} />} busy={busy !== null} onClose={() => setRemoving(null)}>
+          <div className="modal-body">
+            <p style={{ fontSize: 'var(--fs-sm)' }}>
+              Remove {removing.staffName} from {SHIFT_LABEL[removing.shift].toLowerCase()} on {dayLabel(removing.date)}?
+            </p>
+          </div>
+          <div className="modal-footer">
+            <button type="button" className="btn-secondary" onClick={() => setRemoving(null)}>
+              Keep
+            </button>
+            <button
+              type="button"
+              className="btn-danger-soft"
+              disabled={busy !== null}
+              onClick={async () => {
+                await remove(removing);
+                setRemoving(null);
+              }}
+            >
+              Remove
+            </button>
+          </div>
+        </LabDialogShell>
+      )}
       {adding && <EntryDialog date={adding.date} staffId={adding.staffId} staff={staff} titles={titles} onClose={() => setAdding(null)} onDone={reload} />}
     </div>
   );
