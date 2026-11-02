@@ -29,12 +29,14 @@ interface DialogProps {
   staff: SchedulingStaff[];
   titles: DutyTitle[];
   staffId?: string;
+  /** The shown week's entries: an entry the person already holds is pre-filled, not replaced with a blank one. */
+  entries: SchedulingRosterEntry[];
   onClose(): void;
   onDone(): void;
 }
 
 /** Adds (or changes) one roster entry. The server's message shows on a refusal. */
-const EntryDialog: React.FC<DialogProps> = ({ date, staff, titles, staffId, onClose, onDone }) => {
+const EntryDialog: React.FC<DialogProps> = ({ date, staff, titles, staffId, entries, onClose, onDone }) => {
   const uid = useId();
   const { busy, error, run } = useErAction();
   const [who, setWho] = useState(staffId ?? '');
@@ -43,6 +45,15 @@ const EntryDialog: React.FC<DialogProps> = ({ date, staff, titles, staffId, onCl
   const [held, setHeld] = useState<string[]>([]);
   const [note, setNote] = useState('');
   const person = staff.find((s) => s._id === who);
+  const existing = entries.find((e) => e.staffId === who && e.date === day && e.shift === shift);
+  // Choosing someone, a day or a shift they already hold fills in that entry's titles and note.
+  // The key is the entry's content, so a background refresh of the week doesn't wipe what is being typed.
+  const existingKey = JSON.stringify(existing ? [existing.titles, existing.note ?? ''] : [[], '']);
+  useEffect(() => {
+    const [t, n] = JSON.parse(existingKey) as [string[], string];
+    setHeld(t);
+    setNote(n);
+  }, [existingKey]);
 
   const send = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -264,7 +275,7 @@ export const SchedulingRosterPanel: React.FC<Props> = ({ version, onChanged }) =
                 <button type="button" className="btn-secondary btn-sm" disabled={busy !== null} onClick={() => void copy()}>
                   <Copy size={14} /> Copy last week
                 </button>
-                <button type="button" className="btn-primary btn-sm" onClick={() => setAdding({ date: days[0] })}>
+                <button type="button" className="btn-primary btn-sm" onClick={() => setAdding({ date: days.includes(isoDay()) ? isoDay() : days[0] })}>
                   <Plus size={14} /> Add to roster
                 </button>
               </>
@@ -325,7 +336,7 @@ export const SchedulingRosterPanel: React.FC<Props> = ({ version, onChanged }) =
                               </span>
                             ))}
                             {isAdmin && (
-                              <button type="button" className="cs-ib" style={{ width: 22, height: 22 }} aria-label={`Add ${r.name} on ${dayLabel(d)}`} onClick={() => setAdding({ date: d, staffId: r.id })}>
+                              <button type="button" className="cs-ib" style={{ width: 24, height: 24 }} aria-label={`Add ${r.name} on ${dayLabel(d)}`} onClick={() => setAdding({ date: d, staffId: r.id })}>
                                 <Plus size={12} />
                               </button>
                             )}
@@ -414,7 +425,7 @@ export const SchedulingRosterPanel: React.FC<Props> = ({ version, onChanged }) =
           </div>
         </LabDialogShell>
       )}
-      {adding && <EntryDialog date={adding.date} staffId={adding.staffId} staff={staff} titles={titles} onClose={() => setAdding(null)} onDone={reload} />}
+      {adding && <EntryDialog entries={roster?.entries ?? []} date={adding.date} staffId={adding.staffId} staff={staff} titles={titles} onClose={() => setAdding(null)} onDone={reload} />}
     </div>
   );
 };
