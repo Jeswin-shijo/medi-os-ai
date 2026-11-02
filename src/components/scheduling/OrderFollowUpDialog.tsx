@@ -13,6 +13,8 @@ interface OrderFollowUpDialogProps {
   initialPatient?: PatientLite;
   /** The patient cannot be changed (opened from a patient's own row or visit). */
   lockPatient?: boolean;
+  /** Book into this existing follow-up row instead of creating another. */
+  followUpId?: string;
   onClose(): void;
   onDone(result: FollowUpResult): void;
 }
@@ -20,7 +22,7 @@ interface OrderFollowUpDialogProps {
 const NOTE_MAX = 300;
 
 /** Order a follow-up visit in N days with a doctor or a department; the agent books the first free slot or waitlists. */
-export const OrderFollowUpDialog: React.FC<OrderFollowUpDialogProps> = ({ initialPatient, lockPatient, onClose, onDone }) => {
+export const OrderFollowUpDialog: React.FC<OrderFollowUpDialogProps> = ({ initialPatient, lockPatient, followUpId, onClose, onDone }) => {
   const uid = useId();
   const { busy, error, run } = useErAction();
   const [catalogue, setCatalogue] = useState<SchedulingCatalogue | null>(null);
@@ -59,6 +61,7 @@ export const OrderFollowUpDialog: React.FC<OrderFollowUpDialogProps> = ({ initia
       schedulingService.orderFollowUp({
         patientId: patient.id,
         inDays: n,
+        ...(followUpId ? { followUpId } : {}),
         ...(doctorId ? { doctorId } : { departmentCode }),
         ...(note.trim() ? { note: note.trim() } : {})
       })

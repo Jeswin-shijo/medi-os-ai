@@ -2412,4 +2412,6 @@ export interface SchedulingFollowUpInput {
   departmentCode?: string;
   inDays: number;
   note?: string;
+  /** Book into this existing follow-up row. */
+  followUpId?: string;
 }

@@ -704,6 +704,7 @@ export const FollowUpsScreen: React.FC = () => {
         <OrderFollowUpDialog
           initialPatient={ordering === 'new' ? undefined : patients.find((pt) => pt.uhid === ordering.uhid)}
           lockPatient={ordering !== 'new'}
+          followUpId={ordering === 'new' ? undefined : ordering.id}
           onClose={() => setOrdering(null)}
           onDone={(r) => {
             showToast(followUpToast(r));
