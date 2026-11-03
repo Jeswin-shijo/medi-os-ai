@@ -49,6 +49,7 @@ export const RevenueAgentScreen: React.FC = () => {
 const RevenueAgentPage: React.FC = () => {
   const revenue = useRevenue();
   const [tab, setTabState] = useState<Tab>(readTab);
+  const [openBill, setOpenBill] = useState<string | null>(null);
   const tabsId = useId();
   const tabRefs = useRef<Partial<Record<Tab, HTMLButtonElement | null>>>({});
 
@@ -102,7 +103,7 @@ const RevenueAgentPage: React.FC = () => {
         {tab === 'overview' ? (
           <RevenueOverview overview={revenue.overview} error={revenue.error} lastEvent={revenue.lastEvent} onRetry={revenue.reload} />
         ) : tab === 'bills' ? (
-          <RevenueBills version={revenue.version} onChanged={revenue.reload} />
+          <RevenueBills key={openBill ?? 'none'} version={revenue.version} onChanged={revenue.reload} initialBillId={openBill} />
         ) : tab === 'estimates' ? (
           <RevenueEstimates version={revenue.version} onChanged={revenue.reload} />
         ) : tab === 'payments' ? (
@@ -110,7 +111,14 @@ const RevenueAgentPage: React.FC = () => {
         ) : tab === 'prices' ? (
           <RevenuePriceList version={revenue.version} onChanged={revenue.reload} />
         ) : (
-          <RevenueApprovals version={revenue.version} onChanged={revenue.reload} />
+          <RevenueApprovals
+            version={revenue.version}
+            onChanged={revenue.reload}
+            onOpenBill={(id) => {
+              setOpenBill(id);
+              setTab('bills');
+            }}
+          />
         )}
       </div>
     </div>

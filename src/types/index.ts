@@ -2618,6 +2618,24 @@ export interface RevenueBillView {
   estimates: RevenueEstimate[];
 }
 
+/** A correction or refund waiting for an admin (GET /revenue/approvals). */
+export interface RevenuePendingApproval {
+  approvalId: string;
+  type: 'correction' | 'refund';
+  kind: 'change' | 'reversal' | 'discount' | 'writeoff' | 'refund';
+  recordId: string;
+  bill: { id: string; number: string; kind: string; patientName: string; patientUhid: string };
+  line?: { id: string; name: string; amount: number };
+  amount?: number;
+  percent?: number;
+  qty?: number;
+  unitPrice?: number;
+  /** Empty for a refund. */
+  reason: string;
+  requestedBy: string;
+  requestedAt: string;
+}
+
 export interface RevenueFinalWarning {
   kind: 'pharmacy' | 'lab' | 'admission' | 'needs-price';
   text: string;

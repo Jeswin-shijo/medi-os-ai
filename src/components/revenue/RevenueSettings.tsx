@@ -190,7 +190,7 @@ const Header: React.FC<CardProps> = ({ cfg, onSaved }) => {
       </div>
       <p className="co-note">The first lines of every printed bill, receipt and estimate. Up to 120 characters.</p>
       <label className="form-label" htmlFor="rev-header">Header text</label>
-      <input id="rev-header" className="input-field" maxLength={200} value={v} onChange={(e) => setV(e.target.value)} />
+      <input id="rev-header" className="input-field" maxLength={120} value={v} onChange={(e) => setV(e.target.value)} />
       <p className="co-note">{v.length}/120</p>
       <SaveRow s={s} />
     </section>

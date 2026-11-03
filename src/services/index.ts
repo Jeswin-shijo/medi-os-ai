@@ -155,6 +155,7 @@ import {
   RevenueEstimate,
   RevenueFinalWarning,
   RevenueOverview,
+  RevenuePendingApproval,
   RevenuePatientTotal,
   RevenuePayMode,
   RevenuePayment,
@@ -754,6 +755,9 @@ export const revenueService = {
   /** An admin's own request applies at once; anyone else's waits in Approvals. */
   requestCorrection: (id: string, body: RevenueCorrectionInput) => api<RevenueCorrection | null>(`/revenue/bills/${enc(id)}/corrections`, { method: 'POST', body }),
   requestRefund: (id: string) => api<RevenueRefund>(`/revenue/bills/${enc(id)}/refund`, { method: 'POST' }),
+
+  /** Corrections and refunds waiting for an admin, newest first. A desk user reads; an admin decides through the Coordinator. */
+  pendingApprovals: () => api<RevenuePendingApproval[]>('/revenue/approvals'),
 
   // Estimates
   estimate: (billId: string) => api<RevenueEstimate | null>(`/revenue/estimates/${enc(billId)}`),
