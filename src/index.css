@@ -4381,3 +4381,10 @@ button.sch-cal-block:focus-visible { outline: 2px solid var(--blue-primary); out
 .rev-done { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--green-dark); font-size: var(--fs-body); }
 .rev-side .rev-sub-title { margin-top: 14px; }
 .rev-side > .rev-totals + .rev-sub-title { margin-top: 0; }
+.rev-pick { list-style: none; margin: 6px 0 0; padding: 0; max-height: 200px; overflow-y: auto; border: 1px solid var(--border-color); border-radius: var(--radius-sm); }
+.rev-pick-item { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; padding: 7px 10px; background: none; border: 0; border-bottom: 1px solid var(--border-subtle); font: inherit; font-size: var(--fs-sm); color: var(--text-primary); text-align: left; cursor: pointer; }
+.rev-pick li:last-child .rev-pick-item { border-bottom: 0; }
+.rev-pick-item:hover { background-color: var(--bg-hover); }
+.rev-pick-item.is-on { background-color: var(--blue-light); }
+.rev-pick-item:focus-visible { outline: 2px solid var(--blue-primary); outline-offset: -2px; }
+.rev-pick-name { min-width: 0; overflow-wrap: anywhere; }
