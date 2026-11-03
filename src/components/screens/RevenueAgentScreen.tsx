@@ -4,8 +4,12 @@ import { useRevenue } from '../../hooks/useRevenue';
 import { REVENUE_TAB_KEY, canReadRevenue } from '../../utils/revenue';
 import { ScreenHeader } from '../common/ScreenHeader';
 import { LivePill } from '../beds/LivePill';
+import { RevenueApprovals } from '../revenue/RevenueApprovals';
 import { RevenueBills } from '../revenue/RevenueBills';
+import { RevenueEstimates } from '../revenue/RevenueEstimates';
 import { RevenueOverview } from '../revenue/RevenueOverview';
+import { RevenuePayments } from '../revenue/RevenuePayments';
+import { RevenuePriceList } from '../revenue/RevenuePriceList';
 
 type Tab = 'overview' | 'bills' | 'estimates' | 'payments' | 'prices' | 'approvals';
 
@@ -99,10 +103,14 @@ const RevenueAgentPage: React.FC = () => {
           <RevenueOverview overview={revenue.overview} error={revenue.error} lastEvent={revenue.lastEvent} onRetry={revenue.reload} />
         ) : tab === 'bills' ? (
           <RevenueBills version={revenue.version} onChanged={revenue.reload} />
+        ) : tab === 'estimates' ? (
+          <RevenueEstimates version={revenue.version} onChanged={revenue.reload} />
+        ) : tab === 'payments' ? (
+          <RevenuePayments version={revenue.version} onChanged={revenue.reload} />
+        ) : tab === 'prices' ? (
+          <RevenuePriceList version={revenue.version} onChanged={revenue.reload} />
         ) : (
-          <section className="medios-card" aria-label={TABS.find((t) => t.id === tab)?.label}>
-            <p className="data-empty">Comes next.</p>
-          </section>
+          <RevenueApprovals version={revenue.version} onChanged={revenue.reload} />
         )}
       </div>
     </div>

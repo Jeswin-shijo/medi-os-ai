@@ -91,7 +91,7 @@ ${r.cancelled ? `<div class="note"><b>CANCELLED</b> on ${h(displayDateTime(new D
 
 /** The ESTIMATE: a range, not a promise. */
 export function printEstimate(e: RevenueEstimate, ctx: { header: string; billNumber: string; patientName: string; patientUhid: string }): void {
-  const rows = [...e.lines, ...e.extra];
+  const rows = e.lines; // the lines already include the desk's extra lines
   const html = `${STYLE}${head(ctx.header)}<h1>ESTIMATE</h1>
 <div class="meta">
   <div><span>Patient</span> ${h(ctx.patientName)} (${h(ctx.patientUhid)})</div><div><span>Bill no.</span> ${h(ctx.billNumber)}</div>

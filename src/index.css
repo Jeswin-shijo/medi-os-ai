@@ -4388,3 +4388,28 @@ button.sch-cal-block:focus-visible { outline: 2px solid var(--blue-primary); out
 .rev-pick-item.is-on { background-color: var(--blue-light); }
 .rev-pick-item:focus-visible { outline: 2px solid var(--blue-primary); outline-offset: -2px; }
 .rev-pick-name { min-width: 0; overflow-wrap: anywhere; }
+
+/* Revenue Agent: estimates, payments, price list, approvals */
+.rev-est-list, .rev-appr-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 12px; }
+.rev-est, .rev-appr { border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 12px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.rev-est-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 8px 12px; min-width: 0; }
+.rev-est-meta { margin: 0; font-size: var(--fs-sm); color: var(--text-secondary); }
+.rev-est-totals { margin: 4px 0 0; }
+.rev-extra-row { display: flex; gap: 6px; align-items: center; margin-bottom: 6px; min-width: 0; }
+.rev-extra-row .input-field { min-width: 0; flex: 1 1 auto; }
+.rev-extra-row .rev-extra-amt { flex: 0 0 110px; }
+.rev-add-extra { display: inline-flex; align-items: center; gap: 5px; }
+.rev-mode-totals { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; margin-bottom: 12px; }
+.rev-mode-total { border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 8px 10px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.rev-mode-name { font-size: var(--fs-xs); color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.04em; }
+.rev-mode-amt { font-size: var(--fs-lg, 18px); font-weight: 700; color: var(--text-primary); }
+.rev-mode-group { margin-top: 10px; }
+.rev-price-scroll { max-height: 460px; }
+.rev-two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+@media (max-width: 480px) { .rev-two { grid-template-columns: 1fr; } }
+.rev-check { display: flex; align-items: center; gap: 8px; font-size: var(--fs-sm); }
+.rev-appr-facts { margin: 0; display: flex; flex-direction: column; gap: 4px; font-size: var(--fs-sm); }
+.rev-appr-facts > div { display: flex; gap: 10px; min-width: 0; }
+.rev-appr-facts dt { flex: 0 0 76px; color: var(--text-secondary); }
+.rev-appr-facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.rev-act .btn-sm + .btn-sm { margin-left: 6px; }
