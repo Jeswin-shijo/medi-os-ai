@@ -6,7 +6,7 @@ import type { CoordinatorEvent, RevenueOverview as OverviewData, RevenueText } f
 import { displayDay, displayTime } from '../../utils/clinicDate';
 import { tableMin } from '../../utils/layout';
 import { formatRupees } from '../../utils/money';
-import { BILL_KIND_LABEL, NEED_LABEL, NEED_TONE, PAY_MODE_LABEL } from '../../utils/revenue';
+import { BILL_KIND_LABEL, NEED_LABEL, NEED_TONE, PAY_MODE_LABEL, balanceText } from '../../utils/revenue';
 import { StatCard } from '../beds/StatCard';
 import { MeterBar } from '../beds/charts/MeterBar';
 import { RevenueWorkflowDiagram } from './RevenueWorkflowDiagram';
@@ -131,7 +131,7 @@ const NeedsActionCard: React.FC<{ overview: OverviewData | null }> = ({ overview
                       {r.number}
                       <span className="er-sub lab-block">{BILL_KIND_LABEL[r.kind] ?? r.kind}</span>
                     </td>
-                    <td className="rev-money lab-num">{formatRupees(r.balance)}</td>
+                    <td className="rev-money lab-num">{balanceText(r.balance, r.need === 'final' || r.need === 'refund' ? 'final' : 'open').text}</td>
                     <td className="lab-time">{waited(r.since)}</td>
                   </tr>
                 ))}

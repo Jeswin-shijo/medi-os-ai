@@ -4,6 +4,7 @@ import { useRevenue } from '../../hooks/useRevenue';
 import { REVENUE_TAB_KEY, canReadRevenue } from '../../utils/revenue';
 import { ScreenHeader } from '../common/ScreenHeader';
 import { LivePill } from '../beds/LivePill';
+import { RevenueBills } from '../revenue/RevenueBills';
 import { RevenueOverview } from '../revenue/RevenueOverview';
 
 type Tab = 'overview' | 'bills' | 'estimates' | 'payments' | 'prices' | 'approvals';
@@ -96,6 +97,8 @@ const RevenueAgentPage: React.FC = () => {
       <div id={`${tabsId}-panel`} role="tabpanel" aria-labelledby={`${tabsId}-${tab}`} className="bagent-panel">
         {tab === 'overview' ? (
           <RevenueOverview overview={revenue.overview} error={revenue.error} lastEvent={revenue.lastEvent} onRetry={revenue.reload} />
+        ) : tab === 'bills' ? (
+          <RevenueBills version={revenue.version} onChanged={revenue.reload} />
         ) : (
           <section className="medios-card" aria-label={TABS.find((t) => t.id === tab)?.label}>
             <p className="data-empty">Comes next.</p>
