@@ -143,7 +143,31 @@ import {
   SchedulingStaffInput,
   SchedulingSummary,
   SchedulingWaitItem,
-  SchedulingWaitStatus
+  SchedulingWaitStatus,
+  RevenueBill,
+  RevenueBillFilter,
+  RevenueBillView,
+  RevenueChargeInput,
+  RevenueChargeLine,
+  RevenueConfig,
+  RevenueCorrection,
+  RevenueCorrectionInput,
+  RevenueEstimate,
+  RevenueFinalWarning,
+  RevenueOverview,
+  RevenuePatientTotal,
+  RevenuePayMode,
+  RevenuePayment,
+  RevenuePaymentInput,
+  RevenuePaymentRow,
+  RevenuePriceCategory,
+  RevenuePriceInput,
+  RevenuePriceItem,
+  RevenueReceipt,
+  RevenueRefund,
+  RevenueSeriesPoint,
+  RevenueSeriesRange,
+  RevenueText
 } from '../types';
 import { api, refreshSession, session, SessionPayload } from './api';
 import { displayDate, displayTime } from '../utils/clinicDate';
@@ -706,4 +730,51 @@ export const schedulingService = {
   settings: () => api<SchedulingConfig>('/scheduling/settings'),
   /** Admin only: any of the sections of SchedulingConfig. */
   saveSettings: (body: Partial<SchedulingConfig>) => api<SchedulingConfig>('/scheduling/settings', { method: 'PUT', body })
+};
+
+
+// Revenue Agent: one method per route under /api/revenue. Money is whole rupees; times are on the clinic clock.
+export const revenueService = {
+  /** `day` is a clinic day as YYYY-MM-DD; it defaults to today. */
+  overview: (day?: string) => api<RevenueOverview>('/revenue/overview', { query: { day } }),
+  snapshots: (range: RevenueSeriesRange = '24h') => api<{ range: RevenueSeriesRange; points: RevenueSeriesPoint[] }>('/revenue/snapshots', { query: { range } }),
+  /** "Explain this bill": the AI sees category totals and counts only. */
+  explain: (billId: string) => api<RevenueText>(`/revenue/explain/${enc(billId)}`, { method: 'POST' }),
+  /** "Summarise today": the AI sees totals and counts only. */
+  summary: () => api<RevenueText>('/revenue/summary', { method: 'POST' }),
+
+  // Bills
+  bills: (filter: RevenueBillFilter = {}) => api<RevenueBill[]>('/revenue/bills', { query: { state: filter.state, kind: filter.kind, q: filter.q } }),
+  bill: (id: string) => api<RevenueBillView>(`/revenue/bills/${enc(id)}`),
+  addCharge: (id: string, body: RevenueChargeInput) => api<{ line: RevenueChargeLine; created: boolean }>(`/revenue/bills/${enc(id)}/charges`, { method: 'POST', body }),
+  recordPayment: (id: string, body: RevenuePaymentInput) => api<RevenuePayment>(`/revenue/bills/${enc(id)}/payments`, { method: 'POST', body }),
+  requestFinal: (id: string) => api<{ requested: boolean }>(`/revenue/bills/${enc(id)}/final/request`, { method: 'POST' }),
+  prepareFinal: (id: string) => api<{ warnings: RevenueFinalWarning[]; view: RevenueBillView }>(`/revenue/bills/${enc(id)}/final/prepare`, { method: 'POST' }),
+  settle: (id: string) => api<RevenueBill>(`/revenue/bills/${enc(id)}/settle`, { method: 'POST' }),
+  /** An admin's own request applies at once; anyone else's waits in Approvals. */
+  requestCorrection: (id: string, body: RevenueCorrectionInput) => api<RevenueCorrection | null>(`/revenue/bills/${enc(id)}/corrections`, { method: 'POST', body }),
+  requestRefund: (id: string) => api<RevenueRefund>(`/revenue/bills/${enc(id)}/refund`, { method: 'POST' }),
+
+  // Estimates
+  estimate: (billId: string) => api<RevenueEstimate | null>(`/revenue/estimates/${enc(billId)}`),
+  editEstimate: (id: string, body: { days?: number; extra?: { name: string; amount: number }[] }) => api<RevenueEstimate>(`/revenue/estimates/${enc(id)}`, { method: 'PUT', body }),
+
+  // Payments and refunds
+  /** A clinic day's payments, newest first (`day` defaults to today). */
+  payments: (day?: string) => api<RevenuePaymentRow[]>('/revenue/payments', { query: { day } }),
+  /** Admin only. */
+  cancelPayment: (id: string, reason: string) => api<RevenuePayment>(`/revenue/payments/${enc(id)}/cancel`, { method: 'POST', body: { reason } }),
+  receipt: (id: string) => api<RevenueReceipt>(`/revenue/payments/${enc(id)}/receipt`),
+  payRefund: (id: string, body: { mode: RevenuePayMode; reference?: string }) => api<RevenueRefund>(`/revenue/refunds/${enc(id)}/pay`, { method: 'POST', body }),
+
+  // Price list and settings
+  priceList: (filter: { category?: RevenuePriceCategory; q?: string } = {}) => api<RevenuePriceItem[]>('/revenue/price-list', { query: { category: filter.category, q: filter.q } }),
+  /** Admin only. */
+  savePrice: (body: RevenuePriceInput) => api<RevenuePriceItem>('/revenue/price-list', { method: 'PUT', body }),
+  settings: () => api<RevenueConfig>('/revenue/settings'),
+  /** Admin only. */
+  saveSettings: (body: Partial<RevenueConfig>) => api<RevenueConfig>('/revenue/settings', { method: 'PUT', body }),
+
+  // Running total (admin, front desk, doctor, nurse): one line, never a bill
+  patientTotal: (patientId: string) => api<RevenuePatientTotal | null>(`/revenue/patients/${enc(patientId)}/total`)
 };

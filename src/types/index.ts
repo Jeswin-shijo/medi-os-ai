@@ -1167,7 +1167,7 @@ export const AGENT_LIST: AgentInfo[] = [
     job: 'Estimates, insurance pre-authorisation, charge capture, running bill, final bill, payment, claim',
     owns: 'The bill and the claim',
     neverDoes: 'Hold up emergency care for money',
-    built: false
+    built: true
   },
   {
     key: 'patient-support',
@@ -2414,4 +2414,318 @@ export interface SchedulingFollowUpInput {
   note?: string;
   /** Book into this existing follow-up row. */
   followUpId?: string;
+}
+
+
+// ---- Revenue Agent (mirror the backend views in src/modules/revenue; money is whole rupees) ----
+
+export type RevenueCardKey = 'collectedToday' | 'openBills' | 'depositsDue' | 'finalWaiting' | 'refundsDue';
+export type RevenueSeriesRange = '24h' | '7d';
+/** A card of the Overview. Money cards carry `display` (₹ with Indian grouping) and `total: null`. */
+export type RevenueCard = StatCardData & { display?: string };
+export type RevenueNeed = 'deposit' | 'topup' | 'final' | 'refund';
+export type RevenueBillKind = 'opd' | 'er' | 'admission' | 'walk-in';
+export type RevenueBillState = 'open' | 'final' | 'settled';
+export type RevenuePayMode = 'cash' | 'upi' | 'card';
+export type RevenuePaymentKind = 'deposit' | 'part' | 'settlement';
+export type RevenueCorrectionKind = 'change' | 'reversal' | 'discount' | 'writeoff';
+export type RevenuePriceCategory = 'consultation' | 'er' | 'bed' | 'nursing' | 'lab' | 'imaging' | 'pharmacy' | 'procedure' | 'consumables' | 'other';
+
+export interface RevenueNeedsActionRow {
+  billId: string;
+  number: string;
+  patientName: string;
+  patientUhid: string;
+  kind: string;
+  need: RevenueNeed;
+  title: string;
+  /** ISO time the task was raised. */
+  since: string;
+  balance: number;
+  /** The refund's amount; null for the other tasks. */
+  amount: number | null;
+}
+
+export interface RevenueNeedsPriceRow {
+  billId: string;
+  billNumber: string;
+  lineId: string;
+  code: string;
+  name: string;
+  qty: number;
+  chargedAt: string;
+}
+
+export interface RevenueRecentPayment {
+  receiptNumber: string;
+  billId: string;
+  billNumber: string;
+  patientName: string;
+  patientUhid: string;
+  amount: number;
+  mode: string;
+  kind: string;
+  at: string;
+  cancelled: boolean;
+}
+
+export interface RevenueOverview {
+  at: string;
+  day: string;
+  cards: Record<RevenueCardKey, RevenueCard>;
+  needsAction: RevenueNeedsActionRow[];
+  byMode: { cash: number; upi: number; card: number };
+  needsPrice: RevenueNeedsPriceRow[];
+  recent: RevenueRecentPayment[];
+}
+
+export type RevenueSeriesPoint = { at: string } & Record<RevenueCardKey, number | null>;
+
+export interface RevenueText {
+  text: string;
+  /** True for canned text: show the SAMPLE tag. */
+  sample: boolean;
+  source: 'ai' | 'rules';
+}
+
+export interface RevenueTotals {
+  charges: number;
+  discounts: number;
+  payments: number;
+  refunds: number;
+  balance: number;
+}
+
+/** A bill as the list and the bill view return it (Mongo ids arrive as `_id`). */
+export interface RevenueBill {
+  _id: string;
+  number: string;
+  patient: string;
+  patientUhid: string;
+  patientName: string;
+  kind: RevenueBillKind;
+  state: RevenueBillState;
+  case?: string;
+  erVisit?: string;
+  admission?: string;
+  appointment?: string;
+  day?: string;
+  wardType?: string;
+  payer: 'self';
+  openedAt: string;
+  finalAt?: string;
+  settledAt?: string;
+  totals: RevenueTotals;
+  depositAsk?: { amount: number; announcedAt?: string };
+  topupAsk?: { amount?: number; dueAt?: string; announcedAt?: string; metAt?: string; metAnnouncedAt?: string };
+}
+
+export interface RevenueActorRef {
+  id: string;
+  name: string;
+}
+
+export interface RevenueChargeLine {
+  _id: string;
+  bill: string;
+  code: string;
+  name: string;
+  category: RevenuePriceCategory | 'discount' | 'write-off';
+  qty: number;
+  unitPrice: number;
+  amount: number;
+  source: { type: string; ref: string };
+  chargedAt: string;
+  by: RevenueActorRef;
+  needsPrice: boolean;
+  reason: string;
+  reversed: boolean;
+  corrections: string[];
+}
+
+export interface RevenuePayment {
+  _id: string;
+  receiptNumber: string;
+  bill: string;
+  amount: number;
+  mode: string;
+  reference: string;
+  source?: string;
+  kind: RevenuePaymentKind;
+  by: RevenueActorRef;
+  at: string;
+  cancelled?: { at: string; by: RevenueActorRef; reason: string };
+}
+
+export interface RevenueRefund {
+  _id: string;
+  number: string;
+  bill: string;
+  amount: number;
+  state: 'requested' | 'approved' | 'paid' | 'rejected' | 'void';
+  requestedBy?: RevenueActorRef;
+  decidedBy?: RevenueActorRef;
+  paid?: { at: string; by: RevenueActorRef; amount?: number; mode: string; reference: string };
+  dueAt?: string;
+  voidReason?: string;
+}
+
+export interface RevenueCorrection {
+  _id: string;
+  bill: string;
+  line?: string;
+  kind: RevenueCorrectionKind;
+  amount?: number;
+  qty?: number;
+  unitPrice?: number;
+  percent?: number;
+  reason: string;
+  requestedBy: RevenueActorRef;
+  state: 'pending' | 'approved' | 'rejected' | 'void';
+  appliedAt?: string;
+  decidedBy?: RevenueActorRef;
+  delta?: number;
+  voidReason?: string;
+  suggested: boolean;
+}
+
+export interface RevenueEstimateLine {
+  name: string;
+  amount: number;
+}
+
+export interface RevenueEstimate {
+  _id: string;
+  bill: string;
+  lines: RevenueEstimateLine[];
+  days: number;
+  total: number;
+  low: number;
+  high: number;
+  by: RevenueActorRef;
+  at: string;
+  bookings: string[];
+  extra: RevenueEstimateLine[];
+  daysEdited: boolean;
+}
+
+export interface RevenueBillView {
+  bill: RevenueBill;
+  lines: RevenueChargeLine[];
+  payments: RevenuePayment[];
+  refunds: RevenueRefund[];
+  corrections: RevenueCorrection[];
+  estimates: RevenueEstimate[];
+}
+
+export interface RevenueFinalWarning {
+  kind: 'pharmacy' | 'lab' | 'admission' | 'needs-price';
+  text: string;
+}
+
+/** One row of a clinic day's payments. */
+export interface RevenuePaymentRow {
+  id: string;
+  receiptNumber: string;
+  billId: string;
+  billNumber: string;
+  billKind: string;
+  patientName: string;
+  patientUhid: string;
+  amount: number;
+  mode: string;
+  kind: string;
+  reference: string;
+  receivedBy: string;
+  at: string;
+  cancelled: boolean;
+  cancelledReason: string | null;
+}
+
+export interface RevenueReceipt {
+  header: string;
+  receiptNumber: string;
+  billNumber: string;
+  patientName: string;
+  patientUhid: string;
+  amount: number;
+  mode: string;
+  reference: string;
+  kind: string;
+  receivedBy: string;
+  at: string;
+  balance: number;
+  cancelled: { at: string; by: string; reason: string } | null;
+}
+
+export interface RevenuePriceItem {
+  _id: string;
+  code: string;
+  name: string;
+  category: RevenuePriceCategory;
+  unit: string;
+  /** Whole rupees; 0 marks an item that still needs a price. */
+  price: number;
+  active: boolean;
+  log: { at: string; by: string; from: number | null; to: number }[];
+}
+
+export type RevenueWardGroup = 'general' | 'private' | 'critical';
+
+export interface RevenueConfig {
+  deposits: Record<RevenueWardGroup, number>;
+  stay: Record<string, number>;
+  allowance: Record<string, number>;
+  /** Percent of payments used before a top-up is asked for. */
+  topupThreshold: number;
+  clocks: { final: number; topup: number; refund: number };
+  receiptHeader: string;
+}
+
+export interface RevenuePatientTotal {
+  charges: number;
+  payments: number;
+  balance: number;
+  billNumber: string;
+}
+
+export interface RevenueBillFilter {
+  state?: RevenueBillState;
+  kind?: RevenueBillKind;
+  q?: string;
+}
+
+export interface RevenuePaymentInput {
+  amount: number;
+  mode: RevenuePayMode;
+  reference?: string;
+  kind: RevenuePaymentKind;
+}
+
+export interface RevenueChargeInput {
+  code?: string;
+  name?: string;
+  category: RevenuePriceCategory;
+  qty: number;
+  unitPrice?: number;
+  reason: string;
+}
+
+export interface RevenueCorrectionInput {
+  lineId?: string;
+  kind: RevenueCorrectionKind;
+  amount?: number;
+  qty?: number;
+  unitPrice?: number;
+  percent?: number;
+  reason: string;
+}
+
+export interface RevenuePriceInput {
+  code: string;
+  name: string;
+  category: RevenuePriceCategory;
+  unit?: string;
+  price: number;
+  active?: boolean;
 }

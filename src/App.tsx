@@ -37,6 +37,7 @@ import { ErAgentScreen } from './components/screens/ErAgentScreen';
 import { LabAgentScreen } from './components/screens/LabAgentScreen';
 import { PharmacyAgentScreen } from './components/screens/PharmacyAgentScreen';
 import { SchedulingAgentScreen } from './components/screens/SchedulingAgentScreen';
+import { RevenueAgentScreen } from './components/screens/RevenueAgentScreen';
 import { AgentPlaceholderScreen } from './components/screens/AgentPlaceholderScreen';
 import { LoginScreen } from './components/screens/LoginScreen';
 
@@ -72,7 +73,7 @@ const MainLayout: React.FC = () => {
       case 'scheduling-agent':
         return <SchedulingAgentScreen />;
       case 'revenue-agent':
-        return <AgentPlaceholderScreen agent="revenue" />;
+        return <RevenueAgentScreen />;
       case 'patient-support-agent':
         return <AgentPlaceholderScreen agent="patient-support" />;
       case 'call-agent':

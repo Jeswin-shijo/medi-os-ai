@@ -42,6 +42,7 @@ import { Avatar } from '../common/Avatar';
 import { canReadLab } from '../../utils/lab';
 import { canReadPharmacy } from '../../utils/pharmacy';
 import { canReadScheduling } from '../../utils/scheduling';
+import { canReadRevenue } from '../../utils/revenue';
 import { canUseCallAgent } from '../../utils/callAgent';
 
 interface ModuleItem {
@@ -65,7 +66,7 @@ const MODULES: ModuleItem[] = [
   { id: 'pharmacy-agent', label: 'Pharmacy Agent', hint: 'Orders, checks & stock', icon: Pill },
   { id: 'discharge-agent', label: 'Discharge Agent', hint: 'Not built yet', icon: CalendarCheck2 },
   { id: 'scheduling-agent', label: 'Scheduling Agent', hint: 'Appointments, procedures & roster', icon: CalendarClock },
-  { id: 'revenue-agent', label: 'Revenue Agent', hint: 'Not built yet', icon: CircleDollarSign },
+  { id: 'revenue-agent', label: 'Revenue Agent', hint: 'Bills, deposits & payments', icon: CircleDollarSign },
   { id: 'patient-support-agent', label: 'Patient Support Agent', hint: 'Not built yet', icon: HeartHandshake },
   { id: 'call-agent', label: 'AI Call Agent', hint: 'Confirmation & booking calls', icon: PhoneCall },
   { id: 'consultation', label: 'Consultation', hint: 'SOAP workspace', icon: UserRoundSearch },
@@ -90,7 +91,7 @@ const MODULES: ModuleItem[] = [
 /** Pharmacists and lab staff have no access to the bed pages, the AI Call Agent or most AI Agents (Lab and Pharmacy use their own read checks) (as the sidebar and the API). */
 const AGENT_SCREENS: ScreenId[] = ['beds', 'bed-agent', 'coordinator', 'er-agent', 'lab-agent', 'pharmacy-agent', 'discharge-agent', 'scheduling-agent', 'revenue-agent', 'patient-support-agent'];
 const hiddenFor = (id: ScreenId, role?: string) =>
-  id === 'lab-agent' ? !canReadLab(role ?? '') : id === 'pharmacy-agent' ? !canReadPharmacy(role ?? '') : id === 'scheduling-agent' ? !canReadScheduling(role ?? '') : (AGENT_SCREENS.includes(id) && (role === 'pharmacist' || role === 'lab')) || (id === 'call-agent' && !canUseCallAgent(role));
+  id === 'lab-agent' ? !canReadLab(role ?? '') : id === 'pharmacy-agent' ? !canReadPharmacy(role ?? '') : id === 'scheduling-agent' ? !canReadScheduling(role ?? '') : id === 'revenue-agent' ? !canReadRevenue(role ?? '') : (AGENT_SCREENS.includes(id) && (role === 'pharmacist' || role === 'lab')) || (id === 'call-agent' && !canUseCallAgent(role));
 
 type Entry =
   | { kind: 'ai' }
