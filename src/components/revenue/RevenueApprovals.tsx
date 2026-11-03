@@ -33,7 +33,7 @@ function change(r: RevenuePendingApproval): string {
 }
 
 const amountOf = (r: RevenuePendingApproval): string =>
-  r.amount !== undefined ? formatRupees(r.amount) : r.percent !== undefined ? `${r.percent}%` : r.unitPrice !== undefined ? formatRupees(r.unitPrice) : r.qty !== undefined ? `quantity ${r.qty}` : '—';
+  r.amount !== undefined ? formatRupees(r.amount) : r.percent !== undefined ? `${r.percent}%` : r.unitPrice !== undefined ? formatRupees(r.unitPrice) : r.qty !== undefined ? `quantity ${r.qty}` : r.line ? formatRupees(r.line.amount) : '—';
 
 /** The Approvals tab: pending corrections and refunds. An admin approves or rejects; the desk reads. */
 export const RevenueApprovals: React.FC<Props> = ({ version, onChanged, onOpenBill }) => {
