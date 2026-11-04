@@ -23,7 +23,7 @@ interface Props {
 /** The final bill: Prepare (with its warnings), Settle and the refund request. The backend decides what is allowed; this shows the way. */
 export const FinalBillPanel: React.FC<Props> = ({ view, warnings, onPrepared, onRefresh }) => {
   const { showToast } = useApp();
-  const { bill, refunds } = view;
+  const { bill, refunds, lines } = view;
   const { busy, error, run } = useErAction();
   const [confirming, setConfirming] = useState(false);
   const [refundOpen, setRefundOpen] = useState(false);
@@ -31,8 +31,10 @@ export const FinalBillPanel: React.FC<Props> = ({ view, warnings, onPrepared, on
   const settled = bill.state === 'settled';
   const balance = bill.totals.balance;
   // An OPD or walk-in bill in credit closes the same way as a final bill: Prepare, then the refund (the API needs a final bill).
-  // Credit that is only an advance held for a planned procedure (the bill has a deposit ask) is not a refund: procedures are charged when done.
-  const advanceHeld = !staged && bill.state === 'open' && balance < 0 && !!bill.depositAsk?.amount;
+  // Credit that is only an advance held for a planned procedure is not a refund yet: procedures are charged when done. The deposit ask is not linked to one
+  // booking, so the rule is: a deposit ask and no procedure charge line (source 'procedure', not reversed) yet. Once one is charged, leftover credit is refundable.
+  const procedureCharged = lines.some((l) => l.source.type === 'procedure' && !l.reversed);
+  const advanceHeld = !staged && bill.state === 'open' && balance < 0 && !!bill.depositAsk?.amount && !procedureCharged;
   const inCredit = !staged && bill.state === 'open' && balance < 0 && !advanceHeld;
   const canPrepare = bill.state === 'open' && (staged || inCredit);
   const canSettle = !settled && balance === 0 && (!staged || bill.state === 'final');
