@@ -31,7 +31,9 @@ export const FinalBillPanel: React.FC<Props> = ({ view, warnings, onPrepared, on
   const settled = bill.state === 'settled';
   const balance = bill.totals.balance;
   // An OPD or walk-in bill in credit closes the same way as a final bill: Prepare, then the refund (the API needs a final bill).
-  const inCredit = !staged && bill.state === 'open' && balance < 0;
+  // Credit that is only an advance held for a planned procedure (the bill has a deposit ask) is not a refund: procedures are charged when done.
+  const advanceHeld = !staged && bill.state === 'open' && balance < 0 && !!bill.depositAsk?.amount;
+  const inCredit = !staged && bill.state === 'open' && balance < 0 && !advanceHeld;
   const canPrepare = bill.state === 'open' && (staged || inCredit);
   const canSettle = !settled && balance === 0 && (!staged || bill.state === 'final');
   const waitingRefund = refunds.some((r) => r.state === 'requested' || r.state === 'approved');
@@ -66,9 +68,11 @@ export const FinalBillPanel: React.FC<Props> = ({ view, warnings, onPrepared, on
         {bill.state === 'open'
           ? staged
             ? 'Prepare the final bill when the patient is leaving. It checks pharmacy, lab and admission for anything still open.'
-            : inCredit
-              ? 'The patient has paid more than the bill. Prepare the final bill, then ask for the refund. Once an admin approves it and it is paid back, the bill settles.'
-              : 'An OPD or walk-in bill settles once nothing is due.'
+            : advanceHeld
+              ? `Advance held for the planned procedure (${formatRupees(-balance)}). It is used when the procedure is done.`
+              : inCredit
+                ? 'The patient has paid more than the bill. Prepare the final bill, then ask for the refund. Once an admin approves it and it is paid back, the bill settles.'
+                : 'An OPD or walk-in bill settles once nothing is due.'
           : balance > 0
             ? 'Take the rest of the payment, or ask an admin to write off what will not be paid.'
             : balance < 0
