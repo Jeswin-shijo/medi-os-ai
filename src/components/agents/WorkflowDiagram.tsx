@@ -93,7 +93,7 @@ const LABELS: Record<OuterKey, string[]> = {
   bed: ['Bed availability', '& room transfer'],
   discharge: ['Discharge plan', '& follow-up'],
   lab: ['Lab orders', '& results'],
-  revenue: ['Billing & insurance', 'coordination'],
+  revenue: ['Charges, bills', '& payments'],
   'patient-support': ['Calls & updates'],
   pharmacy: ['Medication check', '& dispensing']
 };

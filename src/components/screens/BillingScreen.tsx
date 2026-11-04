@@ -4,13 +4,13 @@ import { PatientBanner, BannerTab } from '../layout/PatientBanner';
 import { ScreenHeader } from '../common/ScreenHeader';
 import { AiSparkle } from '../common/icons';
 import { mockAIBillingSuggestions } from '../../mock/billingData';
-import { BillInvoice, BillItem } from '../../types';
+import { BillInvoice } from '../../types';
 import { billingService } from '../../services';
-import { errorMessage } from '../../services/api';
 import { useLoader } from '../../hooks/useLoader';
 import { usePatientChart } from '../../hooks/usePatientChart';
+import { canReadRevenue } from '../../utils/revenue';
+import { PatientRevenueBills } from '../revenue/PatientRevenueBills';
 import {
-  Plus,
   Search,
   Printer,
   Send,
@@ -28,7 +28,6 @@ import {
   Mail,
   MessageCircle,
   Smartphone,
-  Wallet,
   ReceiptIndianRupee,
   FilePlus,
   CreditCard,
@@ -63,13 +62,16 @@ const billMeta = (b: BillInvoice): { label: string; dot: Dot } => ({
   dot: b.status === 'Paid' ? 'check-green' : b.status === 'Partially Paid' ? 'ring-orange' : 'ring-red'
 });
 
-const CATEGORY_CHIP: Record<BillItem['category'], { bg: string; fg: string }> = {
+const CATEGORY_CHIP: Record<string, { bg: string; fg: string }> = {
   Consultation: { bg: '#e3effd', fg: 'var(--blue-text)' },
   Lab: { bg: '#e2f6ec', fg: 'var(--green-dark)' },
   Radiology: { bg: '#efe6fe', fg: 'var(--purple-dark)' },
   Others: { bg: '#fdece2', fg: '#c2410c' },
   Administrative: { bg: 'var(--gray-pill-bg)', fg: 'var(--text-primary)' }
 };
+
+/** An older invoice whose category is not one of the five known ones still shows (neutral chip). */
+const chipFor = (category: string) => CATEGORY_CHIP[category] ?? CATEGORY_CHIP.Administrative;
 
 const inr = (n: number) => n.toLocaleString('en-IN');
 const splitDate = (d: string) => {
@@ -122,7 +124,23 @@ const th: React.CSSProperties = { padding: '9px 8px', fontSize: 11, fontWeight: 
 const td: React.CSSProperties = { padding: '5px 8px', fontSize: 11.5, borderBottom: '1px solid var(--border-subtle)' };
 const right: React.CSSProperties = { textAlign: 'right' };
 
+/** Billing is for the desk (admin, front desk): the API refuses everyone else. */
 export const BillingScreen: React.FC = () => {
+  const { user } = useApp();
+  if (!canReadRevenue(user?.role ?? '')) {
+    return (
+      <div className="page-scroll-body">
+        <ScreenHeader title="Billing" subtitle="Bills, payments and older invoices" />
+        <div className="medios-card" role="alert">
+          <p className="data-empty">Billing is for the front desk and admin. Doctors and nurses see a patient&apos;s running bill on their record.</p>
+        </div>
+      </div>
+    );
+  }
+  return <BillingDesk />;
+};
+
+const BillingDesk: React.FC = () => {
   const { showToast, activePatient, setActiveScreen } = useApp();
   const uhid = activePatient?.uhid;
   const [loaded, setLoaded] = useState<{ uhid: string; bills: BillInvoice[] } | null>(null);
@@ -151,23 +169,6 @@ export const BillingScreen: React.FC = () => {
       b.items.some((i) => i.service.toLowerCase().includes(q));
     return matchesSearch && (billFilter === 'All Bills' || b.status === billFilter);
   });
-
-  /** Local edit (e.g. notes while typing); saved separately. */
-  const updateBill = (id: string, patch: Partial<BillInvoice>) =>
-    setLoaded((prev) => (prev ? { ...prev, bills: prev.bills.map((b) => (b.id === id ? { ...b, ...patch } : b)) } : prev));
-
-  const markPaid = async () => {
-    if (!currentBill) return;
-    setOpenMenu(null);
-    try {
-      // Records a payment of the outstanding balance; the server derives the status.
-      const updated = await billingService.recordPayment(currentBill.id, currentBill.balanceDue);
-      setLoaded((prev) => (prev ? { ...prev, bills: prev.bills.map((b) => (b.id === updated.id ? updated : b)) } : prev));
-      showToast(`${updated.billNumber} settled in full`);
-    } catch (err) {
-      showToast(`Payment not recorded: ${errorMessage(err)}`, 'error');
-    }
-  };
 
   const newBill = () => showToast('Invoice creation is not built yet', 'info');
 
@@ -220,9 +221,13 @@ export const BillingScreen: React.FC = () => {
       <div className="page-scroll-body">
         <ScreenHeader title="Billing" subtitle="Create, manage and track patient billing, payments and invoices" />
         <PatientBanner tabs={BILLING_TABS} activeTab={bannerTab} onTabChange={handleBannerTab} />
-        <div className="medios-card">
-          <p className="data-empty">{loading ? 'Loading bills…' : 'No bills for this patient yet.'}</p>
-        </div>
+        <PatientRevenueBills uhid={uhid} />
+        {uhid && (
+          <div className="medios-card">
+            <h3 className="card-title">Older invoices</h3>
+            <p className="data-empty">{loading ? 'Loading older invoices…' : 'No older invoices for this patient.'}</p>
+          </div>
+        )}
       </div>
     );
   }
@@ -254,15 +259,16 @@ export const BillingScreen: React.FC = () => {
         onTabChange={handleBannerTab}
       />
 
+      <PatientRevenueBills uhid={uhid} />
+
+      <div className="rev-older">
+        <h3 className="card-title">Older invoices</h3>
+        <span className="bagent-hint">From before the Revenue Agent. Read only.</span>
+      </div>
       <div className="ws-3" style={{ ...ws3('280px', '330px'), gap: 12, alignItems: 'stretch' }}>
         {/* Left column: bill list */}
         <div className="medios-card" style={{ padding: '10px 8px 10px', display: 'flex', flexDirection: 'column', minWidth: 0 }}>
-          <button className="btn-primary" style={{ width: '100%', height: 34, fontSize: 12.5 }} onClick={newBill}>
-            <Plus size={16} />
-            <span>New Bill</span>
-          </button>
-
-          <div style={{ display: 'flex', gap: 5, marginTop: 10 }}>
+          <div style={{ display: 'flex', gap: 5 }}>
             {(['All Bills', 'Unpaid', 'Partially Paid', 'Paid'] as const).map((tab) => (
               <button
                 key={tab}
@@ -423,17 +429,6 @@ export const BillingScreen: React.FC = () => {
                         <Download size={13} />
                         <span>Download PDF</span>
                       </button>
-                      {!paid && (
-                        <button
-                          style={menuItem}
-                          onMouseEnter={(e) => (e.currentTarget.style.background = 'var(--bg-hover)')}
-                          onMouseLeave={(e) => (e.currentTarget.style.background = 'transparent')}
-                          onClick={markPaid}
-                        >
-                          <Wallet size={13} />
-                          <span>Record Full Payment</span>
-                        </button>
-                      )}
                     </div>
                   </>
                 )}
@@ -484,7 +479,7 @@ export const BillingScreen: React.FC = () => {
               </thead>
               <tbody>
                 {currentBill.items.map((item, idx) => {
-                  const chip = CATEGORY_CHIP[item.category];
+                  const chip = chipFor(item.category);
                   const last = idx === currentBill.items.length - 1;
                   const cell = { ...td, paddingTop: 7, ...(last ? { borderBottom: 'none' } : null) };
                   return (
@@ -548,12 +543,7 @@ export const BillingScreen: React.FC = () => {
               className="input-field"
               style={{ minHeight: 60, height: 60, fontSize: 11.5, padding: '8px 8px', resize: 'none', borderColor: 'var(--border-subtle)' }}
               value={currentBill.notes}
-              onChange={(e) => updateBill(currentBill.id, { notes: e.target.value })}
-              onBlur={(e) =>
-                billingService
-                  .updateNotes(currentBill.id, e.target.value)
-                  .catch((err) => showToast(`Notes not saved: ${errorMessage(err)}`, 'error'))
-              }
+              readOnly
             />
           </div>
         </div>

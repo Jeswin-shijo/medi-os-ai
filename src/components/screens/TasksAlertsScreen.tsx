@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useApp } from '../../context/appContextCore';
 import { TaskAlertItem } from '../../types';
-import { labAgentService, schedulingService, taskService } from '../../services';
+import { labAgentService, revenueService, schedulingService, taskService } from '../../services';
 import { errorMessage } from '../../services/api';
 import { useLoader } from '../../hooks/useLoader';
 import { useEscalationAck } from '../../hooks/useEscalationAck';
@@ -12,6 +12,7 @@ import { LAB_TAB_KEY, canAckLab, canReadLab } from '../../utils/lab';
 import type { LabCriticalRow } from '../../types';
 import { QueryAnswerDialog } from '../pharmacy/QueryAnswerDialog';
 import { SCHEDULING_TAB_KEY, canClinicalScheduling, canReadScheduling } from '../../utils/scheduling';
+import { canReadRevenue, stageRevenueBill } from '../../utils/revenue';
 import { PHARMACY_TAB_KEY, canOrderPharmacy, canReadPharmacy } from '../../utils/pharmacy';
 import {
   createLucideIcon,
@@ -112,7 +113,10 @@ const isPharmacyLine = (t: TaskAlertItem) => !!t.link?.startsWith('pharmacy-line
 /** A scheduling consult page: Accept (while paged), Seen (once accepted) and Open in Scheduling; it has no checkbox. */
 const isSchedulingConsult = (t: TaskAlertItem) => !!t.link?.startsWith('scheduling-consult:');
 
-const plainEscalation = (t: TaskAlertItem) => !!t.escalation && !isLabLine(t) && !isPharmacyLine(t) && !isSchedulingConsult(t);
+/** A Revenue deposit, top-up, final-bill or refund task. It closes only when the money event happens (paid, met, settled), so it has no tick box and no plain Acknowledge. */
+const isRevenueLink = (t: TaskAlertItem) => !!t.link?.startsWith('revenue-bill:') || !!t.link?.startsWith('revenue-refund:');
+
+const plainEscalation = (t: TaskAlertItem) => !!t.escalation && !isLabLine(t) && !isPharmacyLine(t) && !isSchedulingConsult(t) && !isRevenueLink(t);
 
 const KPIS = [
   { tab: 'My Tasks', tint: 'sky', tile: '#d4e6fe', icon: ClipboardList, iconColor: 'var(--blue-text)', label: 'Pending Tasks', subColor: 'var(--text-secondary)' },
@@ -265,6 +269,32 @@ export const TasksAlertsScreen: React.FC = () => {
         Open in Pharmacy Agent
       </button>
     ) : null;
+  // A revenue alert (deposit, top-up, final bill, refund): "Open bill" for the desk (admin, front desk); nobody ticks it off.
+  const canOpenBill = canReadRevenue(user?.role ?? '');
+  const [openingBill, setOpeningBill] = useState<string | null>(null);
+  const openBill = async (task: TaskAlertItem) => {
+    const link = task.link ?? '';
+    let billId = /^revenue-bill:([a-f\d]{24}):/.exec(link)?.[1] ?? null;
+    setOpeningBill(task.id);
+    try {
+      if (!billId) {
+        // A refund task points at the refund; the Revenue overview knows which bill it belongs to.
+        const ov = await revenueService.overview();
+        billId = ov.needsAction.find((r) => r.need === 'refund' && r.title === task.title)?.billId ?? null;
+      }
+    } catch {
+      // The Running bills tab opens without a bill chosen.
+    }
+    stageRevenueBill(billId);
+    setOpeningBill(null);
+    setActiveScreen('revenue-agent');
+  };
+  const billAction = (task: TaskAlertItem) =>
+    task.status === 'Completed' || !canOpenBill ? null : (
+      <button type="button" className="text-link" style={{ fontSize: 12, whiteSpace: 'nowrap' }} disabled={openingBill === task.id} aria-label={`Open the bill: ${task.title}`} onClick={() => void openBill(task)}>
+        Open bill
+      </button>
+    );
   // A scheduling-consult alert: Accept (admin, doctor) calls the consult route; others open the Consults tab.
   const canAccept = canClinicalScheduling(user?.role ?? '');
   const canOpenScheduling = canReadScheduling(user?.role ?? '');
@@ -405,7 +435,7 @@ export const TasksAlertsScreen: React.FC = () => {
 
   const q = search.toLowerCase();
   // Open escalations are pinned first; everything else keeps the server's order (newest first).
-  const openEscalation = (t: TaskAlertItem) => (!!t.escalation || isLabLine(t) || isPharmacyLine(t) || isSchedulingConsult(t)) && t.status !== 'Completed';
+  const openEscalation = (t: TaskAlertItem) => (!!t.escalation || isLabLine(t) || isPharmacyLine(t) || isSchedulingConsult(t) || isRevenueLink(t)) && t.status !== 'Completed';
   const pinned = [...tasks.filter(openEscalation), ...tasks.filter((t) => !openEscalation(t))];
   const filteredTasks = pinned.filter((t) => {
     if (q && !t.title.toLowerCase().includes(q) && !t.patientName.toLowerCase().includes(q)) return false;
@@ -436,7 +466,7 @@ export const TasksAlertsScreen: React.FC = () => {
   const currentPage = Math.min(page, pageCount);
   const pageTasks = filteredTasks.slice((currentPage - 1) * pageSize, currentPage * pageSize);
   // Escalation alerts close only through Acknowledge (their toggle returns 409), so the bulk toggle skips them.
-  const toggleable = pageTasks.filter((t) => !t.escalation && !isLabLine(t) && !isPharmacyLine(t) && !isSchedulingConsult(t));
+  const toggleable = pageTasks.filter((t) => !t.escalation && !isLabLine(t) && !isPharmacyLine(t) && !isSchedulingConsult(t) && !isRevenueLink(t));
   const allPageDone = toggleable.length > 0 && toggleable.every((t) => t.status === 'Completed');
 
   const toggleAllOnPage = async () => {
@@ -691,7 +721,7 @@ export const TasksAlertsScreen: React.FC = () => {
                     return (
                       <tr key={task.id} style={{ height: 54, opacity: isDone ? 0.6 : 1 }}>
                         <td style={{ ...cell, paddingLeft: 8 }}>
-                          {task.escalation || isLabLine(task) || isPharmacyLine(task) || isSchedulingConsult(task) ? null : <input type="checkbox" style={checkbox} checked={isDone} onChange={() => toggleTask(task.id)} aria-label={`Mark ${task.title} complete`} />}
+                          {task.escalation || isLabLine(task) || isPharmacyLine(task) || isSchedulingConsult(task) || isRevenueLink(task) ? null : <input type="checkbox" style={checkbox} checked={isDone} onChange={() => toggleTask(task.id)} aria-label={`Mark ${task.title} complete`} />}
                         </td>
                         <td style={{ ...cell, paddingLeft: 8 }}>
                           <TypeIcon size={19} color={meta.color} style={{ display: 'block' }} />
@@ -704,6 +734,7 @@ export const TasksAlertsScreen: React.FC = () => {
                           {isLabLine(task) && <div style={{ marginTop: 6 }}>{labAction(task)}</div>}
                           {isPharmacyLine(task) && <div style={{ marginTop: 6 }}>{pharmacyAction(task)}</div>}
                           {isSchedulingConsult(task) && <div style={{ marginTop: 6 }}>{consultAction(task)}</div>}
+                          {isRevenueLink(task) && <div style={{ marginTop: 6 }}>{billAction(task)}</div>}
                         </td>
                         <td style={cell}>
                           <div style={line1}>{task.patientName}</div>
@@ -730,7 +761,7 @@ export const TasksAlertsScreen: React.FC = () => {
                         </td>
                         <td style={cell}>
                           <div style={{ display: 'flex', alignItems: 'center', gap: 22, paddingLeft: 6 }}>
-                            {isLabLine(task) || isPharmacyLine(task) || isSchedulingConsult(task) || (plainEscalation(task) && !requestId(task)) ? null : rowAction(task)}
+                            {isLabLine(task) || isPharmacyLine(task) || isSchedulingConsult(task) || isRevenueLink(task) || (plainEscalation(task) && !requestId(task)) ? null : rowAction(task)}
                             <button style={{ color: 'var(--text-primary)', display: 'inline-flex', padding: 2 }} aria-label="More actions" onClick={() => showToast(`More actions for "${task.title}"`, 'info')}>
                               <EllipsisVertical size={16} />
                             </button>
@@ -769,7 +800,7 @@ export const TasksAlertsScreen: React.FC = () => {
                           <div style={{ display: 'flex', gap: 6, alignItems: 'flex-start' }}>
                             <TypeIcon size={15} color={meta.color} style={{ flexShrink: 0, marginTop: 2 }} />
                             <span style={{ ...line1, flex: 1 }}>{task.title}</span>
-                            {!task.escalation && !isLabLine(task) && !isPharmacyLine(task) && !isSchedulingConsult(task) && <input type="checkbox" style={checkbox} checked={task.status === 'Completed'} onChange={() => toggleTask(task.id)} aria-label={`Mark ${task.title} complete`} />}
+                            {!task.escalation && !isLabLine(task) && !isPharmacyLine(task) && !isSchedulingConsult(task) && !isRevenueLink(task) && <input type="checkbox" style={checkbox} checked={task.status === 'Completed'} onChange={() => toggleTask(task.id)} aria-label={`Mark ${task.title} complete`} />}
                           </div>
                           <span style={line2}>
                             {task.patientName} • {task.dueDateTime}
@@ -779,6 +810,7 @@ export const TasksAlertsScreen: React.FC = () => {
                           {isLabLine(task) && <div>{labAction(task)}</div>}
                           {isPharmacyLine(task) && <div>{pharmacyAction(task)}</div>}
                           {isSchedulingConsult(task) && <div>{consultAction(task)}</div>}
+                          {isRevenueLink(task) && <div>{billAction(task)}</div>}
                           {requestId(task) && (
                             <button type="button" className="text-link" style={{ fontSize: 12, alignSelf: 'flex-start' }} onClick={() => openBedRequest(requestId(task)!)}>
                               Open request
@@ -904,6 +936,7 @@ export const TasksAlertsScreen: React.FC = () => {
                     {isLabLine(ca.task) && labAction(ca.task)}
                     {isPharmacyLine(ca.task) && pharmacyAction(ca.task)}
                     {isSchedulingConsult(ca.task) && consultAction(ca.task)}
+                    {isRevenueLink(ca.task) && billAction(ca.task)}
                     {ca.request && (
                       <button type="button" className="text-link" style={{ fontSize: 12, flexShrink: 0 }} onClick={() => openBedRequest(ca.request!)}>
                         Open request

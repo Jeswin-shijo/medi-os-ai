@@ -1,7 +1,7 @@
-import React, { useId, useRef, useState } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 import { useApp } from '../../context/appContextCore';
 import { useRevenue } from '../../hooks/useRevenue';
-import { REVENUE_TAB_KEY, canReadRevenue } from '../../utils/revenue';
+import { REVENUE_BILL_KEY, REVENUE_TAB_KEY, canReadRevenue } from '../../utils/revenue';
 import { ScreenHeader } from '../common/ScreenHeader';
 import { LivePill } from '../beds/LivePill';
 import { RevenueApprovals } from '../revenue/RevenueApprovals';
@@ -31,6 +31,15 @@ const readTab = (): Tab => {
   }
 };
 
+/** The bill another screen asked this page to open ("Open bill"); it is cleared once the page has taken it. */
+const readBill = (): string | null => {
+  try {
+    return sessionStorage.getItem(REVENUE_BILL_KEY);
+  } catch {
+    return null;
+  }
+};
+
 /** The Revenue Agent: running bills, estimates, deposits, payments, the final bill, refunds and the price list. */
 export const RevenueAgentScreen: React.FC = () => {
   const { user } = useApp();
@@ -49,9 +58,17 @@ export const RevenueAgentScreen: React.FC = () => {
 const RevenueAgentPage: React.FC = () => {
   const revenue = useRevenue();
   const [tab, setTabState] = useState<Tab>(readTab);
-  const [openBill, setOpenBill] = useState<string | null>(null);
+  const [openBill, setOpenBill] = useState<string | null>(readBill);
   const tabsId = useId();
   const tabRefs = useRef<Partial<Record<Tab, HTMLButtonElement | null>>>({});
+
+  useEffect(() => {
+    try {
+      sessionStorage.removeItem(REVENUE_BILL_KEY);
+    } catch {
+      // Nothing to clear.
+    }
+  }, []);
 
   const setTab = (next: Tab) => {
     setTabState(next);

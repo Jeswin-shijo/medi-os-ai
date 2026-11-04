@@ -1,3 +1,4 @@
+import { canReadRevenue } from '../../utils/revenue';
 import React, { useState, useEffect } from 'react';
 import { useApp } from '../../context/appContextCore';
 import { AgentCall, Appointment, QueueToken, SoapNote } from '../../types';
@@ -1124,7 +1125,7 @@ export const AppointmentsScreen: React.FC = () => {
                       items={[
                         { label: 'Lab Reports', icon: FileText, onClick: () => openPatientScreen(selectedApt, 'lab-reports') },
                         { label: 'Patient Timeline', icon: History, onClick: () => openPatientScreen(selectedApt, 'timeline') },
-                        { label: 'Billing', icon: FolderOpen, onClick: () => openPatientScreen(selectedApt, 'billing') }
+                        ...(canReadRevenue(user?.role ?? '') ? [{ label: 'Billing', icon: FolderOpen, onClick: () => openPatientScreen(selectedApt, 'billing') }] : [])
                       ]}
                     />
                   )}

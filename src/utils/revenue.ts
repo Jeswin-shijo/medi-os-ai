@@ -11,6 +11,19 @@ export const REV_TOTALS = ['admin', 'staff', 'doctor', 'nurse'];
 
 /** sessionStorage key for the Revenue Agent's open tab. */
 export const REVENUE_TAB_KEY = 'mediosRevenueTab';
+/** sessionStorage key for the bill the Revenue Agent should open once (set by "Open bill" elsewhere). */
+export const REVENUE_BILL_KEY = 'mediosRevenueBill';
+
+/** Point the Revenue Agent at the Running bills tab, and at one bill when its id is known. Storage that fails just opens the last tab. */
+export function stageRevenueBill(billId?: string | null): void {
+  try {
+    sessionStorage.setItem(REVENUE_TAB_KEY, 'bills');
+    if (billId) sessionStorage.setItem(REVENUE_BILL_KEY, billId);
+    else sessionStorage.removeItem(REVENUE_BILL_KEY);
+  } catch {
+    // The Revenue Agent opens on its last tab instead.
+  }
+}
 
 export const canReadRevenue = (role: string): boolean => REV_DESK.includes(role);
 export const canAdminRevenue = (role: string): boolean => REV_ADMIN.includes(role);

@@ -1,5 +1,5 @@
 import React from 'react';
-import { BedDouble, CalendarDays, ChevronRight, FlaskConical, Pill, type LucideIcon } from 'lucide-react';
+import { BedDouble, CalendarDays, ChevronRight, CircleDollarSign, FlaskConical, Pill, type LucideIcon } from 'lucide-react';
 import type { CoordinatorEvent } from '../../types';
 
 const STEPS = ['Arrival', 'Triage', 'Doctor', 'Tests and treatment', 'Disposition'];
@@ -14,7 +14,8 @@ const LINKED: Linked[] = [
   { key: 'bed', name: 'Bed', icon: BedDouble, live: true },
   { key: 'lab', name: 'Lab', icon: FlaskConical, live: true },
   { key: 'pharmacy', name: 'Pharmacy', icon: Pill, live: true },
-  { key: 'scheduling', name: 'Scheduling', icon: CalendarDays, live: true }
+  { key: 'scheduling', name: 'Scheduling', icon: CalendarDays, live: true },
+  { key: 'revenue', name: 'Revenue', icon: CircleDollarSign, live: true }
 ];
 
 /**

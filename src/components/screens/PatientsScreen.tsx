@@ -48,6 +48,8 @@ import {
 } from 'lucide-react';
 import { split, tableMin } from '../../utils/layout';
 import { REQUEST_ROLES, followRequest } from '../../utils/beds';
+import { PatientRunningBill } from '../revenue/PatientRunningBill';
+import { canSeeRevenueTotal } from '../../utils/revenue';
 import { LabOrderFlow } from '../lab/LabPatientTests';
 import { canOrderLab } from '../../utils/lab';
 import { MedicineOrderFlow } from '../pharmacy/PharmacyPatientMedicines';
@@ -757,6 +759,12 @@ export const PatientsScreen: React.FC = () => {
 
             {drawerSubtab === 'Overview' && (
               <>
+                {/* Running bill: a read-only line for admin, front desk, doctor and nurse */}
+                {canSeeRevenueTotal(user?.role ?? '') && (
+                  <div style={{ ...miniCard, padding: '6px 10px' }}>
+                    <PatientRunningBill patientId={selectedPatient.id} variant="line" />
+                  </div>
+                )}
                 {/* AI summary + vitals */}
                 <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 170px', gap: 8 }}>
                   <div style={{ ...miniCard, overflow: 'hidden' }}>

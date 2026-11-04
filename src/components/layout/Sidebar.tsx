@@ -133,7 +133,8 @@ export const Sidebar: React.FC<SidebarProps> = ({ open, onClose }) => {
   ] as NavItem[]).filter(
     (item) =>
       (!BED_SCREENS.includes(item.id) || !NO_BED_ACCESS.includes(user?.role ?? '')) &&
-      (item.id !== 'call-agent' || canUseCallAgent(user?.role)),
+      (item.id !== 'call-agent' || canUseCallAgent(user?.role)) &&
+      (item.id !== 'billing' || canReadRevenue(user?.role ?? '')),
   );
 
   const renderItem = (item: NavItem & { soon?: boolean }, isActive: boolean) => {

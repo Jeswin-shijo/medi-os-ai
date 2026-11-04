@@ -4344,6 +4344,7 @@ button.sch-cal-block:focus-visible { outline: 2px solid var(--blue-primary); out
 .rev-bill-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 8px 16px; }
 .rev-bill-id { min-width: 0; overflow-wrap: anywhere; }
 .rev-bill-state { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.rev-runline { border-bottom: 0; padding: 2px 0; }
 .rev-balance { font-weight: 700; font-size: var(--fs-body); }
 .rev-tone-red { color: var(--red-dark); }
 .rev-tone-green { color: var(--green-dark); }
@@ -4413,3 +4414,14 @@ button.sch-cal-block:focus-visible { outline: 2px solid var(--blue-primary); out
 .rev-appr-facts dt { flex: 0 0 76px; color: var(--text-secondary); }
 .rev-appr-facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
 .rev-act .btn-sm + .btn-sm { margin-left: 6px; }
+
+/* Billing screen: a patient's Revenue bills and the older invoices */
+.rev-pbills { list-style: none; margin: 0 0 12px; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.rev-pbill { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 200px; max-width: 100%; padding: 8px 12px; text-align: left; font: inherit; font-size: var(--fs-body); background-color: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-md); cursor: pointer; }
+.rev-pbill:hover { background-color: var(--blue-light); }
+.rev-pbill.is-selected { border-color: var(--blue-primary); background-color: var(--blue-light); }
+.rev-pbill:focus-visible { outline: 2px solid var(--blue-primary); outline-offset: 2px; }
+.rev-pbill-num { font-weight: 600; }
+.rev-pbill-tags { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: var(--fs-sm); font-weight: 600; }
+.rev-older { display: flex; flex-direction: column; gap: 2px; margin: 14px 0 8px; }
+.rev-older .card-title { margin: 0; }

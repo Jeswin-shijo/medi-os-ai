@@ -1,3 +1,4 @@
+import { PatientRunningBill } from '../revenue/PatientRunningBill';
 import React, { useEffect, useState } from 'react';
 import { Check, UserPen } from 'lucide-react';
 import { erService } from '../../services';
@@ -93,6 +94,7 @@ export const ErVisitPanel: React.FC<ErVisitPanelProps> = ({ visit, complaints, r
       {canReadLab(role) && <LabPatientTests patientId={visit.patientId} since={visit.arrivedAt} patient={{ id: visit.patientId, name: visit.patientName, uhid: visit.patientUhid }} />}
       {canReadPharmacy(role) && <PharmacyPatientMedicines patientId={visit.patientId} since={visit.arrivedAt} patient={{ id: visit.patientId, name: visit.patientName, uhid: visit.patientUhid }} />}
       {canReadScheduling(role) && <PatientSchedule patientId={visit.patientId} since={visit.arrivedAt} patient={{ id: visit.patientId, name: visit.patientName, uhid: visit.patientUhid }} />}
+      <PatientRunningBill patientId={visit.patientId} />
       {canDoctor && <ErDispositionBar visit={visit} onChanged={onChanged} onAdmitted={() => headingRef.current?.focus({ preventScroll: true })} />}
       <ErHandover key={visit.id} visit={visit} canEdit={canClinical} onChanged={onChanged} />
       {visit.triage && visit.triage.history.length > 0 && (

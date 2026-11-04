@@ -772,7 +772,8 @@ export interface DashboardStats {
   consultations: { total: number; finalised: number };
   labReports: { total: number; pending: number };
   imaging: { total: number; pending: number };
-  billing: { revenue: number; invoices: number };
+  /** Null for doctor, nurse, pharmacist and lab: billing numbers are for admin and front desk. */
+  billing: { revenue: number; invoices: number } | null;
   schedule: { id: string; uhid: string; time: string; patientName: string; type: string; condition: string; status: Appointment['status'] }[];
   patientFlow: { label: string; count: number }[];
   consultationTypes: { label: string; count: number }[];
@@ -1164,8 +1165,8 @@ export const AGENT_LIST: AgentInfo[] = [
   {
     key: 'revenue',
     name: 'Revenue',
-    job: 'Estimates, insurance pre-authorisation, charge capture, running bill, final bill, payment, claim',
-    owns: 'The bill and the claim',
+    job: 'Charge capture, running bill, estimates, deposits, payments, final bill, refunds and the price list',
+    owns: 'The bill, payments and refunds',
     neverDoes: 'Hold up emergency care for money',
     built: true
   },

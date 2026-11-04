@@ -1,3 +1,4 @@
+import { canReadRevenue } from '../../utils/revenue';
 import React, { useState } from 'react';
 import { useApp } from '../../context/appContextCore';
 import { Appointment, DashboardStats, ScreenId, TaskAlertItem } from '../../types';
@@ -59,7 +60,7 @@ type Kpi = { tint: Tint; icon: LucideIcon; label: string; value: string; sub: Re
 const inr = (n: number) => n.toLocaleString('en-IN');
 
 /** KPI tiles for the day, computed by GET /dashboard/stats. */
-const buildKpis = (s: DashboardStats | null): Kpi[] => [
+const buildKpis = (s: DashboardStats | null, showBilling: boolean): Kpi[] => [
   {
     tint: 'blue',
     icon: Users,
@@ -81,13 +82,17 @@ const buildKpis = (s: DashboardStats | null): Kpi[] => [
   { tint: 'red', icon: FileText, label: 'Consultations', value: s ? String(s.consultations.total) : '–', sub: s ? `${s.consultations.finalised} finalised` : '' },
   { tint: 'sky', icon: FlaskConical, label: 'Lab Reports', value: s ? String(s.labReports.total) : '–', sub: s ? `${s.labReports.pending} Pending` : '' },
   { tint: 'orange', icon: ImageIcon, label: 'Imaging Reports', value: s ? String(s.imaging.total) : '–', sub: s ? `${s.imaging.pending} Pending` : '' },
-  {
-    tint: 'purple',
-    icon: ReceiptIndianRupee,
-    label: 'Billing (Today)',
-    value: s ? `₹ ${inr(s.billing.revenue)}` : '–',
-    sub: s ? `${s.billing.invoices} Invoice${s.billing.invoices === 1 ? '' : 's'}` : ''
-  }
+  ...(showBilling
+    ? [
+        {
+          tint: 'purple' as const,
+          icon: ReceiptIndianRupee,
+          label: 'Billing (Today)',
+          value: s?.billing ? `₹ ${inr(s.billing.revenue)}` : '–',
+          sub: s?.billing ? `${s.billing.invoices} Invoice${s.billing.invoices === 1 ? '' : 's'}` : ''
+        }
+      ]
+    : [])
 ];
 
 /** Schedule status pill: the design shows "Consulting" for patients in consultation. */
@@ -162,6 +167,7 @@ const LAYOUT_CSS = `
 .dash-right { grid-column: 3; grid-row: 1 / span 2; min-height: 0; display: flex; flex-direction: column; gap: 12px; }
 .dash-flow { grid-column: 1; grid-row: 2; }
 .dash-consult { grid-column: 2; grid-row: 2; }
+@media (min-width: 1501px) { .dash-kpis.is-five { grid-template-columns: 220fr 198fr 195fr 185fr 197fr; } }
 @media (max-width: 1500px) { .dash-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (max-width: 1400px) {
   .dash-page { height: auto; min-height: 100%; }
@@ -247,7 +253,9 @@ export const DashboardScreen: React.FC = () => {
   const stats = data?.stats ?? null;
   const now = clinicNow();
 
-  const kpis = buildKpis(stats);
+  // The API sends billing: null to everyone but admin and front desk; the card (and Create Invoice) are theirs alone.
+  const deskBilling = canReadRevenue(user?.role ?? '') && (stats === null || stats.billing !== null);
+  const kpis = buildKpis(stats, deskBilling);
   const schedule = (stats?.schedule ?? []).map((a) => ({ ...a, ...SCHEDULE_PILL[a.status] }));
   const completedCount = schedule.filter((a) => a.status === 'Completed').length;
   const filteredSchedule = schedule.filter((item) => {
@@ -323,7 +331,7 @@ export const DashboardScreen: React.FC = () => {
       </div>
 
       {/* KPI cards */}
-      <div className="stat-cards-grid dash-kpis">
+      <div className={`stat-cards-grid dash-kpis${kpis.length === 5 ? ' is-five' : ''}`}>
         {kpis.map((kpi) => {
           const Icon = kpi.icon;
           const tint = TINTS[kpi.tint];
@@ -572,7 +580,7 @@ export const DashboardScreen: React.FC = () => {
           <div className="medios-card" style={{ padding: '9px 10px 11px 10px', flexShrink: 0 }}>
             <h3 className="card-title" style={{ padding: '0 4px', marginBottom: 8 }}>Quick Actions</h3>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 8 }}>
-              {QUICK_ACTIONS.map((act) => {
+              {QUICK_ACTIONS.filter((act) => act.screen !== 'billing' || canReadRevenue(user?.role ?? '')).map((act) => {
                 const Icon = act.icon;
                 const label = act.label.replace('\n', ' ');
                 return (
