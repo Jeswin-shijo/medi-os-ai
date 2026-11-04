@@ -153,6 +153,7 @@ import {
   RevenueCorrection,
   RevenueCorrectionInput,
   RevenueEstimate,
+  RevenueEstimateRow,
   RevenueFinalWarning,
   RevenueOverview,
   RevenuePendingApproval,
@@ -762,6 +763,8 @@ export const revenueService = {
   pendingApprovals: () => api<RevenuePendingApproval[]>('/revenue/approvals'),
 
   // Estimates
+  /** The estimate of every bill not yet settled, of any kind, newest first, each with its bill. */
+  estimates: () => api<RevenueEstimateRow[]>('/revenue/estimates'),
   estimate: (billId: string) => api<RevenueEstimate | null>(`/revenue/estimates/${enc(billId)}`),
   editEstimate: (id: string, body: { days?: number; extra?: { name: string; amount: number }[] }) => api<RevenueEstimate>(`/revenue/estimates/${enc(id)}`, { method: 'PUT', body }),
 

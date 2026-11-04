@@ -7,7 +7,7 @@ import type { RevenueBillView, RevenueChargeLine, RevenueCorrection, RevenueCorr
 import { displayDateTime } from '../../utils/clinicDate';
 import { tableMin } from '../../utils/layout';
 import { formatRupees } from '../../utils/money';
-import { printReceipt, printBill } from '../../utils/revenuePrint';
+import { printReceipt, printBill, printEstimate } from '../../utils/revenuePrint';
 import {
   BILL_KIND_LABEL,
   CATEGORY_LABEL,
@@ -118,6 +118,8 @@ export const BillView: React.FC<Props> = ({ billId, version, onChanged }) => {
   if (!view) return <p className="data-empty">Loading the bill…</p>;
 
   const { bill, lines, payments, refunds, corrections } = view;
+  // One estimate per bill: drafted for a stay or a booked procedure, on any kind of bill.
+  const estimate = view.estimates[0] ?? null;
   const settled = bill.state === 'settled';
   const bal = balanceText(bill.totals.balance, bill.state);
   const staged = needsFinalFirst(bill.kind);
@@ -133,6 +135,16 @@ export const BillView: React.FC<Props> = ({ billId, version, onChanged }) => {
     try {
       const cfg = await revenueService.settings();
       printBill(view, cfg.receiptHeader);
+    } catch (err) {
+      setPrintError(errorMessage(err));
+    }
+  };
+  const printTheEstimate = async () => {
+    if (!estimate) return;
+    setPrintError(null);
+    try {
+      const cfg = await revenueService.settings();
+      printEstimate(estimate, { header: cfg.receiptHeader, billNumber: bill.number, patientName: bill.patientName, patientUhid: bill.patientUhid });
     } catch (err) {
       setPrintError(errorMessage(err));
     }
@@ -300,7 +312,7 @@ export const BillView: React.FC<Props> = ({ billId, version, onChanged }) => {
           )}
         </section>
 
-        <aside className="rev-side" aria-label="Totals, payments and refunds">
+        <aside className="rev-side" aria-label="Totals, payments, refunds and estimate">
           <dl className="rev-totals">
             <div><dt>Charges</dt><dd>{formatRupees(bill.totals.charges)}</dd></div>
             <div><dt>Discounts</dt><dd>{formatRupees(bill.totals.discounts)}</dd></div>
@@ -368,6 +380,42 @@ export const BillView: React.FC<Props> = ({ billId, version, onChanged }) => {
                 ))}
               </ul>
             </>
+          )}
+
+          {estimate && (
+            <section className="rev-bill-est" aria-label="Estimate">
+              <h4 className="rev-sub-title">Estimate</h4>
+              <dl className="rev-totals rev-est-totals">
+                <div>
+                  <dt>Estimated total</dt>
+                  <dd>{formatRupees(estimate.total)}</dd>
+                </div>
+                <div>
+                  <dt>Likely range</dt>
+                  <dd>
+                    {formatRupees(estimate.low)} to {formatRupees(estimate.high)}
+                  </dd>
+                </div>
+              </dl>
+              <ul className="rev-lines">
+                {estimate.lines.map((l, i) => (
+                  <li key={`${l.name}-${i}`} className="rev-line">
+                    <span className="rev-line-top">
+                      <span className="rev-line-name">{l.name}</span>
+                      <span className="lab-num">{formatRupees(l.amount)}</span>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+              <p className="er-sub rev-est-note">
+                A price guide, not a bill · drafted {displayDateTime(new Date(estimate.at))}. The days and extra lines are edited in the Estimates tab.
+              </p>
+              <span className="rev-actions">
+                <button type="button" className="btn-secondary btn-sm" onClick={() => void printTheEstimate()}>
+                  <Printer size={13} aria-hidden="true" /> Print estimate
+                </button>
+              </span>
+            </section>
           )}
         </aside>
       </div>

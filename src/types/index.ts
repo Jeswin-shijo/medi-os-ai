@@ -2616,6 +2616,12 @@ export interface RevenueEstimate {
   daysEdited: boolean;
 }
 
+/** One row of GET /revenue/estimates: the estimate of a bill not yet settled, any kind, with its bill. */
+export interface RevenueEstimateRow {
+  estimate: RevenueEstimate;
+  bill: { id: string; number: string; kind: RevenueBillKind; state: RevenueBillState; patientName: string; patientUhid: string };
+}
+
 export interface RevenueBillView {
   bill: RevenueBill;
   lines: RevenueChargeLine[];

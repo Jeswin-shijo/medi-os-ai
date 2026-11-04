@@ -2,24 +2,24 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Pencil, Printer } from 'lucide-react';
 import { revenueService } from '../../services';
 import { errorMessage } from '../../services/api';
-import type { RevenueBill, RevenueEstimate } from '../../types';
+import type { RevenueEstimateRow } from '../../types';
 import { displayDateTime } from '../../utils/clinicDate';
 import { formatRupees } from '../../utils/money';
 import { BILL_KIND_LABEL } from '../../utils/revenue';
 import { printEstimate } from '../../utils/revenuePrint';
 import { EstimateEditDialog } from './EstimateEditDialog';
 
-interface Row {
-  bill: RevenueBill;
-  estimate: RevenueEstimate;
-}
+type Row = RevenueEstimateRow;
 
 interface Props {
   version: number;
   onChanged(): void;
 }
 
-/** The Estimates tab: a price guide for each running ER or admission bill. The desk edits days and extra lines and prints it. */
+/**
+ * The Estimates tab: the price guide of every bill not yet settled, of any kind (an outpatient procedure has one too), from one
+ * call. The desk edits days and extra lines and prints it.
+ */
 export const RevenueEstimates: React.FC<Props> = ({ version, onChanged }) => {
   const [rows, setRows] = useState<Row[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -28,12 +28,11 @@ export const RevenueEstimates: React.FC<Props> = ({ version, onChanged }) => {
   const [mine, setMine] = useState(0);
 
   const load = useCallback(() => {
-    // Estimates are drafted for stays and procedures, so only ER and admission bills that are not settled are asked.
-    Promise.all([revenueService.bills({ state: 'open' }), revenueService.bills({ state: 'final' })])
-      .then(async ([open, final]) => {
-        const bills = [...open, ...final].filter((b) => b.kind === 'er' || b.kind === 'admission');
-        const found = await Promise.all(bills.map(async (bill) => ({ bill, estimate: await revenueService.estimate(bill._id) })));
-        setRows(found.filter((r): r is Row => r.estimate !== null).sort((a, b) => b.estimate.at.localeCompare(a.estimate.at)));
+    // One call: every estimate of a bill that is not settled, newest first, with its bill.
+    revenueService
+      .estimates()
+      .then((found) => {
+        setRows(found);
         setError(null);
       })
       .catch((err) => setError(errorMessage(err)));

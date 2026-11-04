@@ -4396,6 +4396,8 @@ button.sch-cal-block:focus-visible { outline: 2px solid var(--blue-primary); out
 .rev-est-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 8px 12px; min-width: 0; }
 .rev-est-meta { margin: 0; font-size: var(--fs-sm); color: var(--text-secondary); }
 .rev-est-totals { margin: 4px 0 0; }
+.rev-bill-est .rev-est-totals { margin: 0 0 8px; }
+.rev-est-note { margin: 8px 0 0; }
 .rev-extra-row { display: flex; gap: 6px; align-items: center; margin-bottom: 6px; min-width: 0; }
 .rev-extra-row .input-field { min-width: 0; flex: 1 1 auto; }
 .rev-extra-row .rev-extra-amt { flex: 0 0 110px; }
