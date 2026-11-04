@@ -2,7 +2,7 @@ import React, { useId, useState } from 'react';
 import { CheckCircle2, Wallet } from 'lucide-react';
 import { revenueService } from '../../services';
 import { errorMessage } from '../../services/api';
-import type { RevenueBill, RevenuePayMode, RevenuePayment, RevenuePaymentKind } from '../../types';
+import type { RevenueBill, RevenuePayMode, RevenuePayment, RevenuePaymentKind, Saved } from '../../types';
 import { formatRupees } from '../../utils/money';
 import { printReceipt } from '../../utils/revenuePrint';
 import { PAYMENT_KIND_LABEL, PAY_MODE_LABEL } from '../../utils/revenue';
@@ -31,7 +31,8 @@ export const TakePaymentDialog: React.FC<Props> = ({ bill, suggested, onClose, o
   const [mode, setMode] = useState<RevenuePayMode>('cash');
   const [kind, setKind] = useState<RevenuePaymentKind>(bill.totals.payments === 0 && bill.kind !== 'opd' && bill.kind !== 'walk-in' ? 'deposit' : 'part');
   const [reference, setReference] = useState('');
-  const [saved, setSaved] = useState<RevenuePayment | null>(null);
+  // The payment route returns the saved record, keyed `id` (not `_id`).
+  const [saved, setSaved] = useState<Saved<RevenuePayment> | null>(null);
   const [printing, setPrinting] = useState(false);
 
   const value = Number(amount);
@@ -56,7 +57,7 @@ export const TakePaymentDialog: React.FC<Props> = ({ bill, suggested, onClose, o
     if (!saved) return;
     setPrinting(true);
     try {
-      printReceipt(await revenueService.receipt(saved._id));
+      printReceipt(await revenueService.receipt(saved.id));
     } catch (err) {
       setError(errorMessage(err));
     } finally {

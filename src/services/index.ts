@@ -168,7 +168,8 @@ import {
   RevenueRefund,
   RevenueSeriesPoint,
   RevenueSeriesRange,
-  RevenueText
+  RevenueText,
+  Saved
 } from '../types';
 import { api, refreshSession, session, SessionPayload } from './api';
 import { displayDate, displayTime } from '../utils/clinicDate';
@@ -747,14 +748,15 @@ export const revenueService = {
   // Bills
   bills: (filter: RevenueBillFilter = {}) => api<RevenueBill[]>('/revenue/bills', { query: { state: filter.state, kind: filter.kind, q: filter.q } }),
   bill: (id: string) => api<RevenueBillView>(`/revenue/bills/${enc(id)}`),
-  addCharge: (id: string, body: RevenueChargeInput) => api<{ line: RevenueChargeLine; created: boolean }>(`/revenue/bills/${enc(id)}/charges`, { method: 'POST', body }),
-  recordPayment: (id: string, body: RevenuePaymentInput) => api<RevenuePayment>(`/revenue/bills/${enc(id)}/payments`, { method: 'POST', body }),
+  /** Write routes return the saved record keyed `id` (Saved<T>); reads are keyed `_id`. A desk charge returns the line itself. */
+  addCharge: (id: string, body: RevenueChargeInput) => api<Saved<RevenueChargeLine>>(`/revenue/bills/${enc(id)}/charges`, { method: 'POST', body }),
+  recordPayment: (id: string, body: RevenuePaymentInput) => api<Saved<RevenuePayment>>(`/revenue/bills/${enc(id)}/payments`, { method: 'POST', body }),
   requestFinal: (id: string) => api<{ requested: boolean }>(`/revenue/bills/${enc(id)}/final/request`, { method: 'POST' }),
   prepareFinal: (id: string) => api<{ warnings: RevenueFinalWarning[]; view: RevenueBillView }>(`/revenue/bills/${enc(id)}/final/prepare`, { method: 'POST' }),
-  settle: (id: string) => api<RevenueBill>(`/revenue/bills/${enc(id)}/settle`, { method: 'POST' }),
+  settle: (id: string) => api<Saved<RevenueBill>>(`/revenue/bills/${enc(id)}/settle`, { method: 'POST' }),
   /** An admin's own request applies at once; anyone else's waits in Approvals. */
-  requestCorrection: (id: string, body: RevenueCorrectionInput) => api<RevenueCorrection | null>(`/revenue/bills/${enc(id)}/corrections`, { method: 'POST', body }),
-  requestRefund: (id: string) => api<RevenueRefund>(`/revenue/bills/${enc(id)}/refund`, { method: 'POST' }),
+  requestCorrection: (id: string, body: RevenueCorrectionInput) => api<Saved<RevenueCorrection> | null>(`/revenue/bills/${enc(id)}/corrections`, { method: 'POST', body }),
+  requestRefund: (id: string) => api<Saved<RevenueRefund>>(`/revenue/bills/${enc(id)}/refund`, { method: 'POST' }),
 
   /** Corrections and refunds waiting for an admin, newest first. A desk user reads; an admin decides through the Coordinator. */
   pendingApprovals: () => api<RevenuePendingApproval[]>('/revenue/approvals'),
@@ -767,9 +769,9 @@ export const revenueService = {
   /** A clinic day's payments, newest first (`day` defaults to today). */
   payments: (day?: string) => api<RevenuePaymentRow[]>('/revenue/payments', { query: { day } }),
   /** Admin only. */
-  cancelPayment: (id: string, reason: string) => api<RevenuePayment>(`/revenue/payments/${enc(id)}/cancel`, { method: 'POST', body: { reason } }),
+  cancelPayment: (id: string, reason: string) => api<Saved<RevenuePayment>>(`/revenue/payments/${enc(id)}/cancel`, { method: 'POST', body: { reason } }),
   receipt: (id: string) => api<RevenueReceipt>(`/revenue/payments/${enc(id)}/receipt`),
-  payRefund: (id: string, body: { mode: RevenuePayMode; reference?: string }) => api<RevenueRefund>(`/revenue/refunds/${enc(id)}/pay`, { method: 'POST', body }),
+  payRefund: (id: string, body: { mode: RevenuePayMode; reference?: string }) => api<Saved<RevenueRefund>>(`/revenue/refunds/${enc(id)}/pay`, { method: 'POST', body }),
 
   // Price list and settings
   priceList: (filter: { category?: RevenuePriceCategory; q?: string } = {}) => api<RevenuePriceItem[]>('/revenue/price-list', { query: { category: filter.category, q: filter.q } }),

@@ -2497,6 +2497,12 @@ export interface RevenueTotals {
   balance: number;
 }
 
+/**
+ * A record as a Revenue write route returns it. Reads return lean data keyed `_id`; a write returns the saved document,
+ * which the API serialises with `id` instead (final I1).
+ */
+export type Saved<T extends { _id: string }> = Omit<T, '_id'> & { id: string };
+
 /** A bill as the list and the bill view return it (Mongo ids arrive as `_id`). */
 export interface RevenueBill {
   _id: string;
