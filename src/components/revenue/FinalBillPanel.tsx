@@ -30,7 +30,9 @@ export const FinalBillPanel: React.FC<Props> = ({ view, warnings, onPrepared, on
   const staged = needsFinalFirst(bill.kind);
   const settled = bill.state === 'settled';
   const balance = bill.totals.balance;
-  const canPrepare = staged && bill.state === 'open';
+  // An OPD or walk-in bill in credit closes the same way as a final bill: Prepare, then the refund (the API needs a final bill).
+  const inCredit = !staged && bill.state === 'open' && balance < 0;
+  const canPrepare = bill.state === 'open' && (staged || inCredit);
   const canSettle = !settled && balance === 0 && (!staged || bill.state === 'final');
   const waitingRefund = refunds.some((r) => r.state === 'requested' || r.state === 'approved');
   const canRefund = bill.state === 'final' && balance < 0 && !waitingRefund;
@@ -64,7 +66,9 @@ export const FinalBillPanel: React.FC<Props> = ({ view, warnings, onPrepared, on
         {bill.state === 'open'
           ? staged
             ? 'Prepare the final bill when the patient is leaving. It checks pharmacy, lab and admission for anything still open.'
-            : 'An OPD or walk-in bill settles once nothing is due.'
+            : inCredit
+              ? 'The patient has paid more than the bill. Prepare the final bill, then ask for the refund. Once an admin approves it and it is paid back, the bill settles.'
+              : 'An OPD or walk-in bill settles once nothing is due.'
           : balance > 0
             ? 'Take the rest of the payment, or ask an admin to write off what will not be paid.'
             : balance < 0
