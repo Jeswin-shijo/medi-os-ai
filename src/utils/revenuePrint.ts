@@ -72,9 +72,9 @@ ${refundsPaid.length ? `<p>Refunds paid: ${refundsPaid.map((r) => h(`${r.number}
   printDocument(`Bill ${bill.number}`, html);
 }
 
-/** The RECEIPT of one payment. A reprint shows the bill's balance now, so the line says so. */
+/** The RECEIPT of one payment. A reprint shows the bill's balance now, so the line says so, worded by the bill's state now. */
 export function printReceipt(r: RevenueReceipt): void {
-  const bal = balanceText(r.balance, 'open');
+  const bal = balanceText(r.balance, r.billState);
   const html = `${STYLE}${head(r.header)}<h1>RECEIPT</h1>
 <div class="meta">
   <div><span>Receipt no.</span> ${h(r.receiptNumber)}</div><div><span>Date</span> ${h(displayDateTime(new Date(r.at)))}</div>

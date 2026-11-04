@@ -2661,6 +2661,8 @@ export interface RevenuePaymentRow {
   billId: string;
   billNumber: string;
   billKind: string;
+  /** The bill's state now: a settled bill's payment cannot be cancelled (the API refuses it). */
+  billState: RevenueBillState;
   patientName: string;
   patientUhid: string;
   amount: number;
@@ -2686,6 +2688,8 @@ export interface RevenueReceipt {
   receivedBy: string;
   at: string;
   balance: number;
+  /** The bill's state now, so a reprint words the balance as the bill stands (R39). */
+  billState: RevenueBillState;
   cancelled: { at: string; by: string; reason: string } | null;
 }
 

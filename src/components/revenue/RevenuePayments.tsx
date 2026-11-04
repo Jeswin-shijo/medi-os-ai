@@ -134,7 +134,8 @@ export const RevenuePayments: React.FC<Props> = ({ version, onChanged }) => {
                               <button type="button" className="btn-secondary btn-sm" onClick={() => void reprint(p)} aria-label={`Reprint receipt ${p.receiptNumber}`}>
                                 <Printer size={13} aria-hidden="true" /> Reprint
                               </button>
-                              {admin && !p.cancelled && (
+                              {/* A settled bill's payment cannot be cancelled: money back after settling is a refund (R18). */}
+                              {admin && !p.cancelled && p.billState !== 'settled' && (
                                 <button type="button" className="btn-danger-soft btn-sm" onClick={() => setCancelling(p)} aria-label={`Cancel receipt ${p.receiptNumber}`}>
                                   <Ban size={13} aria-hidden="true" /> Cancel
                                 </button>
