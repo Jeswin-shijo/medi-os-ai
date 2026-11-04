@@ -28,7 +28,9 @@ export const CorrectionDialog: React.FC<Props> = ({ bill, line, kinds, onClose, 
   const { busy, error, setError, run } = useErAction();
   const [kind, setKind] = useState<RevenueCorrectionKind>(kinds[0]);
   const [qty, setQty] = useState(line ? String(line.qty) : '');
-  const [price, setPrice] = useState(line ? String(line.unitPrice) : '');
+  // A line with no price yet starts empty: the desk enters the price, and ₹0 confirms it is free (R44).
+  const unpriced = !!line?.needsPrice && !line.reversed;
+  const [price, setPrice] = useState(line && !unpriced ? String(line.unitPrice) : '');
   const [by, setBy] = useState<'amount' | 'percent'>('percent');
   const [amount, setAmount] = useState(kinds[0] === 'writeoff' && bill.totals.balance > 0 ? String(bill.totals.balance) : '');
   const [percent, setPercent] = useState('');
@@ -39,7 +41,7 @@ export const CorrectionDialog: React.FC<Props> = ({ bill, line, kinds, onClose, 
   if (kind === 'change') {
     if (!whole(qty, 1, 10000)) problem = 'Quantity is a whole number, 1 or more.';
     else if (!whole(price, 0, MAX)) problem = 'The price is whole rupees.';
-    else if (Number(qty) === line?.qty && Number(price) === line?.unitPrice) problem = 'Change the quantity or the price.';
+    else if (!unpriced && Number(qty) === line?.qty && Number(price) === line?.unitPrice) problem = 'Change the quantity or the price.';
   } else if (kind === 'discount') {
     if (by === 'percent' ? !whole(percent, 1, 100) : !whole(amount, 1, MAX)) problem = by === 'percent' ? 'The percent is a whole number from 1 to 100.' : 'The discount is whole rupees, 1 or more.';
   } else if (kind === 'writeoff') {
@@ -53,7 +55,8 @@ export const CorrectionDialog: React.FC<Props> = ({ bill, line, kinds, onClose, 
     const body: RevenueCorrectionInput = { kind, reason: reason.trim(), ...(line ? { lineId: line._id } : {}) };
     if (kind === 'change') {
       if (Number(qty) !== line?.qty) body.qty = Number(qty);
-      if (Number(price) !== line?.unitPrice) body.unitPrice = Number(price);
+      // An unpriced line always sends its price, even ₹0, so the change confirms it.
+      if (unpriced || Number(price) !== line?.unitPrice) body.unitPrice = Number(price);
     } else if (kind === 'discount') {
       if (by === 'percent') body.percent = Number(percent);
       else body.amount = Number(amount);
@@ -83,7 +86,7 @@ export const CorrectionDialog: React.FC<Props> = ({ bill, line, kinds, onClose, 
                 {kinds.map((k) => (
                   <label key={k} className={`admit-option${kind === k ? ' is-on' : ''}`}>
                     <input type="radio" name={`${uid}-kind`} value={k} checked={kind === k} onChange={() => { setKind(k); setError(null); }} />
-                    {CORRECTION_KIND_LABEL[k]}
+                    {k === 'change' && unpriced ? 'Change price' : CORRECTION_KIND_LABEL[k]}
                   </label>
                 ))}
               </div>
@@ -101,6 +104,7 @@ export const CorrectionDialog: React.FC<Props> = ({ bill, line, kinds, onClose, 
               </div>
             </div>
           )}
+          {kind === 'change' && unpriced && <p className="admit-hint">This line has no price yet. Enter it; ₹0 confirms the line is free and moves no money.</p>}
           {kind === 'reversal' && <p className="admit-hint">The whole charge is cancelled and its amount credited back.</p>}
           {kind === 'discount' && (
             <>

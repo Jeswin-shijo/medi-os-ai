@@ -192,7 +192,7 @@ const NeedsPriceCard: React.FC<{ overview: OverviewData | null }> = ({ overview 
       <div className="card-header-row">
         <div className="bagent-title-group">
           <h3 className="card-title">Needs price</h3>
-          <span className="bagent-hint">Charged without a price; set one in the Price list</span>
+          <span className="bagent-hint">Charged without a price. On the bill, use Correct → Change price; ₹0 confirms the line is free</span>
         </div>
         {overview && <span className={`status-pill sm ${rows.length ? 'orange' : 'green'}`}>{rows.length ? `${rows.length} line${rows.length === 1 ? '' : 's'}` : 'None'}</span>}
       </div>

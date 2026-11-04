@@ -225,7 +225,7 @@ export const BillView: React.FC<Props> = ({ billId, version, onChanged }) => {
 
       {needsPrice && (
         <p className="rev-notice" role="status">
-          Some lines are waiting for a price, so the total may change. Set the price in the Price list.
+          Some lines have no price yet, so the total may change. Use Correct → Change price on the line to set it; ₹0 confirms the line is free. An admin approves it.
         </p>
       )}
 
