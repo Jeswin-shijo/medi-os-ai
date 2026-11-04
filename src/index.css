@@ -2130,6 +2130,20 @@ button.stat-card-item:active {
   grid-template-columns: repeat(5, minmax(0, 1fr));
 }
 
+/* The Dashboard's five tiles (no Billing tile for doctor, nurse, pharmacist and lab), folded as .cols-5 folds so no cell is
+   left empty: 3 + 2 up to 1500 px, then two columns with the fifth tile across both. */
+@media (max-width: 1500px) {
+  .dash-kpis.is-five { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .dash-kpis.is-five > * { grid-column: span 2; }
+  .dash-kpis.is-five > :nth-child(n + 4) { grid-column: span 3; }
+}
+@media (max-width: 1024px) {
+  .dash-kpis.is-five { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .dash-kpis.is-five > *,
+  .dash-kpis.is-five > :nth-child(n + 4) { grid-column: auto; }
+  .dash-kpis.is-five > :last-child { grid-column: 1 / -1; }
+}
+
 /* Hospital Knowledge topic tiles: six, then a wider seventh. */
 .topic-tiles {
   display: grid;
