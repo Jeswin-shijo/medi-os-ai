@@ -122,6 +122,7 @@ const NeedsActionCard: React.FC<{ overview: OverviewData | null }> = ({ overview
                     <td>
                       <span className={`status-pill sm ${NEED_TONE[r.need]}`}>{NEED_LABEL[r.need]}</span>
                       {r.need === 'refund' && r.amount != null && <span className="er-sub lab-block">{formatRupees(r.amount)} to pay</span>}
+                      {(r.need === 'deposit' || r.need === 'topup') && askedIn(r.title) && <span className="er-sub lab-block">{askedIn(r.title)} to collect</span>}
                     </td>
                     <td>
                       <span className="er-name">{r.patientName}</span>
@@ -151,6 +152,14 @@ const NeedsActionCard: React.FC<{ overview: OverviewData | null }> = ({ overview
     </section>
   );
 };
+
+/**
+ * The amount a deposit or top-up task asks for, as its title states it ("Collect advance ₹54,700: BL-0028"). The bill's balance
+ * can be "Nothing due" while an advance for a booked procedure is still to collect, so the row shows both.
+ */
+function askedIn(title: string): string | null {
+  return /₹[\d,]+/.exec(title)?.[0] ?? null;
+}
 
 const ByModeCard: React.FC<{ overview: OverviewData | null }> = ({ overview }) => {
   const modes = (['cash', 'upi', 'card'] as const).map((m) => ({ mode: m, amount: overview?.byMode[m] ?? 0 }));
