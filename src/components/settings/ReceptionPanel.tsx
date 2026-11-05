@@ -5,7 +5,7 @@ import { errorMessage } from '../../services/api';
 import { useLoader } from '../../hooks/useLoader';
 import { useApp } from '../../context/appContextCore';
 import type { OpDoctor, ReceptionSettings } from '../../types';
-import { Field, SectionTitle, Select, Toggle } from '../screens/SettingsScreen';
+import { Field, SectionTitle, Select, Toggle } from './controls';
 
 const INPUT: React.CSSProperties = { height: 32, fontSize: 12.5, padding: '0 11px' };
 

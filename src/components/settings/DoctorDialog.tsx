@@ -5,7 +5,7 @@ import type { OpDoctorChanges } from '../../services';
 import { errorMessage } from '../../services/api';
 import type { Department, OpDoctor, OpSession } from '../../types';
 import { useApp } from '../../context/appContextCore';
-import { Field, Select, Toggle } from '../screens/SettingsScreen';
+import { Field, Select, Toggle } from './controls';
 
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const NEW_SESSION: OpSession = { days: [1, 2, 3, 4, 5, 6], start: '09:00', end: '13:00' };

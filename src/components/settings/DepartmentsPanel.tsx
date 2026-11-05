@@ -7,7 +7,7 @@ import { useLoader } from '../../hooks/useLoader';
 import { useApp } from '../../context/appContextCore';
 import { clinicNow } from '../../utils/clinicDate';
 import type { Department, OpDoctor, OpSession } from '../../types';
-import { Field, SectionTitle, Toggle } from '../screens/SettingsScreen';
+import { Field, SectionTitle, Toggle } from './controls';
 import { DoctorDialog } from './DoctorDialog';
 
 const COLORS = ['#1E6BFF', '#EC4899', '#EF4444', '#8B5CF6', '#F43F5E', '#F59E0B', '#10B981', '#0EA5E9'];
