@@ -40,6 +40,7 @@ import {
   Camera,
   Trash2,
   Hospital,
+  TabletSmartphone,
   ImageOff,
   UserRound,
   Bot,
@@ -67,12 +68,14 @@ import {
 } from 'lucide-react';
 import { cols } from '../../utils/layout';
 import { DepartmentsPanel } from '../settings/DepartmentsPanel';
+import { ReceptionPanel } from '../settings/ReceptionPanel';
 
 type SettingsTab =
   | 'general'
   | 'hospital'
   | 'users'
   | 'departments'
+  | 'reception'
   | 'clinical'
   | 'ai'
   | 'coordinator'
@@ -94,6 +97,7 @@ const TABS: { id: SettingsTab; label: string; icon: LucideIcon }[] = [
   { id: 'hospital', label: 'Hospital', icon: Building2 },
   { id: 'users', label: 'Users & Roles', icon: Users },
   { id: 'departments', label: 'Departments', icon: ClipboardPlus },
+  { id: 'reception', label: 'Reception Kiosk', icon: TabletSmartphone },
   { id: 'clinical', label: 'Clinical Settings', icon: Diamond },
   { id: 'ai', label: 'AI Assistant', icon: BrainCircuit },
   { id: 'coordinator', label: 'Coordinator', icon: Workflow },
@@ -363,7 +367,7 @@ export const SettingsScreen: React.FC = () => {
       <ScreenHeader
         title="Settings"
         subtitle="Manage your account, hospital settings, AI preferences and system configurations"
-        actions={activeTab === 'coordinator' || activeTab === 'er' || activeTab === 'lab' || activeTab === 'pharmacy' || activeTab === 'scheduling' || activeTab === 'revenue' ? undefined : activeTab === 'general' ? (savedBadge || undefined) : <>{savedBadge}{saveButton}</>}
+        actions={activeTab === 'coordinator' || activeTab === 'er' || activeTab === 'lab' || activeTab === 'pharmacy' || activeTab === 'scheduling' || activeTab === 'revenue' ? undefined : activeTab === 'general' || activeTab === 'departments' || activeTab === 'reception' ? (savedBadge || undefined) : <>{savedBadge}{saveButton}</>}
       />
 
       {/* Settings tabs */}
@@ -772,6 +776,8 @@ export const SettingsScreen: React.FC = () => {
 
       {/* ===================== DEPARTMENTS ===================== */}
       {activeTab === 'departments' && <DepartmentsPanel />}
+
+      {activeTab === 'reception' && <ReceptionPanel />}
 
       {/* ===================== CLINICAL SETTINGS ===================== */}
       {activeTab === 'clinical' && (

@@ -519,6 +519,7 @@ export interface SettingsState {
   };
   callAgent: CallAgentSettings;
   queue: QueueSettings;
+  reception: ReceptionSettings;
 }
 
 /** A settings save: any sections, each with only the keys that change (the API merges them key by key). */
@@ -561,6 +562,12 @@ export interface QueueToken {
   createdAt: string;
   /** Place in line while waiting, else null. */
   position: number | null;
+  /** Set on tokens issued through a doctor's line. */
+  doctorId?: string;
+  doctorName?: string;
+  department?: string;
+  room?: string;
+  trackCode?: string;
 }
 
 export interface QueueBoard {
@@ -620,7 +627,7 @@ export interface QueueDisplaySnapshot {
   date: string;
   announce: boolean;
   nowServing: { label: string; counter: string; calledAt: string; recalls: number; name?: string }[];
-  upcoming: { label: string; priority: boolean; name?: string }[];
+  upcoming: { label: string; priority: boolean; room?: string; name?: string }[];
   waitingCount: number;
   serverTime: string;
 }
@@ -2763,4 +2770,79 @@ export interface RevenuePriceInput {
   unit?: string;
   price: number;
   active?: boolean;
+}
+
+// ---------------------------------------------------------------- reception kiosk: settings, visits and tracking
+
+export interface ReceptionSettings {
+  methods: { upi: boolean; cash: boolean; card: boolean };
+  /** Empty = the first active doctor. */
+  defaultDoctorId: string;
+  upiPayeeName: string;
+  /** Public web address for tracking links in SMS, no trailing slash. Empty = none. */
+  trackingBaseUrl: string;
+  /** Seconds of no touching before the kiosk returns to its start screen. */
+  idleSeconds: number;
+  slipFooter: string;
+}
+
+export type VisitStatus = 'awaiting-payment' | 'paid' | 'cancelled' | 'expired';
+export type PaymentMethod = 'UPI' | 'CASH' | 'CARD';
+
+/** A token as the kiosk shows it. */
+export interface KioskTokenView {
+  label: string;
+  status: string;
+  ahead: number;
+  room: string;
+  doctorName: string;
+  department: string;
+  trackCode: string;
+  trackUrl: string;
+  issuedAt: string;
+  appointmentTime?: string;
+}
+
+/** An OP visit as the staff desk sees it. */
+export interface OpVisit {
+  id: string;
+  status: VisitStatus;
+  method?: PaymentMethod;
+  /** Whole rupees. */
+  fee: number;
+  /** Paid through the sample provider: screens must say SAMPLE. */
+  sample: boolean;
+  doctor: { id: string; name: string; department: string; room: string };
+  patient: { name: string; uhid: string };
+  /** Cash only: the four digits the patient shows at the counter. */
+  paymentCode?: string;
+  upiUri?: string;
+  expiresAt: string;
+  paidAt?: string;
+  paidAtDisplay?: string;
+  transactionId?: string;
+  opNumber?: string;
+  billNumber?: string;
+  token?: KioskTokenView;
+  kioskName: string;
+  via: string;
+  createdAt: string;
+}
+
+export type OpVisitFilter = 'awaiting-cash' | 'paid' | 'needs-attention' | 'all';
+
+/** What the patient's tracking page shows. Holds no identity. */
+export interface TrackView {
+  hospitalName: string;
+  label: string;
+  status: 'waiting' | 'called' | 'done' | 'cancelled';
+  ahead: number;
+  doctorName: string;
+  department: string;
+  room: string;
+  calledAt?: string;
+  /** The label called in this token's room right now. */
+  nowServing?: string;
+  /** The token is from an earlier day. */
+  ended: boolean;
 }

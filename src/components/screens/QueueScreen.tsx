@@ -1,15 +1,17 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useApp } from '../../context/appContextCore';
-import { appointmentService, queueService, settingsService } from '../../services';
+import { appointmentService, opdService, queueService, settingsService } from '../../services';
 import { ApiError, errorMessage } from '../../services/api';
 import { useLoader } from '../../hooks/useLoader';
 import { useCardReader } from '../../hooks/useCardReader';
-import { Appointment, QueueBoard, QueueDeviceKind, QueueDisplayDevice, QueueSettings, QueueToken } from '../../types';
+import { Appointment, OpDoctor, QueueBoard, QueueDeviceKind, QueueDisplayDevice, QueueSettings, QueueToken } from '../../types';
 import { ScreenHeader } from '../common/ScreenHeader';
 import { Avatar } from '../common/Avatar';
 import { AgentNotice } from '../common/callAgentUi';
 import { LinkCardDialog } from '../common/LinkCardDialog';
-import { TOKEN_STATUS_META, clockOf, displayLink, kioskLink, minutesSince, printTokenSlip, slipFor } from '../../utils/queue';
+import { TOKEN_STATUS_META, clockOf, displayLink, kioskLink, lineOf, minutesSince, printTokenSlip, slipFor, slipForVisit } from '../../utils/queue';
+import { CashDeskPanel } from '../queue/CashDeskPanel';
+import { KioskSetupQr } from '../queue/KioskSetupQr';
 import { clockMinutes } from '../../utils/clinicDate';
 import {
   Ticket,
@@ -78,10 +80,23 @@ export const QueueScreen: React.FC = () => {
   const [hospitalName, setHospitalName] = useState('');
   /** Linking a card: to a chosen patient, or (an unknown card tapped at the desk) to a patient still to choose. */
   const [cardDialog, setCardDialog] = useState<{ patient?: { uhid: string; name: string }; cardId?: string } | null>(null);
-  useLoader(() => settingsService.getSettings(), (s) => setHospitalName(s.hospital?.name ?? ''), []);
+  const [defaultDoctorId, setDefaultDoctorId] = useState('');
+  const [doctors, setDoctors] = useState<OpDoctor[]>([]);
+  /** Which doctor's line the table shows; '' = every doctor. */
+  const [doctorFilter, setDoctorFilter] = useState('');
+  useLoader(
+    () => settingsService.getSettings(),
+    (s) => {
+      setHospitalName(s.hospital?.name ?? '');
+      setDefaultDoctorId(s.reception?.defaultDoctorId ?? '');
+    },
+    []
+  );
+  useLoader(() => opdService.doctors({ activeOnly: true }), setDoctors, []);
 
   const canOperate = OPERATORS.includes(user?.role ?? '');
   const canManage = user?.role === 'admin' || user?.role === 'doctor';
+  const hasCashDesk = user?.role === 'admin' || user?.role === 'staff';
 
   // Polled quietly: a failure shows as a notice, not a toast every few seconds.
   const loadBoard = useCallback(
@@ -125,7 +140,10 @@ export const QueueScreen: React.FC = () => {
   };
 
   const tokens = useMemo(() => board?.tokens ?? [], [board]);
-  const waiting = tokens.filter((t) => t.status === 'waiting').sort((a, b) => (a.position ?? 0) - (b.position ?? 0));
+  const allWaiting = tokens.filter((t) => t.status === 'waiting').sort((a, b) => (a.position ?? 0) - (b.position ?? 0));
+  // A filter on a doctor who has since gone inactive or has no line falls back to everyone.
+  const activeFilter = doctorFilter && doctors.some((d) => d.id === doctorFilter) ? doctorFilter : '';
+  const waiting = activeFilter ? allWaiting.filter((t) => t.doctorId === activeFilter) : allWaiting;
   const called = tokens.filter((t) => t.status === 'called');
   const current = called.find((t) => t.counter === room) ?? null;
   const skipped = tokens.filter((t) => t.status === 'skipped');
@@ -262,8 +280,8 @@ export const QueueScreen: React.FC = () => {
       )}
 
       {tab === 'Queue' && (
-        <div className="split" style={{ ...split('380px'), gap: 12, alignItems: 'start' }}>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 12, minWidth: 0 }}>
+        <div className="split queue-split" style={{ ...split('380px'), gap: 12, alignItems: 'start' }}>
+          <div className="qs-main" style={{ display: 'flex', flexDirection: 'column', gap: 12, minWidth: 0 }}>
             <NowServing
               room={room}
               current={current}
@@ -283,13 +301,26 @@ export const QueueScreen: React.FC = () => {
                 <h3 style={{ fontSize: 'var(--fs-h3)', fontWeight: 700 }}>Waiting ({waiting.length})</h3>
                 <span style={{ fontSize: 'var(--fs-xs)', color: 'var(--text-muted)' }}>Priority tokens first, then by number</span>
               </div>
-              <div className="table-scroll" style={tableMin(520)}>
+              {doctors.length > 0 && (
+                <div role="group" aria-label="Filter by doctor" style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 8 }}>
+                  <button className={`chip-btn ${activeFilter === '' ? 'active' : ''}`} aria-pressed={activeFilter === ''} onClick={() => setDoctorFilter('')}>
+                    All doctors ({allWaiting.length})
+                  </button>
+                  {doctors.map((d) => (
+                    <button key={d.id} className={`chip-btn ${activeFilter === d.id ? 'active' : ''}`} aria-pressed={activeFilter === d.id} onClick={() => setDoctorFilter(d.id)}>
+                      {d.name} ({allWaiting.filter((t) => t.doctorId === d.id).length})
+                    </button>
+                  ))}
+                </div>
+              )}
+              <div className="table-scroll" style={tableMin(760)}>
                 <table className="data-table">
                   <thead>
                     <tr>
                       <th style={{ width: 40 }}>#</th>
-                      <th style={{ width: 70 }}>Token</th>
+                      <th style={{ width: 92 }}>Token</th>
                       <th>Patient</th>
+                      <th>Doctor</th>
                       <th>Visit</th>
                       <th>Arrived</th>
                       {canOperate && <th style={{ textAlign: 'right' }}>Actions</th>}
@@ -309,6 +340,7 @@ export const QueueScreen: React.FC = () => {
                             {t.note ? ` · ${t.note}` : ''}
                           </div>
                         </td>
+                        <td style={{ color: 'var(--text-secondary)', minWidth: 130 }}>{lineOf(t)}</td>
                         <td style={{ color: 'var(--text-secondary)', whiteSpace: 'nowrap' }}>{t.appointmentTime ? `Appt ${t.appointmentTime}` : 'Walk-in'}</td>
                         <td style={{ color: 'var(--text-secondary)', whiteSpace: 'nowrap' }}>
                           {clockOf(t.createdAt)}
@@ -342,7 +374,7 @@ export const QueueScreen: React.FC = () => {
                     ))}
                     {!waiting.length && (
                       <tr>
-                        <td colSpan={canOperate ? 6 : 5} style={{ padding: '28px 12px', textAlign: 'center', color: 'var(--text-muted)' }}>
+                        <td colSpan={canOperate ? 7 : 6} style={{ padding: '28px 12px', textAlign: 'center', color: 'var(--text-muted)' }}>
                           {board ? 'No one is waiting. Check patients in from the panel on the right.' : 'Loading the queue…'}
                         </td>
                       </tr>
@@ -406,18 +438,35 @@ export const QueueScreen: React.FC = () => {
           </div>
 
           {canOperate ? (
-            <CheckInPanel
-              appointments={appointments}
-              patients={patients}
-              heldBy={heldBy}
-              busy={busy}
-              lastIssued={lastIssued}
-              onIssue={issue}
-              onPrint={(t) => printTokenSlip(slipFor(t, hospitalName))}
-              onCards={(patient) => setCardDialog({ patient })}
-            />
+            <>
+              {hasCashDesk && (
+                <div className="qs-cash">
+                  <CashDeskPanel
+                    pollMs={POLL_MS}
+                    now={now}
+                    showToast={showToast}
+                    onPrint={(visit) => printTokenSlip(slipForVisit(visit, hospitalName))}
+                    onChanged={loadBoard}
+                  />
+                </div>
+              )}
+              <div className="qs-side">
+                <CheckInPanel
+                  doctors={doctors}
+                  defaultDoctorId={doctorDefault(doctors, user, defaultDoctorId)}
+                  appointments={appointments}
+                  patients={patients}
+                  heldBy={heldBy}
+                  busy={busy}
+                  lastIssued={lastIssued}
+                  onIssue={issue}
+                  onPrint={(t) => printTokenSlip(slipFor(t, hospitalName))}
+                  onCards={(patient) => setCardDialog({ patient })}
+                />
+              </div>
+            </>
           ) : (
-            <div className="medios-card" style={{ padding: 18, fontSize: 'var(--fs-sm)', color: 'var(--text-secondary)' }}>
+            <div className="medios-card qs-side" style={{ padding: 18, fontSize: 'var(--fs-sm)', color: 'var(--text-secondary)' }}>
               The front desk, nurses and doctors check patients in and call tokens. You can follow the queue here.
             </div>
           )}
@@ -462,7 +511,7 @@ export const QueueScreen: React.FC = () => {
 // ---------------------------------------------------------------- pieces
 
 const TokenLabel: React.FC<{ token: QueueToken; size?: number }> = ({ token, size = 15 }) => (
-  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontFamily: 'var(--font-mono)', fontSize: size, fontWeight: 600, color: 'var(--text-primary)' }}>
+  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontFamily: 'var(--font-mono)', fontSize: size, fontWeight: 600, color: 'var(--text-primary)', whiteSpace: 'nowrap' }}>
     {token.label}
     {token.priority && <Star size={12} fill="var(--orange-amber)" color="var(--orange-amber)" aria-label="Priority" />}
   </span>
@@ -533,6 +582,7 @@ const NowServing: React.FC<NowServingProps> = ({ room, current, next, otherRooms
               {current.uhid} · {current.appointmentTime ? `Appointment ${current.appointmentTime}` : 'Walk-in'}
               {current.note ? ` · ${current.note}` : ''}
             </div>
+            <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--text-secondary)', marginTop: 2 }}>{lineOf(current)}</div>
             <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--text-muted)', marginTop: 2 }}>
               Called {clockOf(current.calledAt)}
               {minutesSince(current.calledAt, now) ? ` (${minutesSince(current.calledAt, now)} ago)` : ''}
@@ -586,21 +636,32 @@ const NowServing: React.FC<NowServingProps> = ({ room, current, next, otherRooms
   );
 };
 
+/** The doctor a new token goes to: the signed-in doctor's own line, else the reception default, else the first. */
+function doctorDefault(doctors: OpDoctor[], user: { id: string; doctorId: string; role: string } | null, defaultDoctorId: string) {
+  const own = user?.role === 'doctor' ? doctors.find((d) => d.userId === user.id || d.id === user.doctorId) : undefined;
+  return own?.id ?? doctors.find((d) => d.id === defaultDoctorId)?.id ?? doctors[0]?.id ?? '';
+}
+
 interface CheckInPanelProps {
+  doctors: OpDoctor[];
+  defaultDoctorId: string;
   appointments: Appointment[];
   patients: { uhid: string; name: string; phone: string; age: number; gender: string }[];
   heldBy: Map<string, QueueToken>;
   busy: string | null;
   lastIssued: { token: QueueToken; existing: boolean } | null;
-  onIssue: (key: string, request: { uhid?: string; appointmentId?: string; priority?: boolean; note?: string }) => void;
+  onIssue: (key: string, request: { uhid?: string; appointmentId?: string; priority?: boolean; note?: string; doctorId?: string }) => void;
   onPrint: (token: QueueToken) => void;
   onCards: (patient: { uhid: string; name: string }) => void;
 }
 
-const CheckInPanel: React.FC<CheckInPanelProps> = ({ appointments, patients, heldBy, busy, lastIssued, onIssue, onPrint, onCards }) => {
+const CheckInPanel: React.FC<CheckInPanelProps> = ({ doctors, defaultDoctorId, appointments, patients, heldBy, busy, lastIssued, onIssue, onPrint, onCards }) => {
   const [query, setQuery] = useState('');
   const [priority, setPriority] = useState(false);
   const [note, setNote] = useState('');
+  const [chosenDoctor, setChosenDoctor] = useState('');
+  // The choice holds until that doctor leaves the list; then the default applies again.
+  const doctorId = doctors.some((d) => d.id === chosenDoctor) ? chosenDoctor : defaultDoctorId;
 
   const q = query.trim().toLowerCase();
   const digits = q.replace(/\D/g, '');
@@ -614,7 +675,7 @@ const CheckInPanel: React.FC<CheckInPanelProps> = ({ appointments, patients, hel
   const expected = appointments.filter((a) => a.status === 'Scheduled' && !heldBy.has(a.uhid)).sort((a, b) => clockMinutes(a.time) - clockMinutes(b.time));
 
   const issue = (key: string, request: { uhid?: string; appointmentId?: string }) => {
-    onIssue(key, { ...request, priority, note: note.trim() || undefined });
+    onIssue(key, { ...request, doctorId: doctorId || undefined, priority, note: note.trim() || undefined });
     setPriority(false);
     setNote('');
     setQuery('');
@@ -649,6 +710,20 @@ const CheckInPanel: React.FC<CheckInPanelProps> = ({ appointments, patients, hel
           </button>
         </div>
       )}
+
+      <div>
+        <label className="form-label" htmlFor="q-doctor">
+          Doctor
+        </label>
+        <select id="q-doctor" className="form-select" required value={doctorId} onChange={(e) => setChosenDoctor(e.target.value)} disabled={!doctors.length}>
+          {!doctors.length && <option value="">No doctors set up</option>}
+          {doctors.map((d) => (
+            <option key={d.id} value={d.id}>
+              {d.name} · {d.room}
+            </option>
+          ))}
+        </select>
+      </div>
 
       <div>
         <label className="form-label" htmlFor="q-search">
@@ -693,7 +768,7 @@ const CheckInPanel: React.FC<CheckInPanelProps> = ({ appointments, patients, hel
                       Token {held.label}
                     </span>
                   ) : (
-                    <button className="btn-primary btn-sm" disabled={!!busy} onClick={() => issue(`issue-${p.uhid}`, { uhid: p.uhid })}>
+                    <button className="btn-primary btn-sm" disabled={!!busy || !doctorId} onClick={() => issue(`issue-${p.uhid}`, { uhid: p.uhid })}>
                       Issue token
                     </button>
                   )}
@@ -728,7 +803,7 @@ const CheckInPanel: React.FC<CheckInPanelProps> = ({ appointments, patients, hel
                   {a.uhid} · {a.type}
                 </div>
               </div>
-              <button className="btn-outline-blue btn-sm" style={{ borderColor: 'var(--border-strong)' }} disabled={!!busy} onClick={() => issue(`appt-${a.id}`, { appointmentId: a.id })}>
+              <button className="btn-outline-blue btn-sm" style={{ borderColor: 'var(--border-strong)' }} disabled={!!busy || !doctorId} onClick={() => issue(`appt-${a.id}`, { appointmentId: a.id })}>
                 <Users size={13} />
                 Check in
               </button>
@@ -867,7 +942,7 @@ const DisplaysPanel: React.FC = () => {
   const [kind, setKind] = useState<QueueDeviceKind>('display');
   const [name, setName] = useState(DEVICE_NAMES.display);
   const [printSlips, setPrintSlips] = useState(true);
-  const [created, setCreated] = useState<{ name: string; kind: QueueDeviceKind; link: string } | null>(null);
+  const [created, setCreated] = useState<{ name: string; kind: QueueDeviceKind; link: string; key: string } | null>(null);
   const [copied, setCopied] = useState(false);
   const { reload } = useLoader(() => queueService.getDisplays(), setDisplays, []);
 
@@ -878,7 +953,7 @@ const DisplaysPanel: React.FC = () => {
   const add = async () => {
     try {
       const { display, key } = await queueService.addDisplay(name.trim(), kind, kind === 'kiosk' && printSlips);
-      setCreated({ name: display.name, kind, link: kind === 'kiosk' ? kioskLink(key) : displayLink(key) });
+      setCreated({ name: display.name, kind, link: kind === 'kiosk' ? kioskLink(key) : displayLink(key), key });
       setCopied(false);
       reload();
     } catch (err) {
@@ -921,6 +996,7 @@ const DisplaysPanel: React.FC = () => {
               with no dialog, so make the receipt printer the default. Without a printer, switch printing off in the list below.
             </p>
           )}
+          {created.kind === 'kiosk' && <KioskSetupQr kioskKey={created.key} />}
           <div style={{ display: 'flex', gap: 8 }}>
             <button className="btn-primary btn-sm" onClick={() => copy(created.link)}>
               {copied ? <Check size={13} /> : <Copy size={13} />}

@@ -4441,3 +4441,23 @@ button.sch-cal-block:focus-visible { outline: 2px solid var(--blue-primary); out
 .rev-pbill-tags { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: var(--fs-sm); font-weight: 600; }
 .rev-older { display: flex; flex-direction: column; gap: 2px; margin: 14px 0 8px; }
 .rev-older .card-title { margin: 0; }
+
+.kiosk-qr svg { display: block; width: 100%; height: 100%; }
+
+/* Token Queue: main pane, cash desk and check-in. Wide: main on the left spanning both rows, cash above check-in on the right.
+   Stacked (same breakpoint as .split): cash first, so a patient waiting at the counter is seen at once. */
+.queue-split { grid-template-rows: auto 1fr; }
+.queue-split > .qs-main { grid-column: 1; grid-row: 1 / span 2; }
+.queue-split > .qs-cash { grid-column: 2; grid-row: 1; min-width: 0; }
+.queue-split > .qs-side { grid-column: 2; grid-row: 1; min-width: 0; }
+.queue-split > .qs-cash ~ .qs-side { grid-row: 2; }
+@media (max-width: 1100px) {
+  .queue-split { grid-template-rows: none; }
+  .queue-split > .qs-main,
+  .queue-split > .qs-cash,
+  .queue-split > .qs-side,
+  .queue-split > .qs-cash ~ .qs-side { grid-column: 1; grid-row: auto; }
+  .queue-split > .qs-cash { order: 1; }
+  .queue-split > .qs-main { order: 2; }
+  .queue-split > .qs-side { order: 3; }
+}

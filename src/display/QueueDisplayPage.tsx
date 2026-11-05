@@ -185,7 +185,10 @@ export default function QueueDisplayPage() {
           <ol>
             {(snapshot?.upcoming ?? []).map((t) => (
               <li key={t.label}>
-                <span className="qd-next-token">{t.label}</span>
+                <span className="qd-next-id">
+                  <span className="qd-next-token">{t.label}</span>
+                  {t.room && <span className="qd-next-room">{t.room}</span>}
+                </span>
                 {t.priority && <Star size={22} className="qd-star" aria-label="Priority" />}
                 {t.name && <span className="qd-next-name">{t.name}</span>}
               </li>

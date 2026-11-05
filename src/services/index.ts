@@ -170,7 +170,10 @@ import {
   RevenueSeriesPoint,
   RevenueSeriesRange,
   RevenueText,
-  Saved
+  Saved,
+  ReceptionSettings,
+  OpVisit,
+  OpVisitFilter
 } from '../types';
 import { api, refreshSession, session, SessionPayload } from './api';
 import { displayDate, displayTime } from '../utils/clinicDate';
@@ -391,7 +394,8 @@ export const settingsService = {
   /** The API merges each section sent over the stored one, key by key, so a section may carry only the keys that change. */
   saveSettings: (settings: SettingsPatch) => api<SettingsState>('/settings', { method: 'PUT', body: settings }),
   saveCallAgent: (callAgent: Partial<CallAgentSettings>) => api<SettingsState>('/settings', { method: 'PUT', body: { callAgent } }),
-  saveQueue: (queue: Partial<QueueSettings>) => api<SettingsState>('/settings', { method: 'PUT', body: { queue } })
+  saveQueue: (queue: Partial<QueueSettings>) => api<SettingsState>('/settings', { method: 'PUT', body: { queue } }),
+  saveReception: (reception: Partial<ReceptionSettings>) => api<SettingsState>('/settings', { method: 'PUT', body: { reception } })
 };
 
 // AI Call Agent: the backend places calls through a voice provider and applies each
@@ -428,6 +432,8 @@ export interface IssueTokenRequest {
   appointmentId?: string;
   priority?: boolean;
   note?: string;
+  /** The doctor's line to join; the default doctor when omitted. */
+  doctorId?: string;
 }
 
 /** What a call changed: the room's previous token (completed) and the one now called. */
@@ -786,4 +792,12 @@ export const revenueService = {
 
   // Running total (admin, front desk, doctor, nurse): one line, never a bill
   patientTotal: (patientId: string) => api<RevenuePatientTotal | null>(`/revenue/patients/${enc(patientId)}/total`)
+};
+
+// Reception: the front desk's side of the kiosk (cash at the counter, the day's visits).
+export const receptionService = {
+  status: () => api<{ paymentProvider: 'sample' | 'none'; smsProvider: 'sample' | 'none' }>('/reception/status'),
+  visits: (query: { status?: OpVisitFilter; date?: string } = {}) => api<OpVisit[]>('/reception/visits', { query }),
+  confirmCash: (id: string) => api<OpVisit>(`/reception/visits/${enc(id)}/confirm-cash`, { method: 'POST' }),
+  cancel: (id: string) => api<OpVisit>(`/reception/visits/${enc(id)}/cancel`, { method: 'POST' })
 };
