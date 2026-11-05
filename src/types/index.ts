@@ -2482,7 +2482,8 @@ export interface RevenueOverview {
   day: string;
   cards: Record<RevenueCardKey, RevenueCard>;
   needsAction: RevenueNeedsActionRow[];
-  byMode: { cash: number; upi: number; card: number };
+  /** `kiosk`: taken at the reception kiosk (the method the patient used is in each payment's reference). */
+  byMode: { cash: number; upi: number; card: number; kiosk: number };
   needsPrice: RevenueNeedsPriceRow[];
   recent: RevenueRecentPayment[];
 }

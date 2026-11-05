@@ -162,7 +162,10 @@ function askedIn(title: string): string | null {
 }
 
 const ByModeCard: React.FC<{ overview: OverviewData | null }> = ({ overview }) => {
-  const modes = (['cash', 'upi', 'card'] as const).map((m) => ({ mode: m, amount: overview?.byMode[m] ?? 0 }));
+  // The kiosk's row shows once it has taken money, so a desk without a kiosk sees the card as before.
+  const modes = (['cash', 'upi', 'card', 'kiosk'] as const)
+    .map((m) => ({ mode: m, amount: overview?.byMode[m] ?? 0 }))
+    .filter((m) => m.mode !== 'kiosk' || m.amount > 0);
   const total = modes.reduce((t, m) => t + m.amount, 0);
   return (
     <section className="medios-card bagent-card er-side" aria-label="Collections by mode">
