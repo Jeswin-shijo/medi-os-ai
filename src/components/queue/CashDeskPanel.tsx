@@ -155,7 +155,10 @@ export const CashDeskPanel: React.FC<Props> = ({ pollMs, now, showToast, onPrint
           </div>
           {stuck.map((v) => (
             <div key={v.id} style={{ fontSize: 'var(--fs-xs)', color: 'var(--text-secondary)', lineHeight: 1.4 }}>
-              <strong>{v.patient.name}</strong> · {v.doctor.name}. Payment recorded — the token is still being issued. Refresh in a moment; if it stays, check the API log.
+              <strong>{v.patient.name}</strong> · {v.doctor.name}.{' '}
+              {v.token
+                ? `Paid, token ${v.token.label} issued, but the payment is not on the bill yet. It is retried automatically; if it stays, check the API log.`
+                : 'Payment recorded — the token is still being issued. Refresh in a moment; if it stays, check the API log.'}
             </div>
           ))}
         </div>
