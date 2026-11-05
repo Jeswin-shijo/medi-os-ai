@@ -15,6 +15,17 @@ interface Props {
   onChanged: () => void;
 }
 
+const PAID_BY: Record<string, string> = { UPI: 'UPI', CASH: 'cash', CARD: 'card' };
+
+/** What a needs-attention row says: what is missing, and whether the server still retries it or the desk must act. */
+const attention = (v: OpVisit) => {
+  if (!v.token) return 'Payment recorded — the token is still being issued. Refresh in a moment; if it stays, check the API log.';
+  if (!v.billByHand) return `Paid, token ${v.token.label} issued, but the payment is not on the bill yet. It is retried automatically; if it stays, check the API log.`;
+  // The OP number carries the visit's day, as its slip shows it.
+  const paid = [`paid ₹${v.fee}`, v.method && `by ${PAID_BY[v.method] ?? v.method}`].filter(Boolean).join(' ');
+  return `${v.opNumber ? `Visit ${v.opNumber}: ${paid}` : paid.charAt(0).toUpperCase() + paid.slice(1)}, token ${v.token.label}, but the payment never reached a bill and is no longer retried. Add the consultation and the payment by hand on the Revenue page.`;
+};
+
 /** Cash at the counter: patients who chose "pay cash" at the kiosk and show a four-digit code here. */
 export const CashDeskPanel: React.FC<Props> = ({ pollMs, now, showToast, onPrint, onChanged }) => {
   const [visits, setVisits] = useState<OpVisit[] | null>(null);
@@ -154,11 +165,8 @@ export const CashDeskPanel: React.FC<Props> = ({ pollMs, now, showToast, onPrint
             Needs attention
           </div>
           {stuck.map((v) => (
-            <div key={v.id} style={{ fontSize: 'var(--fs-xs)', color: 'var(--text-secondary)', lineHeight: 1.4 }}>
-              <strong>{v.patient.name}</strong> · {v.doctor.name}.{' '}
-              {v.token
-                ? `Paid, token ${v.token.label} issued, but the payment is not on the bill yet. It is retried automatically; if it stays, check the API log.`
-                : 'Payment recorded — the token is still being issued. Refresh in a moment; if it stays, check the API log.'}
+            <div key={v.id} style={{ fontSize: 'var(--fs-xs)', color: v.billByHand ? 'var(--red-dark)' : 'var(--text-secondary)', lineHeight: 1.4 }}>
+              <strong>{v.patient.name}</strong> · {v.doctor.name}. {attention(v)}
             </div>
           ))}
         </div>

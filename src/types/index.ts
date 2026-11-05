@@ -2827,6 +2827,8 @@ export interface OpVisit {
   billNumber?: string;
   /** The Revenue receipt (RC-…) of the kiosk payment. */
   receiptNumber?: string;
+  /** Paid with a token but never put on a bill, and past the days the bill is retried: add the payment by hand on the Revenue page. */
+  billByHand?: boolean;
   token?: KioskTokenView;
   kioskName: string;
   via: string;
