@@ -15,7 +15,8 @@ const readCode = () => decodeURIComponent(window.location.hash.replace(/^#/, '')
 const roomText = (room: string) => (/\broom\b/i.test(room) ? room : `Room ${room}`);
 
 type Load =
-  | { kind: 'loading' }
+  /** `unreachable`: the first look-up failed; it keeps trying. */
+  | { kind: 'loading'; unreachable?: boolean }
   | { kind: 'invalid' }
   | { kind: 'ok'; view: TrackView; stale: boolean };
 
@@ -55,7 +56,8 @@ export default function TrackPage() {
           setLoad({ kind: 'invalid' });
           return; // a wrong link will not become right: stop asking
         }
-        setLoad((prev) => (prev.kind === 'ok' ? { ...prev, stale: true } : prev));
+        // Not reached: a token on screen is kept (marked stale); a first look-up that failed says so instead of "Finding…" for ever.
+        setLoad((prev) => (prev.kind === 'ok' ? { ...prev, stale: true } : prev.kind === 'loading' ? { kind: 'loading', unreachable: true } : prev));
       }
       if (alive && !document.hidden) timer = window.setTimeout(tick, POLL_MS);
     };
@@ -100,7 +102,7 @@ export default function TrackPage() {
         )}
         {view && <TokenCard view={view} />}
       </main>
-      {load.kind === 'ok' && load.stale && (
+      {((load.kind === 'ok' && load.stale) || (load.kind === 'loading' && load.unreachable)) && (
         <p className="tp-stale" role="status">
           <WifiOff size={16} aria-hidden="true" /> Cannot reach the hospital. Trying again…
         </p>
