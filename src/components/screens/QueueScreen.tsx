@@ -674,8 +674,9 @@ const CheckInPanel: React.FC<CheckInPanelProps> = ({ doctors, defaultDoctorId, a
   const todayFor = (uhid: string) => appointments.find((a) => a.uhid === uhid && ['Scheduled', 'Checked In', 'Waiting'].includes(a.status));
   const expected = appointments.filter((a) => a.status === 'Scheduled' && !heldBy.has(a.uhid)).sort((a, b) => clockMinutes(a.time) - clockMinutes(b.time));
 
-  const issue = (key: string, request: { uhid?: string; appointmentId?: string }) => {
-    onIssue(key, { ...request, doctorId: doctorId || undefined, priority, note: note.trim() || undefined });
+  // A walk-in joins the chosen doctor's line; an appointment joins its own doctor's (else the server uses the default doctor).
+  const issue = (key: string, request: { uhid?: string; appointmentId?: string }, line: { doctorId?: string } = { doctorId }) => {
+    onIssue(key, { ...request, doctorId: line.doctorId || undefined, priority, note: note.trim() || undefined });
     setPriority(false);
     setNote('');
     setQuery('');
@@ -801,9 +802,10 @@ const CheckInPanel: React.FC<CheckInPanelProps> = ({ doctors, defaultDoctorId, a
                 <div style={{ fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{a.patientName}</div>
                 <div style={{ fontSize: 'var(--fs-2xs)', color: 'var(--text-muted)' }}>
                   {a.uhid} · {a.type}
+                  {a.doctorName ? ` · ${a.doctorName}` : ''}
                 </div>
               </div>
-              <button className="btn-outline-blue btn-sm" style={{ borderColor: 'var(--border-strong)' }} disabled={!!busy || !doctorId} onClick={() => issue(`appt-${a.id}`, { appointmentId: a.id })}>
+              <button className="btn-outline-blue btn-sm" style={{ borderColor: 'var(--border-strong)' }} disabled={!!busy || !doctorId} onClick={() => issue(`appt-${a.id}`, { appointmentId: a.id }, { doctorId: doctors.some((d) => d.id === a.doctorId) ? a.doctorId : undefined })}>
                 <Users size={13} />
                 Check in
               </button>

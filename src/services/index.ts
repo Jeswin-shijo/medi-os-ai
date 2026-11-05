@@ -432,7 +432,7 @@ export interface IssueTokenRequest {
   appointmentId?: string;
   priority?: boolean;
   note?: string;
-  /** The doctor's line to join; the default doctor when omitted. */
+  /** The doctor's line to join; when omitted, the appointment's own doctor, else the default doctor. */
   doctorId?: string;
 }
 
