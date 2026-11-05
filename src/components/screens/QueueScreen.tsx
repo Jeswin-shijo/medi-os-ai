@@ -642,6 +642,13 @@ function doctorDefault(doctors: OpDoctor[], user: { id: string; doctorId: string
   return own?.id ?? doctors.find((d) => d.id === defaultDoctorId)?.id ?? doctors[0]?.id ?? '';
 }
 
+/** A check-in button on a narrow row gives way to the patient's name; a label cut short shows in full on hover. */
+const CHECK_IN_BUTTON: React.CSSProperties = { maxWidth: '55%', minWidth: 0, flexShrink: 1 };
+const LABEL_FITS: React.CSSProperties = { overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0 };
+
+/** " · Dr. Kavitha Menon" after an appointment. */
+const AppointmentDoctor: React.FC<{ doctor: string }> = ({ doctor }) => (doctor ? <>{` · ${doctor}`}</> : null);
+
 interface CheckInPanelProps {
   doctors: OpDoctor[];
   defaultDoctorId: string;
@@ -674,7 +681,16 @@ const CheckInPanel: React.FC<CheckInPanelProps> = ({ doctors, defaultDoctorId, a
   const todayFor = (uhid: string) => appointments.find((a) => a.uhid === uhid && ['Scheduled', 'Checked In', 'Waiting'].includes(a.status));
   const expected = appointments.filter((a) => a.status === 'Scheduled' && !heldBy.has(a.uhid)).sort((a, b) => clockMinutes(a.time) - clockMinutes(b.time));
 
-  // A walk-in joins the chosen doctor's line; an appointment joins its own doctor's (else the server uses the default doctor).
+  /**
+   * How "Check in" treats an appointment, from the search and the expected list alike: it joins its own doctor's line while
+   * that doctor sees patients (R31); otherwise the server picks the line.
+   */
+  const checkInOf = (a: Appointment) => {
+    const own = doctors.find((d) => d.id === a.doctorId);
+    return { doctorId: own?.id, label: 'Check in', doctor: own?.name ?? a.doctorName ?? '' };
+  };
+
+  // A walk-in joins the chosen doctor's line; an appointment joins the line checkInOf picks.
   const issue = (key: string, request: { uhid?: string; appointmentId?: string }, line: { doctorId?: string } = { doctorId }) => {
     onIssue(key, { ...request, doctorId: line.doctorId || undefined, priority, note: note.trim() || undefined });
     setPriority(false);
@@ -746,6 +762,7 @@ const CheckInPanel: React.FC<CheckInPanelProps> = ({ doctors, defaultDoctorId, a
             {matches.map((p) => {
               const held = heldBy.get(p.uhid);
               const appt = todayFor(p.uhid);
+              const how = appt ? checkInOf(appt) : null;
               return (
                 <div key={p.uhid} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '6px 4px', borderRadius: 'var(--radius-sm)' }}>
                   <Avatar name={p.name} size={30} />
@@ -753,6 +770,7 @@ const CheckInPanel: React.FC<CheckInPanelProps> = ({ doctors, defaultDoctorId, a
                     <div style={{ fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.name}</div>
                     <div style={{ fontSize: 'var(--fs-2xs)', color: 'var(--text-muted)' }}>
                       {p.uhid} · {appt ? `Appt ${appt.time}` : 'Walk-in'}
+                      {how && <AppointmentDoctor doctor={how.doctor} />}
                     </div>
                   </div>
                   <button
@@ -768,6 +786,11 @@ const CheckInPanel: React.FC<CheckInPanelProps> = ({ doctors, defaultDoctorId, a
                     <span className="badge-pill" style={{ backgroundColor: 'var(--bg-tab)', color: 'var(--text-secondary)' }} title={TOKEN_STATUS_META[held.status].label}>
                       Token {held.label}
                     </span>
+                  ) : appt && how ? (
+                    // The patient's appointment today is checked in, on its own doctor's line (R31).
+                    <button className="btn-primary btn-sm" style={CHECK_IN_BUTTON} disabled={!!busy || !doctorId} onClick={() => issue(`issue-${p.uhid}`, { appointmentId: appt.id }, { doctorId: how.doctorId })}>
+                      <span style={LABEL_FITS}>{how.label}</span>
+                    </button>
                   ) : (
                     <button className="btn-primary btn-sm" disabled={!!busy || !doctorId} onClick={() => issue(`issue-${p.uhid}`, { uhid: p.uhid })}>
                       Issue token
@@ -795,22 +818,25 @@ const CheckInPanel: React.FC<CheckInPanelProps> = ({ doctors, defaultDoctorId, a
           <span style={{ fontSize: 'var(--fs-xs)', color: 'var(--text-muted)' }}>not arrived yet</span>
         </div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 2, maxHeight: 360, overflowY: 'auto' }}>
-          {expected.map((a) => (
-            <div key={a.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '6px 2px', borderBottom: '1px solid var(--border-subtle)' }}>
-              <span style={{ width: 62, fontSize: 'var(--fs-xs)', color: 'var(--text-secondary)', flexShrink: 0 }}>{a.time}</span>
-              <div style={{ flex: 1, minWidth: 0, fontSize: 'var(--fs-sm)' }}>
-                <div style={{ fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{a.patientName}</div>
-                <div style={{ fontSize: 'var(--fs-2xs)', color: 'var(--text-muted)' }}>
-                  {a.uhid} · {a.type}
-                  {a.doctorName ? ` · ${a.doctorName}` : ''}
+          {expected.map((a) => {
+            const how = checkInOf(a);
+            return (
+              <div key={a.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '6px 2px', borderBottom: '1px solid var(--border-subtle)' }}>
+                <span style={{ width: 62, fontSize: 'var(--fs-xs)', color: 'var(--text-secondary)', flexShrink: 0 }}>{a.time}</span>
+                <div style={{ flex: 1, minWidth: 0, fontSize: 'var(--fs-sm)' }}>
+                  <div style={{ fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{a.patientName}</div>
+                  <div style={{ fontSize: 'var(--fs-2xs)', color: 'var(--text-muted)' }}>
+                    {a.uhid} · {a.type}
+                    <AppointmentDoctor doctor={how.doctor} />
+                  </div>
                 </div>
+                <button className="btn-outline-blue btn-sm" style={{ ...CHECK_IN_BUTTON, borderColor: 'var(--border-strong)' }} disabled={!!busy || !doctorId} onClick={() => issue(`appt-${a.id}`, { appointmentId: a.id }, { doctorId: how.doctorId })}>
+                  <Users size={13} style={{ flexShrink: 0 }} />
+                  <span style={LABEL_FITS}>{how.label}</span>
+                </button>
               </div>
-              <button className="btn-outline-blue btn-sm" style={{ borderColor: 'var(--border-strong)' }} disabled={!!busy || !doctorId} onClick={() => issue(`appt-${a.id}`, { appointmentId: a.id }, { doctorId: doctors.some((d) => d.id === a.doctorId) ? a.doctorId : undefined })}>
-                <Users size={13} />
-                Check in
-              </button>
-            </div>
-          ))}
+            );
+          })}
           {!expected.length && <p style={{ fontSize: 'var(--fs-sm)', color: 'var(--text-muted)', padding: '6px 2px' }}>Everyone booked for today has arrived.</p>}
         </div>
       </div>
