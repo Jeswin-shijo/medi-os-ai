@@ -642,12 +642,24 @@ function doctorDefault(doctors: OpDoctor[], user: { id: string; doctorId: string
   return own?.id ?? doctors.find((d) => d.id === defaultDoctorId)?.id ?? doctors[0]?.id ?? '';
 }
 
-/** A check-in button on a narrow row gives way to the patient's name; a label cut short shows in full on hover. */
+/** A check-in button may name a doctor ("Check in with Dr. Shajin"): on a narrow row it gives way, and the label shows in full on hover. */
 const CHECK_IN_BUTTON: React.CSSProperties = { maxWidth: '55%', minWidth: 0, flexShrink: 1 };
 const LABEL_FITS: React.CSSProperties = { overflow: 'hidden', textOverflow: 'ellipsis', minWidth: 0 };
 
-/** " · Dr. Kavitha Menon" after an appointment. */
-const AppointmentDoctor: React.FC<{ doctor: string }> = ({ doctor }) => (doctor ? <>{` · ${doctor}`}</> : null);
+/** " · Dr. Kavitha Menon" after an appointment, or its doctor marked as no longer seeing patients. */
+const AppointmentDoctor: React.FC<{ doctor: string; inactive: boolean }> = ({ doctor, inactive }) =>
+  doctor ? (
+    <>
+      {' · '}
+      {inactive ? (
+        <span style={{ color: 'var(--orange-dark)', fontWeight: 600 }} title={`${doctor} is not seeing patients now; check the appointment in with another doctor`}>
+          {doctor} (inactive)
+        </span>
+      ) : (
+        doctor
+      )}
+    </>
+  ) : null;
 
 interface CheckInPanelProps {
   doctors: OpDoctor[];
@@ -680,14 +692,17 @@ const CheckInPanel: React.FC<CheckInPanelProps> = ({ doctors, defaultDoctorId, a
           .slice(0, 6);
   const todayFor = (uhid: string) => appointments.find((a) => a.uhid === uhid && ['Scheduled', 'Checked In', 'Waiting'].includes(a.status));
   const expected = appointments.filter((a) => a.status === 'Scheduled' && !heldBy.has(a.uhid)).sort((a, b) => clockMinutes(a.time) - clockMinutes(b.time));
+  const chosen = doctors.find((d) => d.id === doctorId);
 
   /**
    * How "Check in" treats an appointment, from the search and the expected list alike: it joins its own doctor's line while
-   * that doctor sees patients (R31); otherwise the server picks the line.
+   * that doctor sees patients (R31). One whose doctor is inactive joins the chosen doctor's line, and the server moves it to
+   * that doctor (R32). One with no doctor goes to the server's default doctor.
    */
   const checkInOf = (a: Appointment) => {
     const own = doctors.find((d) => d.id === a.doctorId);
-    return { doctorId: own?.id, label: 'Check in', doctor: own?.name ?? a.doctorName ?? '' };
+    if (own || !a.doctorId) return { doctorId: own?.id, label: 'Check in', doctor: own?.name ?? a.doctorName ?? '', inactive: false };
+    return { doctorId, label: chosen ? `Check in with ${chosen.name}` : 'Check in', doctor: a.doctorName || 'Doctor', inactive: true };
   };
 
   // A walk-in joins the chosen doctor's line; an appointment joins the line checkInOf picks.
@@ -770,7 +785,7 @@ const CheckInPanel: React.FC<CheckInPanelProps> = ({ doctors, defaultDoctorId, a
                     <div style={{ fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.name}</div>
                     <div style={{ fontSize: 'var(--fs-2xs)', color: 'var(--text-muted)' }}>
                       {p.uhid} · {appt ? `Appt ${appt.time}` : 'Walk-in'}
-                      {how && <AppointmentDoctor doctor={how.doctor} />}
+                      {how && <AppointmentDoctor doctor={how.doctor} inactive={how.inactive} />}
                     </div>
                   </div>
                   <button
@@ -787,7 +802,7 @@ const CheckInPanel: React.FC<CheckInPanelProps> = ({ doctors, defaultDoctorId, a
                       Token {held.label}
                     </span>
                   ) : appt && how ? (
-                    // The patient's appointment today is checked in, on its own doctor's line (R31).
+                    // The patient's appointment today is checked in, on the line its doctor sees (R31, R32).
                     <button className="btn-primary btn-sm" style={CHECK_IN_BUTTON} disabled={!!busy || !doctorId} onClick={() => issue(`issue-${p.uhid}`, { appointmentId: appt.id }, { doctorId: how.doctorId })}>
                       <span style={LABEL_FITS}>{how.label}</span>
                     </button>
@@ -827,7 +842,7 @@ const CheckInPanel: React.FC<CheckInPanelProps> = ({ doctors, defaultDoctorId, a
                   <div style={{ fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{a.patientName}</div>
                   <div style={{ fontSize: 'var(--fs-2xs)', color: 'var(--text-muted)' }}>
                     {a.uhid} · {a.type}
-                    <AppointmentDoctor doctor={how.doctor} />
+                    <AppointmentDoctor doctor={how.doctor} inactive={how.inactive} />
                   </div>
                 </div>
                 <button className="btn-outline-blue btn-sm" style={{ ...CHECK_IN_BUTTON, borderColor: 'var(--border-strong)' }} disabled={!!busy || !doctorId} onClick={() => issue(`appt-${a.id}`, { appointmentId: a.id }, { doctorId: how.doctorId })}>
