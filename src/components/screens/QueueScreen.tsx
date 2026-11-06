@@ -174,7 +174,7 @@ export const QueueScreen: React.FC = () => {
       );
     });
 
-  /** A card tapped on the desk's USB reader checks its patient in; an unknown card opens linking. */
+  /** A card tapped on the desk's USB reader checks its patient in; an unknown card opens linking, a replaced one says so. */
   const tapCard = async (cardId: string) => {
     try {
       const result = await queueService.tapCard(cardId);
@@ -184,7 +184,7 @@ export const QueueScreen: React.FC = () => {
         result.existing ? 'info' : 'success'
       );
     } catch (err) {
-      if (err instanceof ApiError && err.status === 404) setCardDialog({ cardId });
+      if (err instanceof ApiError && err.status === 404 && err.code !== 'CARD_REPLACED') setCardDialog({ cardId });
       else showToast(errorMessage(err), 'error');
     } finally {
       loadBoard();

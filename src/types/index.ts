@@ -602,6 +602,13 @@ export interface PatientCard {
   linkedBy: string;
   lastUsedAt?: string;
   createdAt: string;
+  /** A patient has one active card; linking a new one replaces the older ones. */
+  status: 'active' | 'replaced';
+  /** When it was last linked; cards linked before this existed have none. */
+  linkedAt?: string;
+  /** When the counter tablet wrote the patient's details onto it. */
+  writtenAt?: string;
+  replacedAt?: string;
 }
 
 /** What a check-in kiosk shows after a tap: no UHID or full name. */
