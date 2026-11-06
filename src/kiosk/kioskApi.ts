@@ -7,10 +7,13 @@ import { KioskTapResult } from '../types';
 
 export class KioskError extends Error {
   readonly status: number;
+  /** The server's machine-readable reason, when it gives one (e.g. `CARD_REPLACED`). */
+  readonly code?: string;
 
-  constructor(status: number, message: string) {
+  constructor(status: number, message: string, code?: string) {
     super(message);
     this.status = status;
+    this.code = code;
   }
 }
 
@@ -35,7 +38,7 @@ async function kioskFetch<T>(key: string, path: string, body?: unknown): Promise
   const payload = await res.json().catch(() => null);
   if (!res.ok) {
     const message = payload?.message;
-    throw new KioskError(res.status, typeof message === 'string' ? message : `Request failed (${res.status})`);
+    throw new KioskError(res.status, typeof message === 'string' ? message : `Request failed (${res.status})`, typeof payload?.code === 'string' ? payload.code : undefined);
   }
   return payload.data as T;
 }
