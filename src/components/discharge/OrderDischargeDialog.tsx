@@ -117,7 +117,8 @@ export const OrderDischargeDialog: React.FC<OrderDischargeDialogProps> = ({ plan
   const [leave, setLeave] = useState<{ day: LeaveDay; time: string } | null>(null);
   const [diagnosis, setDiagnosis] = useState('');
   const [condition, setCondition] = useState<DischargeCondition | ''>('');
-  const [deathAt, setDeathAt] = useState(() => dateTimeInput(clinicNow()));
+  /** Empty until the doctor gives it: it goes into the death summary, a medico-legal record, so it never defaults to now (R60). */
+  const [deathAt, setDeathAt] = useState('');
   const [cause, setCause] = useState('');
   const [receiving, setReceiving] = useState('');
   const [transferReason, setTransferReason] = useState('');
@@ -300,7 +301,8 @@ export const OrderDischargeDialog: React.FC<OrderDischargeDialogProps> = ({ plan
 
   return (
     <LabDialogShell title="Order discharge" icon={<LogOut size={18} color="var(--blue-text)" aria-hidden="true" />} busy={busy !== null} onClose={onClose}>
-      <form onSubmit={(e) => void submit(e)} noValidate>
+      {/* Any edit clears the server's last refusal: change events from every field bubble to the form (R60). */}
+      <form onSubmit={(e) => void submit(e)} onChange={() => setError(null)} noValidate>
         <div className="modal-body admit-body ph-order-body">
           <div>
             <span className="form-label">Patient</span>
@@ -345,7 +347,7 @@ export const OrderDischargeDialog: React.FC<OrderDischargeDialogProps> = ({ plan
                     <label className="form-label" htmlFor={`${uid}-death`}>
                       Time of death *
                     </label>
-                    <input id={`${uid}-death`} type="datetime-local" className="input-field" max={dateTimeInput(clinicNow())} value={deathAt} onChange={(e) => setDeathAt(e.target.value)} aria-invalid={!deathOk} />
+                    <input id={`${uid}-death`} type="datetime-local" className="input-field" max={dateTimeInput(clinicNow())} value={deathAt} onChange={(e) => setDeathAt(e.target.value)} aria-invalid={!!deathAt && !deathOk} />
                   </div>
                   <div>
                     <label className="form-label" htmlFor={`${uid}-cause`}>
@@ -478,7 +480,10 @@ export const OrderDischargeDialog: React.FC<OrderDischargeDialogProps> = ({ plan
                           flags={flagsOf(i)}
                           onPatch={(p) => patchRow(r.key, p)}
                           onProduct={(k) => changeProduct(r, k)}
-                          onRemove={() => setRows((rs) => rs.filter((x) => x.key !== r.key))}
+                          onRemove={() => {
+                            setError(null);
+                            setRows((rs) => rs.filter((x) => x.key !== r.key));
+                          }}
                         />
                       ))}
                       {rows.length > 0 && (
@@ -568,7 +573,10 @@ export const OrderDischargeDialog: React.FC<OrderDischargeDialogProps> = ({ plan
                   </span>
                 </p>
               </div>
-              {missing && <p className="admit-hint">{missing}</p>}
+              {/* What is still missing, read out as it changes; the submit button points at it while it is off. */}
+              <p id={`${uid}-missing`} className="admit-hint" aria-live="polite">
+                {missing}
+              </p>
             </>
           )}
         </div>
@@ -581,7 +589,7 @@ export const OrderDischargeDialog: React.FC<OrderDischargeDialogProps> = ({ plan
           <button type="button" className="btn-secondary" onClick={onClose} disabled={busy !== null}>
             Cancel
           </button>
-          <button type="submit" className="btn-primary" disabled={!ready || busy !== null}>
+          <button type="submit" className="btn-primary" disabled={!ready || busy !== null} aria-describedby={loaded && missing ? `${uid}-missing` : undefined}>
             {busy ? 'Ordering…' : 'Order discharge'}
           </button>
         </div>

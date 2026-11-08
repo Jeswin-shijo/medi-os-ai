@@ -5,7 +5,7 @@ import { useErAction } from '../er/useErAction';
 
 interface ReasonDialogProps {
   title: string;
-  /** What is being cancelled, shown above the field. */
+  /** What the reason is for, shown above the field. */
   summary: React.ReactNode;
   keepLabel: string;
   confirmLabel: string;
@@ -27,7 +27,10 @@ interface ReasonDialogProps {
   onDone(): void;
 }
 
-/** A cancel dialog: the reason is required and kept with the record. The server's message shows on a refusal. */
+/**
+ * A reason dialog: the person says why (cancelling, an override, a patient who left without discharge), the reason is
+ * required and kept with the record, and optional fields can sit under it. The server's message shows on a refusal.
+ */
 export const ReasonDialog: React.FC<ReasonDialogProps> = ({
   title,
   summary,

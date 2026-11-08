@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AlertTriangle, CalendarClock, Clock, LogOut, Play, ReceiptText } from 'lucide-react';
 import { useApp } from '../../context/appContextCore';
-import { dischargeService, revenueService, settingsService } from '../../services';
+import { dischargeService, revenueService } from '../../services';
 import { errorMessage } from '../../services/api';
 import type { DischargeCompletionKind, DischargeDetail, DischargeGatePass, DischargeLine, DischargeOrderView, DischargePlanView, DischargeQueueRow } from '../../types';
 import { useNow } from '../../hooks/useNow';
@@ -9,7 +9,7 @@ import { dayAndTime } from '../../utils/beds';
 import { displayDay } from '../../utils/clinicDate';
 import { timeLeft } from '../../utils/coordinator';
 import { KIND_LABEL, STATUS_LABEL, STATUS_PILL, canOrderDischarge, mayLeaveOf } from '../../utils/discharge';
-import { printGatePass } from '../../utils/dischargePrint';
+import { printGatePass, printHeader } from '../../utils/dischargePrint';
 import { PHARMACY_TAB_KEY } from '../../utils/pharmacy';
 import { stageRevenueBill } from '../../utils/revenue';
 import { MeterBar } from '../beds/charts/MeterBar';
@@ -51,13 +51,6 @@ type PanelDialog =
   | { kind: 'override'; order: DischargeOrderView }
   | { kind: 'receiver'; order: DischargeOrderView }
   | { kind: 'away'; plan: DischargePlanView };
-
-/** The hospital's name from Settings, for a gate pass whose own header (Settings → Discharge) is empty; '' if it can't be read. */
-const hospitalName = (): Promise<string> =>
-  settingsService
-    .getSettings()
-    .then((s) => s.hospital?.name ?? '')
-    .catch(() => '');
 
 interface DischargeChecklistProps {
   planId: string;
@@ -173,19 +166,26 @@ export const DischargeChecklist: React.FC<DischargeChecklistProps> = ({ planId, 
   const focusHeading = () => headingRef.current?.focus({ preventScroll: true });
 
   /**
-   * Print gate pass (or a REPRINT): the route answers with what it prints, not the panel, so the panel is read again
-   * for the pass's number and prints. An empty Settings → Discharge header prints the hospital's name.
+   * Print gate pass (or a REPRINT). One press, one print: the header lookup, the print and the panel's re-read all run
+   * inside the action's lock, so the button stays off until the panel shows the pass (review M3). The route answers
+   * with what it prints, not the panel, so the panel is read again; that read takes a load number like every other
+   * load, and an answer or load that lands after it wins. Should it fail, the panel loads again the usual way.
    */
   const printPass = async (order: DischargeOrderView) => {
     setErrorAt('print');
-    const view = await run('print', () => dischargeService.gatePass(order.id));
-    if (!view) return;
-    printGatePass({ ...view, header: view.header || (await hospitalName()) });
-    setLastPass(view);
-    try {
-      apply(await dischargeService.detail(planId));
-    } catch {
-      onChanged();
+    const printed = await run('print', async () => {
+      const view = await dischargeService.gatePass(order.id);
+      printGatePass({ ...view, header: await printHeader(view.header) });
+      setLastPass(view);
+      const mine = ++seq.current;
+      const next = await dischargeService.detail(planId).catch(() => null);
+      return { next: seq.current === mine ? next : null, failed: !next };
+    });
+    if (!printed) return;
+    if (printed.next) apply(printed.next);
+    else if (printed.failed) {
+      retry.current = true;
+      setTries((n) => n + 1);
     }
   };
 
