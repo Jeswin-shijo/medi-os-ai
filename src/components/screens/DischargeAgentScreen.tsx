@@ -141,7 +141,7 @@ const DischargeAgentPage: React.FC<{ role: string }> = ({ role }) => {
             overview={discharge.overview}
             error={discharge.error}
             lastEvent={discharge.lastEvent}
-            version={discharge.version}
+            version={discharge.eventVersion}
             role={role}
             onRetry={discharge.reload}
             onChanged={discharge.reload}

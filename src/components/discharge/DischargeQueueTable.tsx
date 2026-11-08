@@ -5,7 +5,7 @@ import { useNow } from '../../hooks/useNow';
 import { dayAndTime } from '../../utils/beds';
 import { displayDay } from '../../utils/clinicDate';
 import { timeLeft } from '../../utils/coordinator';
-import { KIND_LABEL, STATUS_LABEL, STATUS_PILL } from '../../utils/discharge';
+import { KIND_LABEL, STATUS_LABEL, STATUS_PILL, waitingLabel } from '../../utils/discharge';
 import { tableMin } from '../../utils/layout';
 import { MeterBar } from '../beds/charts/MeterBar';
 
@@ -126,7 +126,7 @@ export const DischargeQueueTable: React.FC<DischargeQueueTableProps> = ({ rows, 
                       {r.waitingOn === null ? (
                         <span className="status-pill sm green">{STATUS_LABEL.ready}</span>
                       ) : (
-                        <span className={`status-pill sm ${r.orderId ? 'orange' : STATUS_PILL[r.status]}`}>{r.waitingOn}</span>
+                        <span className={`status-pill sm ${r.orderId ? 'orange' : STATUS_PILL[r.status]}`}>{waitingLabel(r.waitingKey, r.waitingOn)}</span>
                       )}
                       {r.waitingDetail && <span className="er-sub lab-block">{r.waitingDetail}</span>}
                     </td>

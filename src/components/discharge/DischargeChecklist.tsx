@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AlertTriangle, Circle, CircleAlert, CircleCheck, CircleMinus, Clock, Play } from 'lucide-react';
 import { dischargeService } from '../../services';
 import { errorMessage } from '../../services/api';
-import type { DischargeDetail, DischargeLabRequestRow, DischargeLine, DischargeLineState, DischargeOrderView, DischargePlanView, DischargeQueueRow } from '../../types';
+import type { DischargeCompletionKind, DischargeDetail, DischargeLabRequestRow, DischargeLine, DischargeLineState, DischargeOrderView, DischargePlanView, DischargeQueueRow } from '../../types';
 import { useNow } from '../../hooks/useNow';
 import { dayAndTime } from '../../utils/beds';
 import { displayDay } from '../../utils/clinicDate';
@@ -29,6 +29,29 @@ import { ReasonDialog } from '../scheduling/ReasonDialog';
 /** Changes elsewhere settle for this long before the panel reloads; a burst of events costs one request. */
 const RELOAD_MS = 300;
 
+/** The order section's heading, by how the stay goes (or went): a Left without discharge shows as itself. */
+const ORDER_TITLE: Record<DischargeCompletionKind, string> = {
+  home: 'Home discharge',
+  transfer: 'Transfer to another hospital',
+  'against-advice': 'Discharge against advice',
+  died: 'Death',
+  'left-without-discharge': 'Left without discharge'
+};
+
+/** Patient left (Body released for a death) can be pressed: the order is Ready and, unless a death, its gate pass is printed. */
+const mayLeaveOf = (detail: DischargeDetail): boolean => {
+  const o = detail.order;
+  return !!o && o.state === 'ready' && (o.kind === 'died' || !!o.gatePass);
+};
+
+/** An action's refusal, shown beside the button that was pressed. */
+const ActionError: React.FC<{ error: string | null }> = ({ error }) =>
+  error ? (
+    <p className="er-error" role="alert">
+      {error}
+    </p>
+  ) : null;
+
 const CONDITION_LABEL: Record<string, string> = { improved: 'Improved', stable: 'Stable', unchanged: 'Unchanged', deteriorated: 'Deteriorated' };
 
 const LINE_ICON: Record<DischargeLineState, React.ReactNode> = {
@@ -43,7 +66,7 @@ interface DischargeChecklistProps {
   /** The plan's queue row when it is in the list: the header shows at once while the panel loads. */
   row: DischargeQueueRow | null;
   role: string;
-  /** Bumps when something that ticks the lines changes (useDischarge's version): the panel reloads. */
+  /** Bumps when something that ticks the lines changes (useDischarge's eventVersion): the panel reloads. */
   version: number;
   /** Takes focus when a plan is selected, and after an action that moves the work on. */
   headingRef: React.RefObject<HTMLHeadingElement | null>;
@@ -81,6 +104,8 @@ export const DischargeChecklist: React.FC<DischargeChecklistProps> = ({ planId, 
   /** The order being cancelled: kept here so the dialog stays while the answer (with no order) replaces the panel. */
   const [cancelling, setCancelling] = useState<DischargeOrderView | null>(null);
   const [confirmLeave, setConfirmLeave] = useState(false);
+  /** The action last pressed: its refusal shows in the section that holds its button. */
+  const [errorAt, setErrorAt] = useState<string | null>(null);
   const { busy, error, run } = useErAction();
   const now = useNow();
   /** Each load and each answer takes a number; a load that comes back after a newer answer is dropped. */
@@ -101,6 +126,8 @@ export const DischargeChecklist: React.FC<DischargeChecklistProps> = ({ planId, 
             loaded.current = true;
             setDetail(next);
             setLoadError(null);
+            // A live change (a new charge, a line no longer done) closes an open "Patient left?" confirm.
+            if (!mayLeaveOf(next)) setConfirmLeave(false);
           })
           .catch((err) => seq.current === mine && setLoadError(errorMessage(err)));
       },
@@ -135,6 +162,7 @@ export const DischargeChecklist: React.FC<DischargeChecklistProps> = ({ planId, 
   );
   /** Runs a route that answers with the panel; focus stays in the panel when the pressed button goes away. */
   const act = async (name: string, call: () => Promise<DischargeDetail>) => {
+    setErrorAt(name);
     const next = await run(name, call);
     if (!next) return;
     apply(next);
@@ -148,6 +176,11 @@ export const DischargeChecklist: React.FC<DischargeChecklistProps> = ({ planId, 
   const name = stay?.patient.name ?? 'Discharge checklist';
   const status = plan?.status ?? row?.status;
   const open = order?.state === 'ordered' || order?.state === 'ready';
+  /** The refusal of the action last pressed, when `match` names it. */
+  const errorFor = (match: (at: string) => boolean): string | null => (error && errorAt && match(errorAt) ? error : null);
+  const forLine = (key: string) => (at: string) => at === key || (key === 'lab' && at.startsWith('lab:'));
+  // Every action's button sits in the order, a line or the leaving section; should that section be gone, the top shows it.
+  const inSection = !!order && !!errorAt && (errorAt === 'start' || errorAt === 'leave' || order.lines.some((l) => forLine(l.key)(errorAt)));
 
   return (
     <div className="er-panel-body">
@@ -157,7 +190,7 @@ export const DischargeChecklist: React.FC<DischargeChecklistProps> = ({ planId, 
             {name}
           </h3>
           {status && <span className={`status-pill sm ${STATUS_PILL[status]}`}>{STATUS_LABEL[status]}</span>}
-          {order && <span className="status-pill sm gray">{KIND_LABEL[order.kind]}</span>}
+          {order && <span className="status-pill sm gray">{KIND_LABEL[order.endedAs ?? order.kind]}</span>}
         </div>
         {stay && (
           <>
@@ -196,14 +229,10 @@ export const DischargeChecklist: React.FC<DischargeChecklistProps> = ({ planId, 
               Showing the checklist as last loaded. {loadError}
             </p>
           )}
-          {error && (
-            <p className="er-error" role="alert">
-              {error}
-            </p>
-          )}
+          {!inSection && <ActionError error={error} />}
 
           {order ? (
-            <OrderSection order={order} role={role} now={now} busy={busy !== null} onStartNow={() => void act('start', () => dischargeService.startNow(order.id))} onCancel={() => setCancelling(order)} />
+            <OrderSection order={order} role={role} now={now} busy={busy !== null} error={errorFor((at) => at === 'start')} onStartNow={() => void act('start', () => dischargeService.startNow(order.id))} onCancel={() => setCancelling(order)} />
           ) : (
             plan &&
             plan.state !== 'completed' && (
@@ -249,6 +278,7 @@ export const DischargeChecklist: React.FC<DischargeChecklistProps> = ({ planId, 
                     role={role}
                     open={open}
                     busy={busy}
+                    error={errorFor(forLine(line.key))}
                     onTick={(state) => void act(line.key, () => dischargeService.tick(order.id, line.key, { state }))}
                     onFollowUpLater={(requestId) => void act(`lab:${requestId}`, () => dischargeService.followUpLater(order.id, requestId))}
                   />
@@ -261,6 +291,7 @@ export const DischargeChecklist: React.FC<DischargeChecklistProps> = ({ planId, 
             detail={detail}
             role={role}
             busy={busy}
+            error={errorFor((at) => at === 'leave')}
             confirm={confirmLeave}
             onConfirm={setConfirmLeave}
             onLeave={() => order && void act('leave', () => (order.kind === 'died' ? dischargeService.bodyReleased(order.id) : dischargeService.left(order.id)))}
@@ -300,19 +331,21 @@ interface OrderSectionProps {
   role: string;
   now: number;
   busy: boolean;
+  /** The refusal of Start now. */
+  error: string | null;
   onStartNow(): void;
   onCancel(): void;
 }
 
 /** The order: who gave it, the planned leaving time, the clocks, what the doctor wrote, and Start now and Cancel. */
-const OrderSection: React.FC<OrderSectionProps> = ({ order, role, now, busy, onStartNow, onCancel }) => {
+const OrderSection: React.FC<OrderSectionProps> = ({ order, role, now, busy, error, onStartNow, onCancel }) => {
   const open = order.state === 'ordered' || order.state === 'ready';
   const summaryWaiting = order.lines.some((l) => l.key === 'summary' && l.state !== 'done');
   const canOrder = canOrderDischarge(role);
   return (
     <section className="er-section" aria-label="Discharge order">
       <div className="er-section-head">
-        <h4 className="er-section-title">{KIND_LABEL[order.kind]} discharge</h4>
+        <h4 className="er-section-title">{ORDER_TITLE[order.endedAs ?? order.kind]}</h4>
       </div>
       <p className="er-hint">
         Ordered by {order.orderedBy.name || 'a doctor'}, {dayAndTime(order.orderedAt)}
@@ -390,6 +423,7 @@ const OrderSection: React.FC<OrderSectionProps> = ({ order, role, now, busy, onS
           </button>
         </div>
       )}
+      <ActionError error={error} />
     </section>
   );
 };
@@ -402,12 +436,14 @@ interface LineItemProps {
   /** The order is in progress: lines can still change. */
   open: boolean;
   busy: string | null;
+  /** The refusal of this line's action (or of Follow up later, on the Lab line). */
+  error: string | null;
   onTick(state: 'done' | 'not-needed'): void;
   onFollowUpLater(requestId: string): void;
 }
 
 /** One line: its state, owner and short text, and the action this person can take on it. */
-const LineItem: React.FC<LineItemProps> = ({ line, order, labRequests, role, open, busy, onTick, onFollowUpLater }) => {
+const LineItem: React.FC<LineItemProps> = ({ line, order, labRequests, role, open, busy, error, onTick, onFollowUpLater }) => {
   const settled = line.state === 'done' || line.state === 'not-needed';
   const who = settled ? doneBy(line) : '';
   const text = [line.detail, who].filter(Boolean).join(' · ');
@@ -433,6 +469,7 @@ const LineItem: React.FC<LineItemProps> = ({ line, order, labRequests, role, ope
         {line.note && <span className="er-sub dis-line-note">Note: {line.note}</span>}
         {line.key === 'lab' && labRequests.length > 0 && <LabRequests requests={labRequests} canOrder={open && canOrderDischarge(role)} busy={busy} onFollowUpLater={onFollowUpLater} />}
         <LineActions line={line} order={order} role={role} open={open} tickable={tickable} busy={busy} onTick={onTick} />
+        <ActionError error={error} />
       </div>
       <span className={`status-pill sm ${LINE_STATE_PILL[line.state]}`}>{LINE_STATE_LABEL[line.state]}</span>
     </li>
@@ -512,11 +549,16 @@ const LineActions: React.FC<LineActionsProps> = ({ line, order, role, open, tick
       </button>
     );
   } else if (tickable && (line.key === 'take-home' || line.key === 'follow-up')) {
-    buttons.push(
-      <button key="tick" type="button" className="btn-secondary btn-sm" disabled={busy !== null} onClick={() => onTick('not-needed')}>
-        {saving ? 'Saving…' : line.key === 'take-home' ? 'No take-home medicines' : 'No follow-up needed'}
-      </button>
-    );
+    // The doctor's choice instead of ordering: once medicines are ordered or a follow-up is booked, a change of mind
+    // goes through Pharmacy or Scheduling, so the choice is not offered (it would also cancel the ordered medicines).
+    const nothingOrdered = line.key === 'take-home' ? order.takeHomeOrderIds.length === 0 : !order.followUp;
+    if (nothingOrdered) {
+      buttons.push(
+        <button key="tick" type="button" className="btn-secondary btn-sm" disabled={busy !== null} onClick={() => onTick('not-needed')}>
+          {saving ? 'Saving…' : line.key === 'take-home' ? 'No take-home medicines' : 'No follow-up needed'}
+        </button>
+      );
+    }
   } else if (tickable) {
     buttons.push(
       <button key="tick" type="button" className="btn-primary btn-sm" disabled={busy !== null} onClick={() => onTick('done')}>
@@ -531,13 +573,15 @@ interface LeavingSectionProps {
   detail: DischargeDetail;
   role: string;
   busy: string | null;
+  /** The refusal of Patient left or Body released. */
+  error: string | null;
   confirm: boolean;
   onConfirm(open: boolean): void;
   onLeave(): void;
 }
 
 /** The way out: the gate pass and Patient left (Body released for a death), or how the stay ended; and Left without discharge. */
-const LeavingSection: React.FC<LeavingSectionProps> = ({ detail, role, busy, confirm, onConfirm, onLeave }) => {
+const LeavingSection: React.FC<LeavingSectionProps> = ({ detail, role, busy, error, confirm, onConfirm, onLeave }) => {
   const { plan, order } = detail;
   const open = order?.state === 'ordered' || order?.state === 'ready';
   const ready = order?.state === 'ready';
@@ -549,7 +593,9 @@ const LeavingSection: React.FC<LeavingSectionProps> = ({ detail, role, busy, con
   if (!ended && !open && !canAway) return null;
 
   const gatePass = order?.gatePass;
-  const mayLeave = !!order && open && ready && (died || !!gatePass);
+  const mayLeave = mayLeaveOf(detail);
+  /** The confirm shows only while leaving is still possible; the buttons come back otherwise. */
+  const confirming = confirm && mayLeave;
   return (
     <section className="er-section" aria-label="Leaving">
       <h4 className="er-section-title">Leaving</h4>
@@ -593,23 +639,24 @@ const LeavingSection: React.FC<LeavingSectionProps> = ({ detail, role, busy, con
                     {gatePass ? 'Reprint gate pass' : 'Print gate pass'}
                   </button>
                 )}
-                {!confirm && (
+                {!confirming && (
                   <button type="button" className="btn-primary btn-sm" disabled={!mayLeave || busy !== null} onClick={() => onConfirm(true)}>
                     {died ? 'Body released' : 'Patient left'}
                   </button>
                 )}
               </div>
             )}
-            {canLeave && confirm && mayLeave && (
+            {canLeave && confirming && (
               <div className="bed-confirm" role="alertdialog" aria-label={died ? 'Confirm body released' : 'Confirm patient left'}>
                 <p>
                   {died ? `Release ${plan.patient.name}'s body and free ${plan.bedLabel} for cleaning?` : `Mark ${plan.patient.name} as left and free ${plan.bedLabel} for cleaning?`}
                 </p>
                 <div className="er-actions">
-                  <button type="button" className="btn-primary btn-sm" disabled={busy !== null} onClick={onLeave}>
+                  <button type="button" className="btn-danger-soft btn-sm" disabled={busy !== null} onClick={onLeave}>
                     {busy === 'leave' ? 'Saving…' : died ? 'Body released' : 'Patient left'}
                   </button>
-                  <button type="button" className="btn-secondary btn-sm" disabled={busy !== null} onClick={() => onConfirm(false)}>
+                  {/* The safe choice takes focus, so Enter on a confirm opened by mistake changes nothing. */}
+                  <button type="button" className="btn-secondary btn-sm" disabled={busy !== null} onClick={() => onConfirm(false)} autoFocus>
                     Not yet
                   </button>
                 </div>
@@ -618,6 +665,7 @@ const LeavingSection: React.FC<LeavingSectionProps> = ({ detail, role, busy, con
           </>
         )
       )}
+      <ActionError error={error} />
       {canAway && (
         <div className="er-actions">
           <button type="button" className="btn-secondary btn-sm" disabled>

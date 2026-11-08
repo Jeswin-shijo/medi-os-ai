@@ -43,6 +43,7 @@ import { canReadLab } from '../../utils/lab';
 import { canReadPharmacy } from '../../utils/pharmacy';
 import { canReadScheduling } from '../../utils/scheduling';
 import { canReadRevenue } from '../../utils/revenue';
+import { canReadDischarge } from '../../utils/discharge';
 import { canUseCallAgent } from '../../utils/callAgent';
 
 interface ModuleItem {
@@ -91,7 +92,7 @@ const MODULES: ModuleItem[] = [
 /** Pharmacists and lab staff have no access to the bed pages, the AI Call Agent or most AI Agents (Lab and Pharmacy use their own read checks) (as the sidebar and the API). */
 const AGENT_SCREENS: ScreenId[] = ['beds', 'bed-agent', 'coordinator', 'er-agent', 'lab-agent', 'pharmacy-agent', 'discharge-agent', 'scheduling-agent', 'revenue-agent', 'patient-support-agent'];
 const hiddenFor = (id: ScreenId, role?: string) =>
-  id === 'billing' ? !canReadRevenue(role ?? '') : id === 'lab-agent' ? !canReadLab(role ?? '') : id === 'pharmacy-agent' ? !canReadPharmacy(role ?? '') : id === 'scheduling-agent' ? !canReadScheduling(role ?? '') : id === 'revenue-agent' ? !canReadRevenue(role ?? '') : (AGENT_SCREENS.includes(id) && (role === 'pharmacist' || role === 'lab')) || (id === 'call-agent' && !canUseCallAgent(role));
+  id === 'billing' ? !canReadRevenue(role ?? '') : id === 'lab-agent' ? !canReadLab(role ?? '') : id === 'pharmacy-agent' ? !canReadPharmacy(role ?? '') : id === 'scheduling-agent' ? !canReadScheduling(role ?? '') : id === 'revenue-agent' ? !canReadRevenue(role ?? '') : id === 'discharge-agent' ? !canReadDischarge(role ?? '') : (AGENT_SCREENS.includes(id) && (role === 'pharmacist' || role === 'lab')) || (id === 'call-agent' && !canUseCallAgent(role));
 
 type Entry =
   | { kind: 'ai' }

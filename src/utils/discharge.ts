@@ -59,6 +59,19 @@ const LINE_NAMES: Record<DischargeLineKey, string> = {
 export const LINE_LABEL = (key: DischargeLineKey, kind: DischargeKind): string =>
   key === 'teaching' && (kind === 'transfer' || kind === 'against-advice') ? 'Documents handed over' : LINE_NAMES[key];
 
+/**
+ * What a queue row waits on, read as a to-do: the line's own name can read as done ("Summary signed"), so those lines
+ * say what is still to happen. The other lines keep their label (the row's `waitingOn`).
+ */
+export const WAITING_LABEL: Partial<Record<DischargeLineKey, string>> = {
+  summary: 'Summary to sign',
+  'ama-form': 'Against-advice form',
+  'body-handover': 'Body handover',
+  bill: 'Bill'
+};
+/** The "Waiting on" text of a queue row: WAITING_LABEL by its line, else the row's own label; null when Ready. */
+export const waitingLabel = (key: DischargeLineKey | null, waitingOn: string | null): string | null => (key && WAITING_LABEL[key]) || waitingOn;
+
 /** Who a line waits on, for the panel. */
 export const OWNER_LABEL: Record<DischargeLineOwner, string> = {
   doctor: 'Doctor',

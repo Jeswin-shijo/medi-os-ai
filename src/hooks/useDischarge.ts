@@ -20,11 +20,13 @@ export interface UseDischarge {
   live: boolean;
   /** The latest Discharge event, for the diagram's pulse; null until one arrives. */
   lastEvent: CoordinatorEvent | null;
-  /**
-   * Bumps on each Discharge event, each event from an agent whose records tick the lines, a stream catch-up and a
-   * manual reload: the checklist panel and the tab panels refetch when it changes.
-   */
+  /** Bumps on each Discharge event, each event from an agent whose records tick the lines, a stream catch-up and a manual reload: tab panels refetch when it changes. */
   version: number;
+  /**
+   * The same without the manual reloads: the checklist panel refetches on it. After an action of this person's own,
+   * the route already answered with the panel (R48), so the reload that follows refreshes only the overview.
+   */
+  eventVersion: number;
   /** Reload everything now (after an action of this person's own, or Try again). */
   reload: () => void;
 }
@@ -121,5 +123,6 @@ export function useDischarge(): UseDischarge {
     setManual((n) => n + 1);
   }, []);
 
-  return { overview, error, live, lastEvent, version: ownVersion + sideEvents, reload };
+  const eventVersion = sync + ownEvents + sideEvents;
+  return { overview, error, live, lastEvent, version: eventVersion + manual, eventVersion, reload };
 }

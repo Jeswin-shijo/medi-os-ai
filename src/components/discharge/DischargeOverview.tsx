@@ -13,7 +13,7 @@ interface DischargeOverviewProps {
   overview: OverviewData | null;
   error: string | null;
   lastEvent: CoordinatorEvent | null;
-  /** useDischarge's version: the checklist panel reloads when it changes. */
+  /** useDischarge's eventVersion: the checklist panel reloads when it changes (not after the page's own reload). */
   version: number;
   role: string;
   onRetry(): void;

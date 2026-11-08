@@ -39,6 +39,7 @@ import { canReadLab } from '../../utils/lab';
 import { canReadPharmacy } from '../../utils/pharmacy';
 import { canReadScheduling } from '../../utils/scheduling';
 import { canReadRevenue } from '../../utils/revenue';
+import { canReadDischarge } from '../../utils/discharge';
 import { canUseCallAgent } from '../../utils/callAgent';
 
 /** The bed pages, and the roles that cannot open them (as the API). */
@@ -98,7 +99,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ open, onClose }) => {
   };
   const role = user?.role ?? '';
   // Each agent that has its own read rule uses it (pharmacists see Lab and Pharmacy, lab staff see Lab only); the others keep the bed-pages rule.
-  const agentItems = AGENT_NAV.filter((a) => (a.id === 'lab-agent' ? canReadLab(role) : a.id === 'pharmacy-agent' ? canReadPharmacy(role) : a.id === 'scheduling-agent' ? canReadScheduling(role) : a.id === 'revenue-agent' ? canReadRevenue(role) : !NO_BED_ACCESS.includes(role)));
+  const agentItems = AGENT_NAV.filter((a) => (a.id === 'lab-agent' ? canReadLab(role) : a.id === 'pharmacy-agent' ? canReadPharmacy(role) : a.id === 'scheduling-agent' ? canReadScheduling(role) : a.id === 'revenue-agent' ? canReadRevenue(role) : a.id === 'discharge-agent' ? canReadDischarge(role) : !NO_BED_ACCESS.includes(role)));
   const showAgents = agentItems.length > 0;
 
   useEffect(() => {
