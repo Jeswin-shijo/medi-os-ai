@@ -45,14 +45,14 @@ import { canUseCallAgent } from '../../utils/callAgent';
 const BED_SCREENS: ScreenId[] = ['beds'];
 const NO_BED_ACCESS = ['pharmacist', 'lab'];
 
-/** The AI Agents group, in the client's order. Pharmacists see the Lab and Pharmacy Agents, lab staff only the Lab Agent, front desk none (as the API). */
+/** The AI Agents group, in the client's order. Pharmacists see the Lab and Pharmacy Agents, lab staff only the Lab Agent (as the API). */
 const AGENT_NAV: { id: ScreenId; label: string; icon: LucideIcon; built: boolean }[] = [
   { id: 'coordinator', label: 'Coordinator Agent', icon: Network, built: true },
   { id: 'er-agent', label: 'ER Agent', icon: Siren, built: true },
   { id: 'bed-agent', label: 'Bed Agent', icon: Bot, built: true },
   { id: 'lab-agent', label: 'Lab Agent', icon: FlaskRound, built: true },
   { id: 'pharmacy-agent', label: 'Pharmacy Agent', icon: Pill, built: true },
-  { id: 'discharge-agent', label: 'Discharge Agent', icon: CalendarCheck2, built: false },
+  { id: 'discharge-agent', label: 'Discharge Agent', icon: CalendarCheck2, built: true },
   { id: 'scheduling-agent', label: 'Scheduling Agent', icon: CalendarClock, built: true },
   { id: 'revenue-agent', label: 'Revenue Agent', icon: CircleDollarSign, built: true },
   { id: 'patient-support-agent', label: 'Patient Support Agent', icon: HeartHandshake, built: false }

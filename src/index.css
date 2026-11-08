@@ -4461,3 +4461,42 @@ button.sch-cal-block:focus-visible { outline: 2px solid var(--blue-primary); out
   .queue-split > .qs-main { order: 2; }
   .queue-split > .qs-side { order: 3; }
 }
+
+/* ===== Discharge Agent: the queue and the checklist panel (layout A, as the ER page) ===== */
+.dis-body, .dis-queue { min-width: 0; }
+.dis-table td { vertical-align: top; }
+/* Names and beds stay on one line; on a laptop beside the panel, a long "Waiting on" line wraps inside its pill. */
+.dis-table .er-name, .dis-bed { white-space: nowrap; }
+.dis-waiting { min-width: 112px; }
+.dis-waiting .status-pill { height: auto; min-height: 18px; padding-top: 1px; padding-bottom: 1px; justify-content: flex-start; text-align: left; line-height: 1.35; white-space: normal; }
+/* The clock text ("overdue by 1 h 05 min") wraps too, rather than push the table wider than its card. */
+.dis-table .er-late, .dis-table .ph-due { align-items: flex-start; white-space: normal; }
+.dis-table .er-late svg, .dis-table .ph-due svg { flex: none; margin-top: 2px; }
+/* The checklist bar: blue while lines are open, green once every required line is done. */
+.dis-progress { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.dis-table .dis-progress { width: 84px; padding-top: 6px; }
+.dis-progress .meter-fill { background-color: var(--blue-primary); }
+.dis-progress.is-done .meter-fill { background-color: var(--green-emerald); }
+.dis-progress-n { flex: none; font-size: var(--fs-xs); color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+.dis-progress-text { font-size: var(--fs-sm); color: var(--text-secondary); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.dis-clocks { display: flex; flex-direction: column; gap: 4px; }
+/* Label and time apart, but kept close enough to read as one line when the panel is stacked full width. */
+.dis-clock { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 10px; max-width: 420px; margin: 0; font-size: var(--fs-sm); }
+.dis-clock-label { color: var(--text-secondary); }
+.dis-facts .dis-wide { grid-column: 1 / -1; }
+.dis-lines { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.dis-line { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; align-items: start; gap: 8px; padding: 8px 0; border-top: 1px solid var(--border-subtle); }
+.dis-line:first-child { border-top: 0; }
+.dis-line-icon { display: inline-flex; padding-top: 1px; color: var(--text-muted); }
+.dis-line.is-done .dis-line-icon { color: var(--green-dark); }
+.dis-line.is-needs-person .dis-line-icon { color: var(--red-dark); }
+.dis-line.is-waiting .dis-line-icon { color: var(--orange-dark); }
+.dis-line-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.dis-line-name { font-size: var(--fs-body); font-weight: 600; color: var(--text-primary); overflow-wrap: anywhere; }
+.dis-line-name .er-hint { font-weight: 400; }
+.dis-line-main .er-sub { overflow-wrap: anywhere; }
+.dis-line-note { font-style: italic; }
+.dis-line-actions { margin-top: 4px; }
+.dis-lab { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.dis-lab-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: var(--fs-sm); }
+.dis-ended, .dis-gate { display: flex; flex-direction: column; gap: 2px; margin: 0; font-size: var(--fs-body); }

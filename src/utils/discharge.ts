@@ -1,0 +1,110 @@
+import type { DischargeCompletionKind, DischargeKind, DischargeLineKey, DischargeLineOwner, DischargeLineState, DischargeShownStatus } from '../types';
+
+// The same role sets as the API (discharge-roles.ts). Pharmacist and lab are in none: every /discharge route is 403 for them.
+/** Every read: the page, the queue, the checklist panel, the summaries and the day summary. */
+export const DIS_READ = ['admin', 'doctor', 'nurse', 'staff'];
+/** Target date, order, edit, cancel, Start now, follow up later, the "not needed" choices, the summary, the cause-of-death certificate tick. */
+export const DIS_ORDER = ['admin', 'doctor'];
+/** The nurse's hand-ticked lines (teaching and documents, against-advice form, body handed over), Left without discharge. */
+export const DIS_WARD = ['admin', 'nurse'];
+/** Print the gate pass, Patient left, Body released. */
+export const DIS_LEAVE = ['admin', 'nurse', 'staff'];
+/** Settings → Discharge, the no-bill override. */
+export const DIS_ADMIN = ['admin'];
+
+/** sessionStorage key for the Discharge Agent's open tab. */
+export const DISCHARGE_TAB_KEY = 'mediosDischargeTab';
+/** sessionStorage key for the plan the Discharge Agent should open once (set by "Open discharge" elsewhere). */
+export const DISCHARGE_PLAN_KEY = 'mediosDischargePlan';
+
+/** Point the Discharge Agent at its Overview, with one plan's checklist open when its id is known. Storage that fails just opens the last tab. */
+export function stageDischargePlan(planId?: string | null): void {
+  try {
+    sessionStorage.setItem(DISCHARGE_TAB_KEY, 'overview');
+    if (planId) sessionStorage.setItem(DISCHARGE_PLAN_KEY, planId);
+    else sessionStorage.removeItem(DISCHARGE_PLAN_KEY);
+  } catch {
+    // The Discharge Agent opens on its last tab instead.
+  }
+}
+
+export const canReadDischarge = (role: string): boolean => DIS_READ.includes(role);
+export const canOrderDischarge = (role: string): boolean => DIS_ORDER.includes(role);
+export const canWardDischarge = (role: string): boolean => DIS_WARD.includes(role);
+export const canLeaveDischarge = (role: string): boolean => DIS_LEAVE.includes(role);
+export const canAdminDischarge = (role: string): boolean => DIS_ADMIN.includes(role);
+
+export const KIND_LABEL: Record<DischargeCompletionKind, string> = {
+  home: 'Home',
+  transfer: 'Transfer',
+  'against-advice': 'Against advice',
+  died: 'Died',
+  'left-without-discharge': 'Left without discharge'
+};
+
+const LINE_NAMES: Record<DischargeLineKey, string> = {
+  order: 'Discharge order',
+  summary: 'Summary signed',
+  lab: 'Lab results',
+  'take-home': 'Take-home medicines',
+  'follow-up': 'Follow-up',
+  'ama-form': 'Against-advice form signed',
+  teaching: 'Teaching and documents',
+  'death-certificate': 'Cause-of-death certificate',
+  'body-handover': 'Body handed over',
+  bill: 'Nothing due on the bill'
+};
+
+/** A line's label for a kind, as the API names it: a transfer or an against-advice discharge hands over documents only. */
+export const LINE_LABEL = (key: DischargeLineKey, kind: DischargeKind): string =>
+  key === 'teaching' && (kind === 'transfer' || kind === 'against-advice') ? 'Documents handed over' : LINE_NAMES[key];
+
+/** Who a line waits on, for the panel. */
+export const OWNER_LABEL: Record<DischargeLineOwner, string> = {
+  doctor: 'Doctor',
+  nurse: 'Nurse',
+  lab: 'Lab Agent',
+  pharmacy: 'Pharmacy Agent',
+  scheduling: 'Scheduling Agent',
+  revenue: 'Revenue Agent'
+};
+
+export const STATUS_LABEL: Record<DischargeShownStatus, string> = {
+  planned: 'Planned',
+  'due-tomorrow': 'Due tomorrow',
+  'due-today': 'Due today',
+  overdue: 'Overdue',
+  ordered: 'Ordered',
+  ready: 'Ready to leave',
+  left: 'Left'
+};
+/** The status-pill colour for a shown status. */
+export const STATUS_PILL: Record<DischargeShownStatus, string> = {
+  planned: 'gray',
+  'due-tomorrow': 'gray',
+  'due-today': 'orange',
+  overdue: 'red',
+  ordered: 'blue',
+  ready: 'green',
+  left: 'gray'
+};
+
+export const LINE_STATE_LABEL: Record<DischargeLineState, string> = { done: 'Done', waiting: 'Waiting', 'not-needed': 'Not needed', 'needs-person': 'Needs a person' };
+/** The status-pill colour for a line's state. */
+export const LINE_STATE_PILL: Record<DischargeLineState, string> = { done: 'green', waiting: 'orange', 'not-needed': 'gray', 'needs-person': 'red' };
+
+/** Lines a person ticks done (the API's hand lines). */
+export const HAND_LINES: readonly DischargeLineKey[] = ['ama-form', 'teaching', 'death-certificate', 'body-handover'];
+/** Agent lines a doctor can mark not needed ("No take-home medicines", "No follow-up needed"). */
+export const CHOICE_LINES: readonly DischargeLineKey[] = ['take-home', 'follow-up'];
+
+/**
+ * Whether this role may tick the line, as the API decides: a nurse's line (teaching and documents, the against-advice
+ * form, body handed over) needs a nurse or an admin; the cause-of-death certificate and the "not needed" choices need a
+ * doctor or an admin. Lines read from the agents' records and the doctor's order and summary are never ticked.
+ */
+export function canTick(role: string, key: DischargeLineKey): boolean {
+  if (HAND_LINES.includes(key)) return key === 'death-certificate' ? canOrderDischarge(role) : canWardDischarge(role);
+  if (CHOICE_LINES.includes(key)) return canOrderDischarge(role);
+  return false;
+}

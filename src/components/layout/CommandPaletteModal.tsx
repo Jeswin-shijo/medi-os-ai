@@ -64,7 +64,7 @@ const MODULES: ModuleItem[] = [
   { id: 'bed-agent', label: 'Bed Agent', hint: 'Bed requests & allocation', icon: Bot },
   { id: 'lab-agent', label: 'Lab Agent', hint: 'Orders, samples & results', icon: FlaskRound },
   { id: 'pharmacy-agent', label: 'Pharmacy Agent', hint: 'Orders, checks & stock', icon: Pill },
-  { id: 'discharge-agent', label: 'Discharge Agent', hint: 'Not built yet', icon: CalendarCheck2 },
+  { id: 'discharge-agent', label: 'Discharge Agent', hint: 'Checklists, summaries & gate passes', icon: CalendarCheck2 },
   { id: 'scheduling-agent', label: 'Scheduling Agent', hint: 'Appointments, procedures & roster', icon: CalendarClock },
   { id: 'revenue-agent', label: 'Revenue Agent', hint: 'Bills, deposits & payments', icon: CircleDollarSign },
   { id: 'patient-support-agent', label: 'Patient Support Agent', hint: 'Not built yet', icon: HeartHandshake },
