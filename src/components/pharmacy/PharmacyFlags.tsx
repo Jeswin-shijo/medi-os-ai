@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { AlertTriangle, Info, Sparkles } from 'lucide-react';
+import { AlertTriangle, Info, Sparkles, StickyNote } from 'lucide-react';
 import { pharmacyAgentService } from '../../services';
 import { errorMessage } from '../../services/api';
 import type { PharmacyExplain, PharmacyFlag, PharmacyLineView } from '../../types';
@@ -24,11 +24,19 @@ export const FlagRows: React.FC<FlagRowsProps> = ({ flags, lineId, canExplain = 
   );
 };
 
+/** How each severity reads. `info` is a gray note (e.g. "Continues ward medicine"): never a warning, never a confirm. */
+const SEVERITY: Record<PharmacyFlag['severity'], { label: string; tone: string }> = {
+  red: { label: 'Red', tone: 'is-red' },
+  amber: { label: 'Amber', tone: 'is-amber' },
+  info: { label: 'Note', tone: 'is-info' }
+};
+
 const FlagRow: React.FC<{ flag: PharmacyFlag; lineId?: string; canExplain: boolean }> = ({ flag, lineId, canExplain }) => {
   const [busy, setBusy] = useState(false);
   const [explain, setExplain] = useState<PharmacyExplain | null>(null);
   const [error, setError] = useState<string | null>(null);
   const red = flag.severity === 'red';
+  const severity = SEVERITY[flag.severity] ?? SEVERITY.amber;
 
   const run = async () => {
     if (!lineId || busy) return;
@@ -44,11 +52,11 @@ const FlagRow: React.FC<{ flag: PharmacyFlag; lineId?: string; canExplain: boole
   };
 
   return (
-    <li className={`ph-flag ${red ? 'is-red' : 'is-amber'}`}>
+    <li className={`ph-flag ${severity.tone}`}>
       <div className="ph-flag-main">
-        {red ? <AlertTriangle size={14} aria-hidden="true" /> : <Info size={14} aria-hidden="true" />}
+        {red ? <AlertTriangle size={14} aria-hidden="true" /> : flag.severity === 'info' ? <StickyNote size={14} aria-hidden="true" /> : <Info size={14} aria-hidden="true" />}
         <span className="ph-flag-text">
-          <span className="ph-flag-sev">{red ? 'Red' : 'Amber'}</span> {flag.text}
+          <span className="ph-flag-sev">{severity.label}</span> {flag.text}
         </span>
         {canExplain && lineId && (
           <button type="button" className="btn-secondary btn-sm ph-flag-btn" onClick={() => void run()} disabled={busy}>

@@ -145,7 +145,12 @@ export function sortForCheck(lines: PharmacyLineView[]): PharmacyLineView[] {
 }
 
 /** Red first, then amber; the order inside a colour is kept. */
-export const sortedFlags = (flags: PharmacyFlag[]): PharmacyFlag[] => [...flags.filter((f) => f.severity === 'red'), ...flags.filter((f) => f.severity !== 'red')];
+export const sortedFlags = (flags: PharmacyFlag[]): PharmacyFlag[] => [
+  ...flags.filter((f) => f.severity === 'red'),
+  ...flags.filter((f) => f.severity !== 'red' && f.severity !== 'info'),
+  // Notes ("Continues ward medicine") come last: they are never a warning.
+  ...flags.filter((f) => f.severity === 'info')
+];
 
 export type AnswerOutcome = 'change' | 'keep' | 'cancel' | 'stop' | 'switch' | 'wait';
 

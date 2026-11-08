@@ -17,6 +17,19 @@ const LINE_ICON: Record<DischargeLineState, React.ReactNode> = {
 /** Who did it and when, as the panel's second line: "Dr. Shajin, 09:06 AM". */
 const doneBy = (line: DischargeLine): string => [line.by?.name, line.at ? dayAndTime(line.at) : ''].filter(Boolean).join(', ');
 
+/** What the line's buttons do; the panel runs each one and shows its refusal on this line. */
+export interface LineHandlers {
+  onTick(state: 'done' | 'not-needed'): void;
+  onFollowUpLater(requestId: string): void;
+  /** Body handed over: the receiver dialog. */
+  onBodyHandover(): void;
+  /** The admin's "Mark done (no bill)", for a stay Revenue never billed. */
+  onOverride(): void;
+  onOpenBill(): void;
+  onOpenPharmacy(): void;
+  onOpenFollowUps(): void;
+}
+
 interface LineItemProps {
   line: DischargeLine;
   order: DischargeOrderView;
@@ -27,12 +40,13 @@ interface LineItemProps {
   busy: string | null;
   /** The refusal of this line's action (or of Follow up later, on the Lab line). */
   error: string | null;
-  onTick(state: 'done' | 'not-needed'): void;
-  onFollowUpLater(requestId: string): void;
+  /** The bill line's "Settle last" hint: another agent's line still waits (design 4.5; a hint, not a rule). */
+  settleLast: boolean;
+  handlers: LineHandlers;
 }
 
 /** One line: its state, owner and short text, and the action this person can take on it. */
-export const LineItem: React.FC<LineItemProps> = ({ line, order, labRequests, role, open, busy, error, onTick, onFollowUpLater }) => {
+export const LineItem: React.FC<LineItemProps> = ({ line, order, labRequests, role, open, busy, error, settleLast, handlers }) => {
   const settled = line.state === 'done' || line.state === 'not-needed';
   const who = settled ? doneBy(line) : '';
   const text = [line.detail, who].filter(Boolean).join(' · ');
@@ -56,8 +70,14 @@ export const LineItem: React.FC<LineItemProps> = ({ line, order, labRequests, ro
           </span>
         )}
         {line.note && <span className="er-sub dis-line-note">Note: {line.note}</span>}
-        {line.key === 'lab' && labRequests.length > 0 && <LabRequests requests={labRequests} canOrder={open && canOrderDischarge(role)} busy={busy} onFollowUpLater={onFollowUpLater} />}
-        <LineActions line={line} order={order} role={role} open={open} tickable={tickable} busy={busy} onTick={onTick} />
+        {line.key === 'bill' && open && !settled && settleLast && (
+          <span className="dis-settle">
+            <span className="status-pill sm gray">Settle last</span>
+            <span className="er-sub">Settle once the other lines are done.</span>
+          </span>
+        )}
+        {line.key === 'lab' && labRequests.length > 0 && <LabRequests requests={labRequests} canOrder={open && canOrderDischarge(role)} busy={busy} onFollowUpLater={handlers.onFollowUpLater} />}
+        <LineActions line={line} order={order} role={role} open={open} tickable={tickable} busy={busy} handlers={handlers} />
         <ActionError error={error} />
       </div>
       <span className={`status-pill sm ${LINE_STATE_PILL[line.state]}`}>{LINE_STATE_LABEL[line.state]}</span>
@@ -91,18 +111,19 @@ interface LineActionsProps {
   open: boolean;
   tickable: boolean;
   busy: string | null;
-  onTick(state: 'done' | 'not-needed'): void;
+  handlers: LineHandlers;
 }
 
 /**
- * What this person can do on a line still open. A hand line is marked done, and a take-home or follow-up line marked
- * not needed, straight away. The summary editor, the body receiver, Open in Pharmacy and Open bill are shown here and
- * come with their dialogs and links.
+ * What this person can do on a line still open: a hand line marked done (Body handed over through its receiver
+ * dialog); a take-home or follow-up line marked not needed; Open in Pharmacy, Open bill and the admin's no-bill
+ * override. The summary editor comes with Task 17.
  */
-const LineActions: React.FC<LineActionsProps> = ({ line, order, role, open, tickable, busy, onTick }) => {
+const LineActions: React.FC<LineActionsProps> = ({ line, order, role, open, tickable, busy, handlers }) => {
   if (!open || line.state === 'done' || line.state === 'not-needed') return null;
   const buttons: React.ReactNode[] = [];
   const saving = busy === line.key;
+  const idle = busy === null;
   if (line.key === 'summary' && canOrderDischarge(role)) {
     buttons.push(
       <button key="summary" type="button" className="btn-secondary btn-sm" disabled>
@@ -112,28 +133,28 @@ const LineActions: React.FC<LineActionsProps> = ({ line, order, role, open, tick
   }
   if (line.key === 'take-home' && order.takeHomeOrderIds.length > 0 && canReadPharmacy(role)) {
     buttons.push(
-      <button key="pharmacy" type="button" className="btn-secondary btn-sm" disabled>
+      <button key="pharmacy" type="button" className="btn-secondary btn-sm" disabled={!idle} onClick={handlers.onOpenPharmacy}>
         Open in Pharmacy
       </button>
     );
   }
   if (line.key === 'bill' && canReadRevenue(role)) {
     buttons.push(
-      <button key="bill" type="button" className="btn-secondary btn-sm" disabled>
-        Open bill
+      <button key="bill" type="button" className="btn-secondary btn-sm" disabled={!idle} onClick={handlers.onOpenBill}>
+        {saving ? 'Opening…' : 'Open bill'}
       </button>
     );
   }
   if (line.key === 'bill' && line.state === 'needs-person' && canAdminDischarge(role)) {
     buttons.push(
-      <button key="override" type="button" className="btn-secondary btn-sm" disabled>
+      <button key="override" type="button" className="btn-secondary btn-sm" disabled={!idle} onClick={handlers.onOverride}>
         Mark done (no bill)
       </button>
     );
   }
   if (tickable && line.key === 'body-handover') {
     buttons.push(
-      <button key="tick" type="button" className="btn-secondary btn-sm" disabled>
+      <button key="tick" type="button" className="btn-primary btn-sm" disabled={!idle} onClick={handlers.onBodyHandover}>
         Mark done
       </button>
     );
@@ -141,16 +162,26 @@ const LineActions: React.FC<LineActionsProps> = ({ line, order, role, open, tick
     // The doctor's choice instead of ordering: once medicines are ordered or a follow-up is booked, a change of mind
     // goes through Pharmacy or Scheduling, so the choice is not offered (it would also cancel the ordered medicines).
     const nothingOrdered = line.key === 'take-home' ? order.takeHomeOrderIds.length === 0 : !order.followUp;
-    if (nothingOrdered) {
+    // A follow-up was booked, yet the line waits: Scheduling no longer has it booked (missed, completed, or gone). The
+    // order keeps that booking, so the doctor can still say none is needed, or look at it in Follow-ups.
+    const followUpLost = line.key === 'follow-up' && !!order.followUp;
+    if (nothingOrdered || followUpLost) {
       buttons.push(
-        <button key="tick" type="button" className="btn-secondary btn-sm" disabled={busy !== null} onClick={() => onTick('not-needed')}>
+        <button key="tick" type="button" className="btn-secondary btn-sm" disabled={!idle} onClick={() => handlers.onTick('not-needed')}>
           {saving ? 'Saving…' : line.key === 'take-home' ? 'No take-home medicines' : 'No follow-up needed'}
+        </button>
+      );
+    }
+    if (followUpLost) {
+      buttons.push(
+        <button key="follow-ups" type="button" className="btn-secondary btn-sm" disabled={!idle} onClick={handlers.onOpenFollowUps}>
+          Open Follow-ups
         </button>
       );
     }
   } else if (tickable) {
     buttons.push(
-      <button key="tick" type="button" className="btn-primary btn-sm" disabled={busy !== null} onClick={() => onTick('done')}>
+      <button key="tick" type="button" className="btn-primary btn-sm" disabled={!idle} onClick={() => handlers.onTick('done')}>
         {saving ? 'Saving…' : 'Mark done'}
       </button>
     );

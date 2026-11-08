@@ -127,3 +127,14 @@ export const mayLeaveOf = (detail: DischargeDetail): boolean => {
   const o = detail.order;
   return !!o && o.state === 'ready' && (o.kind === 'died' || !!o.gatePass);
 };
+
+const pad2 = (n: number) => String(n).padStart(2, '0');
+/** "14:05", a time input's value. */
+export const timeInput = (d: Date): string => `${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+/** "2026-09-26T14:05", a datetime-local input's value (clinic clock, local time). */
+export const dateTimeInput = (d: Date): string => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}T${timeInput(d)}`;
+/** A datetime-local input's value as a Date (local time), or null when it is not one. */
+export function fromDateTimeInput(value: string): Date | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(value);
+  return m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), Number(m[4]), Number(m[5])) : null;
+}

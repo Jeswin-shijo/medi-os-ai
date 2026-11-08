@@ -1,19 +1,26 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { AlertTriangle, Clock, Play } from 'lucide-react';
-import { dischargeService } from '../../services';
+import { AlertTriangle, CalendarClock, Clock, LogOut, Play, ReceiptText } from 'lucide-react';
+import { useApp } from '../../context/appContextCore';
+import { dischargeService, revenueService, settingsService } from '../../services';
 import { errorMessage } from '../../services/api';
-import type { DischargeCompletionKind, DischargeDetail, DischargeOrderView, DischargePlanView, DischargeQueueRow } from '../../types';
+import type { DischargeCompletionKind, DischargeDetail, DischargeGatePass, DischargeLine, DischargeOrderView, DischargePlanView, DischargeQueueRow } from '../../types';
 import { useNow } from '../../hooks/useNow';
 import { dayAndTime } from '../../utils/beds';
 import { displayDay } from '../../utils/clinicDate';
 import { timeLeft } from '../../utils/coordinator';
 import { KIND_LABEL, STATUS_LABEL, STATUS_PILL, canOrderDischarge, mayLeaveOf } from '../../utils/discharge';
+import { printGatePass } from '../../utils/dischargePrint';
+import { PHARMACY_TAB_KEY } from '../../utils/pharmacy';
+import { stageRevenueBill } from '../../utils/revenue';
 import { MeterBar } from '../beds/charts/MeterBar';
 import { useErAction } from '../er/useErAction';
 import { ReasonDialog } from '../scheduling/ReasonDialog';
+import { BodyReceiverDialog } from './BodyReceiverDialog';
 import { ActionError } from './DischargeActionError';
-import { LeavingSection } from './DischargeLeaving';
+import { LeavingSection, LeftWithoutDischargeDialog } from './DischargeLeaving';
 import { LineItem } from './DischargeLineItem';
+import { OrderDischargeDialog } from './OrderDischargeDialog';
+import { TargetDateDialog } from './TargetDateDialog';
 
 /** Changes elsewhere settle for this long before the panel reloads; a burst of events costs one request. */
 const RELOAD_MS = 300;
@@ -28,6 +35,29 @@ const ORDER_TITLE: Record<DischargeCompletionKind, string> = {
 };
 
 const CONDITION_LABEL: Record<string, string> = { improved: 'Improved', stable: 'Stable', unchanged: 'Unchanged', deteriorated: 'Deteriorated' };
+
+/** The lines other agents tick from their own records; while one waits, the bill line says to settle last (design 4.5). */
+const AGENT_OWNERS: readonly DischargeLine['owner'][] = ['lab', 'pharmacy', 'scheduling'];
+const isOpenLine = (l: DischargeLine) => l.state !== 'done' && l.state !== 'not-needed';
+
+/**
+ * The dialog open over the panel. Each keeps what it was opened on, so it stays while the server's answer replaces the
+ * panel (a cancelled order, say, no longer shows).
+ */
+type PanelDialog =
+  | { kind: 'order'; plan: DischargePlanView }
+  | { kind: 'target'; plan: DischargePlanView }
+  | { kind: 'cancel'; order: DischargeOrderView }
+  | { kind: 'override'; order: DischargeOrderView }
+  | { kind: 'receiver'; order: DischargeOrderView }
+  | { kind: 'away'; plan: DischargePlanView };
+
+/** The hospital's name from Settings, for a gate pass whose own header (Settings → Discharge) is empty; '' if it can't be read. */
+const hospitalName = (): Promise<string> =>
+  settingsService
+    .getSettings()
+    .then((s) => s.hospital?.name ?? '')
+    .catch(() => '');
 
 interface DischargeChecklistProps {
   planId: string;
@@ -63,12 +93,14 @@ const ClockLine: React.FC<{ label: string; dueAt: string; now: number }> = ({ la
  * `onDone(detail)` the order and checklist dialogs hand their answer to.
  */
 export const DischargeChecklist: React.FC<DischargeChecklistProps> = ({ planId, row, role, version, headingRef, onChanged }) => {
+  const { setActiveScreen } = useApp();
   const [detail, setDetail] = useState<DischargeDetail | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [tries, setTries] = useState(0);
-  /** The order being cancelled: kept here so the dialog stays while the answer (with no order) replaces the panel. */
-  const [cancelling, setCancelling] = useState<DischargeOrderView | null>(null);
+  const [dialog, setDialog] = useState<PanelDialog | null>(null);
   const [confirmLeave, setConfirmLeave] = useState(false);
+  /** The gate pass this person printed last: the panel shows its money line as it was printed (the detail has none). */
+  const [lastPass, setLastPass] = useState<DischargeGatePass | null>(null);
   /** The action last pressed: its refusal shows in the section that holds its button. */
   const [errorAt, setErrorAt] = useState<string | null>(null);
   const { busy, error, run } = useErAction();
@@ -133,6 +165,56 @@ export const DischargeChecklist: React.FC<DischargeChecklistProps> = ({ planId, 
     apply(next);
     headingRef.current?.focus({ preventScroll: true });
   };
+  /** A dialog's answer: shown at once, and focus back on the panel's heading. */
+  const done = (next: DischargeDetail) => {
+    apply(next);
+    headingRef.current?.focus({ preventScroll: true });
+  };
+  const focusHeading = () => headingRef.current?.focus({ preventScroll: true });
+
+  /**
+   * Print gate pass (or a REPRINT): the route answers with what it prints, not the panel, so the panel is read again
+   * for the pass's number and prints. An empty Settings → Discharge header prints the hospital's name.
+   */
+  const printPass = async (order: DischargeOrderView) => {
+    setErrorAt('print');
+    const view = await run('print', () => dischargeService.gatePass(order.id));
+    if (!view) return;
+    printGatePass({ ...view, header: view.header || (await hospitalName()) });
+    setLastPass(view);
+    try {
+      apply(await dischargeService.detail(planId));
+    } catch {
+      onChanged();
+    }
+  };
+
+  /** Open bill (admin, front desk): the stay's admission bill on Revenue's Running bills, the one still open first. */
+  const openBill = async (plan: DischargePlanView) => {
+    setErrorAt('bill');
+    const billId = await run('bill', async () => {
+      try {
+        const bills = await revenueService.bills({ kind: 'admission', q: plan.patient.uhid });
+        const stay = bills.filter((b) => b.admission === plan.admissionId);
+        return (stay.find((b) => b.state !== 'settled') ?? stay[0])?._id ?? null;
+      } catch {
+        // Running bills opens with no bill chosen; the desk can search there.
+        return null;
+      }
+    });
+    if (billId === undefined) return;
+    stageRevenueBill(billId);
+    setActiveScreen('revenue-agent');
+  };
+  /** Open in Pharmacy: the To issue tab, where the take-home medicines wait. */
+  const openPharmacy = () => {
+    try {
+      sessionStorage.setItem(PHARMACY_TAB_KEY, 'to-issue');
+    } catch {
+      // The Pharmacy Agent opens on its last tab instead.
+    }
+    setActiveScreen('pharmacy-agent');
+  };
 
   const plan = detail?.plan;
   const order = detail?.order;
@@ -145,7 +227,8 @@ export const DischargeChecklist: React.FC<DischargeChecklistProps> = ({ planId, 
   const errorFor = (match: (at: string) => boolean): string | null => (error && errorAt && match(errorAt) ? error : null);
   const forLine = (key: string) => (at: string) => at === key || (key === 'lab' && at.startsWith('lab:'));
   // Every action's button sits in the order, a line or the leaving section; should that section be gone, the top shows it.
-  const inSection = !!order && !!errorAt && (errorAt === 'start' || errorAt === 'leave' || order.lines.some((l) => forLine(l.key)(errorAt)));
+  const inSection = !!order && !!errorAt && (errorAt === 'start' || errorAt === 'leave' || errorAt === 'print' || order.lines.some((l) => forLine(l.key)(errorAt)));
+  const settleLast = !!order && order.lines.some((l) => AGENT_OWNERS.includes(l.owner) && isOpenLine(l));
 
   return (
     <div className="er-panel-body">
@@ -197,7 +280,15 @@ export const DischargeChecklist: React.FC<DischargeChecklistProps> = ({ planId, 
           {!inSection && <ActionError error={error} />}
 
           {order ? (
-            <OrderSection order={order} role={role} now={now} busy={busy !== null} error={errorFor((at) => at === 'start')} onStartNow={() => void act('start', () => dischargeService.startNow(order.id))} onCancel={() => setCancelling(order)} />
+            <OrderSection
+              order={order}
+              role={role}
+              now={now}
+              busy={busy !== null}
+              error={errorFor((at) => at === 'start')}
+              onStartNow={() => void act('start', () => dischargeService.startNow(order.id))}
+              onCancel={() => setDialog({ kind: 'cancel', order })}
+            />
           ) : (
             plan &&
             plan.state !== 'completed' && (
@@ -210,11 +301,11 @@ export const DischargeChecklist: React.FC<DischargeChecklistProps> = ({ planId, 
                 {plan.targetLog.length > 0 && <TargetMoved entry={plan.targetLog[plan.targetLog.length - 1]} />}
                 {canOrderDischarge(role) && (
                   <div className="er-actions">
-                    <button type="button" className="btn-primary btn-sm" disabled>
-                      Order discharge
+                    <button type="button" className="btn-primary btn-sm" disabled={busy !== null} onClick={() => setDialog({ kind: 'order', plan })}>
+                      <LogOut size={13} aria-hidden="true" /> Order discharge
                     </button>
-                    <button type="button" className="btn-secondary btn-sm" disabled>
-                      Change target
+                    <button type="button" className="btn-secondary btn-sm" disabled={busy !== null} onClick={() => setDialog({ kind: 'target', plan })}>
+                      <CalendarClock size={13} aria-hidden="true" /> Change target
                     </button>
                   </div>
                 )}
@@ -244,8 +335,16 @@ export const DischargeChecklist: React.FC<DischargeChecklistProps> = ({ planId, 
                     open={open}
                     busy={busy}
                     error={errorFor(forLine(line.key))}
-                    onTick={(state) => void act(line.key, () => dischargeService.tick(order.id, line.key, { state }))}
-                    onFollowUpLater={(requestId) => void act(`lab:${requestId}`, () => dischargeService.followUpLater(order.id, requestId))}
+                    settleLast={settleLast}
+                    handlers={{
+                      onTick: (state) => void act(line.key, () => dischargeService.tick(order.id, line.key, { state })),
+                      onFollowUpLater: (requestId) => void act(`lab:${requestId}`, () => dischargeService.followUpLater(order.id, requestId)),
+                      onBodyHandover: () => setDialog({ kind: 'receiver', order }),
+                      onOverride: () => setDialog({ kind: 'override', order }),
+                      onOpenBill: () => void openBill(detail.plan),
+                      onOpenPharmacy: openPharmacy,
+                      onOpenFollowUps: () => setActiveScreen('follow-ups')
+                    }}
                   />
                 ))}
               </ul>
@@ -256,28 +355,57 @@ export const DischargeChecklist: React.FC<DischargeChecklistProps> = ({ planId, 
             detail={detail}
             role={role}
             busy={busy}
-            error={errorFor((at) => at === 'leave')}
+            error={errorFor((at) => at === 'leave' || at === 'print')}
             confirm={confirmLeave}
+            lastPass={lastPass}
             onConfirm={setConfirmLeave}
             onLeave={() => order && void act('leave', () => (order.kind === 'died' ? dischargeService.bodyReleased(order.id) : dischargeService.left(order.id)))}
+            onPrint={() => order && void printPass(order)}
+            onAway={() => setDialog({ kind: 'away', plan: detail.plan })}
           />
         </>
       )}
 
-      {cancelling && (
+      {dialog?.kind === 'order' && <OrderDischargeDialog planId={dialog.plan.id} patient={dialog.plan.patient} onClose={() => setDialog(null)} onDone={done} />}
+      {dialog?.kind === 'target' && <TargetDateDialog planId={dialog.plan.id} patientName={dialog.plan.patient.name} targetDay={dialog.plan.targetDay} onClose={() => setDialog(null)} onDone={done} />}
+      {dialog?.kind === 'receiver' && <BodyReceiverDialog orderId={dialog.order.id} patientName={name} onClose={() => setDialog(null)} onDone={done} />}
+      {dialog?.kind === 'away' && (
+        <LeftWithoutDischargeDialog planId={dialog.plan.id} patientName={dialog.plan.patient.name} bedLabel={dialog.plan.bedLabel} onClose={() => setDialog(null)} onDone={apply} onFinished={focusHeading} />
+      )}
+      {dialog?.kind === 'cancel' && (
         <ReasonDialog
           title="Cancel the discharge order"
           summary={
             <>
-              Cancel {name}&apos;s {KIND_LABEL[cancelling.kind].toLowerCase()} discharge order? The checklist and its clocks stop. Take-home medicines not yet issued are
+              Cancel {name}&apos;s {KIND_LABEL[dialog.order.kind].toLowerCase()} discharge order? The checklist and its clocks stop. Take-home medicines not yet issued are
               cancelled; a booked follow-up stays.
             </>
           }
           keepLabel="Keep the order"
           confirmLabel="Cancel order"
-          submit={async (reason) => apply(await dischargeService.cancel(cancelling.id, reason))}
-          onClose={() => setCancelling(null)}
-          onDone={() => headingRef.current?.focus({ preventScroll: true })}
+          submit={async (reason) => apply(await dischargeService.cancel(dialog.order.id, reason))}
+          onClose={() => setDialog(null)}
+          onDone={focusHeading}
+        />
+      )}
+      {dialog?.kind === 'override' && (
+        <ReasonDialog
+          title="Mark the bill line done"
+          icon={<ReceiptText size={18} />}
+          summary={
+            <>
+              Revenue has no bill for {name}&apos;s stay, so &ldquo;Nothing due on the bill&rdquo; needs a person. Mark it done only when billing confirms nothing is owed. If a bill
+              opens later, the line follows it again.
+            </>
+          }
+          keepLabel="Not now"
+          confirmLabel="Mark done"
+          confirmClass="btn-primary"
+          busyLabel="Saving…"
+          placeholder="e.g. Billing confirmed: charity case, nothing to bill"
+          submit={async (reason) => apply(await dischargeService.overrideBill(dialog.order.id, reason))}
+          onClose={() => setDialog(null)}
+          onDone={focusHeading}
         />
       )}
     </div>

@@ -1796,7 +1796,8 @@ export type PharmacyPriority = 'stat' | 'urgent' | 'routine';
 export type PharmacySetting = 'ER' | 'Ward' | 'OPD';
 export type PharmacyStore = 'main' | 'er';
 export type PharmacyLineStatus = 'to-check' | 'query' | 'approved' | 'issued' | 'stopped' | 'rejected' | 'cancelled';
-export type PharmacyFlagKind = 'allergy' | 'clash' | 'double' | 'dose' | 'kidney' | 'age' | 'list';
+/** `continues`: a take-home line for a medicine the patient already has on the ward (an `info` note, never a warning). */
+export type PharmacyFlagKind = 'allergy' | 'clash' | 'double' | 'dose' | 'kidney' | 'age' | 'list' | 'continues';
 export type PharmacyCardKey = 'ordersToday' | 'toCheck' | 'openQueries' | 'issuedToday' | 'lowStock';
 
 type PharmacyBy = { id: string; name: string };
@@ -1804,7 +1805,8 @@ type PharmacyBy = { id: string; name: string };
 export interface PharmacyFlag {
   key: string;
   kind: PharmacyFlagKind;
-  severity: 'red' | 'amber';
+  /** `info` is a note, never a warning: it never needs a confirm and never holds a line. */
+  severity: 'red' | 'amber' | 'info';
   text: string;
   confirmed: { by: string; reason: string; at: string } | null;
   reviewed: { by: string; at: string } | null;

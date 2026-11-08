@@ -4210,6 +4210,8 @@ button.co-row:focus-visible { outline: 2px solid var(--blue-primary); outline-of
 .ph-flag { border-radius: var(--radius-sm); padding: 7px 10px; font-size: var(--fs-sm); min-width: 0; border: 1px solid transparent; }
 .ph-flag.is-red { background: var(--red-light); border-color: var(--red-border); color: var(--red-dark); }
 .ph-flag.is-amber { background: var(--orange-light); border-color: var(--orange-border); color: var(--orange-dark); }
+/* A note, never a warning ("Continues ward medicine"): gray, with no confirm. */
+.ph-flag.is-info { background: var(--bg-subtle); border-color: var(--gray-pill-border); color: var(--text-secondary); }
 .ph-flag-main { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 4px 8px; }
 .ph-flag-main > svg { flex: none; margin-top: 2px; }
 .ph-flag-text { flex: 1 1 180px; min-width: 0; overflow-wrap: anywhere; }
@@ -4500,3 +4502,10 @@ button.sch-cal-block:focus-visible { outline: 2px solid var(--blue-primary); out
 .dis-lab { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
 .dis-lab-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: var(--fs-sm); }
 .dis-ended, .dis-gate { display: flex; flex-direction: column; gap: 2px; margin: 0; font-size: var(--fs-body); }
+/* The bill line's "Settle last" hint (design 4.5): a hint, not a rule. */
+.dis-settle { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin-top: 2px; }
+/* The order dialog's follow-up: in how many days, the doctor and the department; they fold on a phone. */
+.dis-follow-up { display: grid; grid-template-columns: minmax(96px, 130px) minmax(0, 1fr) minmax(0, 1fr); gap: 8px 12px; margin-top: 8px; }
+@media (max-width: 640px) { .dis-follow-up { grid-template-columns: minmax(0, 1fr); } }
+.dis-follow-up > div { min-width: 0; }
+.dis-follow-up .form-label { display: block; margin-bottom: 4px; }
