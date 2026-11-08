@@ -1,4 +1,4 @@
-import type { DischargeCompletionKind, DischargeKind, DischargeLineKey, DischargeLineOwner, DischargeLineState, DischargeShownStatus } from '../types';
+import type { DischargeCompletionKind, DischargeDetail, DischargeKind, DischargeLineKey, DischargeLineOwner, DischargeLineState, DischargeShownStatus } from '../types';
 
 // The same role sets as the API (discharge-roles.ts). Pharmacist and lab are in none: every /discharge route is 403 for them.
 /** Every read: the page, the queue, the checklist panel, the summaries and the day summary. */
@@ -121,3 +121,9 @@ export function canTick(role: string, key: DischargeLineKey): boolean {
   if (CHOICE_LINES.includes(key)) return canOrderDischarge(role);
   return false;
 }
+
+/** Patient left (Body released for a death) can be pressed: the order is Ready and, unless a death, its gate pass is printed. */
+export const mayLeaveOf = (detail: DischargeDetail): boolean => {
+  const o = detail.order;
+  return !!o && o.state === 'ready' && (o.kind === 'died' || !!o.gatePass);
+};
