@@ -27,7 +27,8 @@ export const SummariesToSign: React.FC<SummariesToSignProps> = ({ role, version,
   const [rows, setRows] = useState<DischargeSummaryRow[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [tries, setTries] = useState(0);
-  const [open, setOpen] = useState<DischargeSummaryRow | null>(null);
+  /** The row whose summary is open, and whether its order is still in progress (M2: a refusal makes the opener check). */
+  const [open, setOpen] = useState<{ row: DischargeSummaryRow; orderOpen: boolean } | null>(null);
   const seq = useRef(0);
   const loaded = useRef(false);
   const canSign = canOrderDischarge(role);
@@ -51,6 +52,20 @@ export const SummariesToSign: React.FC<SummariesToSignProps> = ({ role, version,
     return () => window.clearTimeout(timer);
   }, [version, tries]);
 
+  /**
+   * After a refusal (the order cancelled, or the patient gone), read the plan: the editor stays editable only while
+   * this order is still in progress. A failed read leaves it as it is; the server refuses changes anyway.
+   */
+  const checkOrder = async (row: DischargeSummaryRow) => {
+    try {
+      const { order } = await dischargeService.detail(row.planId);
+      const still = !!order && order.id === row.orderId && (order.state === 'ordered' || order.state === 'ready');
+      setOpen((cur) => (cur && cur.row.summaryId === row.summaryId ? { ...cur, orderOpen: still } : cur));
+    } catch {
+      // Unchanged.
+    }
+  };
+
   return (
     <section className="medios-card bagent-card dis-list" aria-label="Summaries to sign">
       <div className="card-header-row">
@@ -58,7 +73,7 @@ export const SummariesToSign: React.FC<SummariesToSignProps> = ({ role, version,
           <h3 className="card-title">Summaries to sign</h3>
           <span className="bagent-hint">{canSign ? 'Oldest draft first. Check each section, then sign.' : 'Oldest draft first. A doctor signs them; you can read each one.'}</span>
         </div>
-        {rows && <span className="bagent-hint">{rows.length === 1 ? '1 summary' : `${rows.length} summaries`}</span>}
+        {rows && rows.length > 0 && <span className="bagent-hint">{rows.length === 1 ? '1 summary' : `${rows.length} summaries`}</span>}
       </div>
       {rows && error && (
         <p className="bagent-banner" role="alert">
@@ -95,7 +110,7 @@ export const SummariesToSign: React.FC<SummariesToSignProps> = ({ role, version,
             </thead>
             <tbody>
               {rows.map((r) => (
-                <tr key={r.summaryId} className="er-row" onClick={() => setOpen(r)}>
+                <tr key={r.summaryId} className="er-row" onClick={() => setOpen({ row: r, orderOpen: true })}>
                   <td>
                     <span className="er-name">{r.patient.name}</span>
                     <span className="er-sub lab-block">{r.patient.uhid}</span>
@@ -122,11 +137,11 @@ export const SummariesToSign: React.FC<SummariesToSignProps> = ({ role, version,
                       className={canSign ? 'btn-primary btn-sm' : 'btn-secondary btn-sm'}
                       onClick={(e) => {
                         e.stopPropagation();
-                        setOpen(r);
+                        setOpen({ row: r, orderOpen: true });
                       }}
                     >
                       <FileText size={13} aria-hidden="true" /> {canSign ? 'Review and sign' : 'Read'}
-                      <span className="sr-only">: {r.patient.name}</span>
+                      <span className="sr-only"> for {r.patient.name}</span>
                     </button>
                   </td>
                 </tr>
@@ -137,15 +152,16 @@ export const SummariesToSign: React.FC<SummariesToSignProps> = ({ role, version,
       )}
       {open && (
         <DischargeSummaryEditor
-          orderId={open.orderId}
-          patientName={open.patient.name}
+          orderId={open.row.orderId}
+          patientName={open.row.patient.name}
           role={role}
-          orderOpen
+          orderOpen={open.orderOpen}
           onClose={() => setOpen(null)}
           onChanged={() => {
             setTries((n) => n + 1);
             onChanged();
           }}
+          onRefused={() => void checkOrder(open.row)}
         />
       )}
     </section>

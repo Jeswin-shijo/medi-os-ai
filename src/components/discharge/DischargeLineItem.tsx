@@ -30,6 +30,8 @@ export interface LineHandlers {
   onOpenFollowUps(): void;
   /** The summary editor (read only for those who cannot sign, and once signed). */
   onOpenSummary(): void;
+  /** Read the panel again: the summary may have been drafted since. */
+  onCheckSummary(): void;
 }
 
 interface LineItemProps {
@@ -82,7 +84,7 @@ export const LineItem: React.FC<LineItemProps> = ({ line, order, labRequests, ha
         )}
         {line.key === 'lab' && labRequests.length > 0 && <LabRequests requests={labRequests} canOrder={open && canOrderDischarge(role)} busy={busy} onFollowUpLater={handlers.onFollowUpLater} />}
         {line.key === 'summary' ? (
-          <SummaryActions line={line} hasSummary={hasSummary} role={role} open={open} busy={busy} onOpen={handlers.onOpenSummary} />
+          <SummaryActions line={line} hasSummary={hasSummary} role={role} open={open} busy={busy} onOpen={handlers.onOpenSummary} onCheck={handlers.onCheckSummary} />
         ) : (
           <LineActions line={line} order={order} role={role} open={open} tickable={tickable} busy={busy} handlers={handlers} />
         )}
@@ -129,27 +131,26 @@ interface SummaryActionsProps {
   open: boolean;
   busy: string | null;
   onOpen(): void;
+  onCheck(): void;
 }
 
 /**
  * The summary line: Open summary for a doctor or an admin while it waits to be signed, else View summary (any reader,
- * signed or not, and after the patient has left). Opening never drafts it (Task 10 M7): until the background draft
- * has saved it, the line says so, and a doctor may ask for it with Draft it now.
+ * signed or not, and after the patient has left). Opening never drafts it (Task 10 M7, R63): until the background
+ * draft, or the one-minute pass, has saved it, the line says so, and Check again reads the panel again.
  */
-const SummaryActions: React.FC<SummaryActionsProps> = ({ line, hasSummary, role, open, busy, onOpen }) => {
+const SummaryActions: React.FC<SummaryActionsProps> = ({ line, hasSummary, role, open, busy, onOpen, onCheck }) => {
   const canSign = canOrderDischarge(role);
   if (!hasSummary) {
     if (!open || line.state === 'done') return null;
     return (
       <>
-        <span className="er-sub">The summary is being drafted. It shows here in a moment.</span>
-        {canSign && (
-          <div className="er-actions dis-line-actions">
-            <button type="button" className="btn-secondary btn-sm" disabled={busy !== null} onClick={onOpen}>
-              Draft it now
-            </button>
-          </div>
-        )}
+        <span className="er-sub">The summary is being drafted. It shows here once it is ready.</span>
+        <div className="er-actions dis-line-actions">
+          <button type="button" className="btn-secondary btn-sm" disabled={busy !== null} onClick={onCheck}>
+            Check again
+          </button>
+        </div>
       </>
     );
   }

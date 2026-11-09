@@ -55,6 +55,7 @@ const ClockCell: React.FC<{ row: DischargeQueueRow; now: number; showTarget?: bo
             }}
           >
             <CalendarClock size={13} aria-hidden="true" /> Change target
+            <span className="sr-only"> for {row.patient.name}</span>
           </button>
         )}
       </span>

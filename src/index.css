@@ -4518,8 +4518,11 @@ button.sch-cal-block:focus-visible { outline: 2px solid var(--blue-primary); out
 .dis-sum-section { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .dis-sum-label { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-height: 26px; }
 .dis-sum-label .form-label { margin: 0; }
-.dis-sum-redraft { margin-left: auto; }
+.dis-sum-redraft { margin-left: auto; display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 4px 8px; }
 .dis-sum-unsaved { font-size: var(--fs-xs); font-weight: 600; color: var(--blue-text); }
+/* R62: a section a newer server version changed, tagged as "Unsaved" tags the doctor's own. */
+.dis-sum-changed { font-size: var(--fs-xs); font-weight: 600; color: var(--orange-dark); letter-spacing: normal; text-transform: none; }
+.dis-sum-section.is-server-changed .dis-sum-text:not(:focus) { border-color: var(--orange-amber); }
 textarea.dis-sum-text { min-height: 52px; padding: 7px 12px; line-height: 1.45; }
 .dis-sum-section.is-changed .dis-sum-text:not(:focus) { border-color: var(--blue-border); }
 .dis-sum-read { display: flex; flex-direction: column; gap: 12px; }
@@ -4532,6 +4535,8 @@ textarea.dis-sum-text { min-height: 52px; padding: 7px 12px; line-height: 1.45; 
 .dis-sum-footer { flex-wrap: wrap; }
 .dis-sum-foot-text { flex: 1 1 220px; min-width: 0; font-size: var(--fs-sm); color: var(--text-secondary); }
 /* The Queue tab's filters and its target cell; the Summaries to sign and Left today lists. */
+/* The row's Change target carries the patient's name for screen readers; its text stays inside the scrolling box. */
+.dis-queue .table-scroll { position: relative; }
 .dis-filters { margin: 0 0 10px; }
 .dis-filters .rev-select { flex: 0 1 auto; }
 .dis-target { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }

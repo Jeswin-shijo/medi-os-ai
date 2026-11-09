@@ -295,7 +295,8 @@ export const DischargeChecklist: React.FC<DischargeChecklistProps> = ({ planId, 
                       onOpenBill: () => void openBill(detail.plan),
                       onOpenPharmacy: openPharmacy,
                       onOpenFollowUps: openFollowUps,
-                      onOpenSummary: () => setDialog({ kind: 'summary', order })
+                      onOpenSummary: () => setDialog({ kind: 'summary', order }),
+                      onCheckSummary: reload
                     }}
                   />
                 ))}
@@ -327,11 +328,7 @@ export const DischargeChecklist: React.FC<DischargeChecklistProps> = ({ planId, 
           patientName={name}
           role={role}
           orderOpen={open && order?.id === dialog.order.id}
-          onClose={() => {
-            setDialog(null);
-            // Draft it now: opening drafted the summary, so the line can offer it from now on.
-            if (!detail?.summary) reload();
-          }}
+          onClose={() => setDialog(null)}
           onChanged={() => {
             // The summary routes answer with the summary, not the panel: the summary line is read again.
             reload();

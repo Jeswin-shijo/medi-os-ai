@@ -172,7 +172,7 @@ export const LeftToday: React.FC<LeftTodayProps> = ({ role, version, targetMinut
                             {canReprintPass && r.orderId && !away ? (
                               <button type="button" className="btn-secondary btn-sm" disabled={busy !== null} onClick={() => void reprintPass(r)}>
                                 <Printer size={13} aria-hidden="true" /> {busy === `pass:${r.planId}` ? 'Printing…' : 'Gate pass'}
-                                <span className="sr-only">: {r.patient.name}</span>
+                                <span className="sr-only"> for {r.patient.name}</span>
                               </button>
                             ) : (
                               <span className="er-sub">Gate pass</span>
@@ -187,7 +187,7 @@ export const LeftToday: React.FC<LeftTodayProps> = ({ role, version, targetMinut
                           <span className="dis-reprint">
                             <button type="button" className="btn-secondary btn-sm" disabled={busy !== null} onClick={() => void reprintSummary(r)}>
                               <Printer size={13} aria-hidden="true" /> {busy === `summary:${r.planId}` ? 'Printing…' : 'Summary'}
-                              <span className="sr-only">: {r.patient.name}</span>
+                              <span className="sr-only"> for {r.patient.name}</span>
                             </button>
                           </span>
                         )}
