@@ -58,6 +58,7 @@ import {
   SuggestBedsRequest,
   BedRequest,
   BedRequestQuery,
+  LeavingSoonBed,
   CreateBedRequestBody,
   BedOverview,
   SnapshotRange,
@@ -532,6 +533,8 @@ export const bedRequestService = {
     return api<BedRequest[]>(`/beds/requests${qs ? `?${qs}` : ''}`);
   },
   get: (id: string) => api<BedRequest>(`/beds/requests/${enc(id)}`),
+  /** For a waiting request: beds whose patient has a discharge order and that the rules would offer once free (nothing is held). */
+  leavingSoon: (id: string) => api<LeavingSoonBed[]>(`/beds/requests/${enc(id)}/leaving-soon`),
   cancel: (id: string) => api<BedRequest>(`/beds/requests/${enc(id)}/cancel`, POST),
   /** `confirm` true adds a need found in the notes; false dismisses it. */
   notesNeed: (id: string, need: Need, confirm: boolean) =>

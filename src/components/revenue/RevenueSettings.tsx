@@ -154,6 +154,29 @@ const Threshold: React.FC<CardProps> = ({ cfg, onSaved }) => {
   );
 };
 
+const Grace: React.FC<CardProps> = ({ cfg, onSaved }) => {
+  const [v, setV] = useState(String(cfg.graceHours));
+  const s = useSection(async () => onSaved(await revenueService.saveSettings({ graceHours: num(v) })), 'Checkout grace saved');
+  return (
+    <section className="medios-card cs-card" aria-label="Checkout grace">
+      <div className="card-header-row">
+        <h3 className="card-title">Checkout grace</h3>
+      </div>
+      <p className="co-note">
+        When a stay&apos;s bill is settled while its discharge order is in progress, no new bed day or nursing period is charged for this long after, so a patient waiting for the gate pass or transport is not billed again. Whole hours, 0 to 24.
+      </p>
+      <div className="ls-row">
+        <span className="ls-row-name">Checkout grace (hours)</span>
+        <span className="ls-inputs">
+          <input className="input-field" type="number" inputMode="numeric" aria-label="Checkout grace, hours" value={v} onChange={(e) => setV(e.target.value)} />
+          hours
+        </span>
+      </div>
+      <SaveRow s={s} />
+    </section>
+  );
+};
+
 const Clocks: React.FC<CardProps> = ({ cfg, onSaved }) => {
   const [v, setV] = useState(() => asText(cfg.clocks, CLOCKS.map((c) => c.key)));
   const s = useSection(async () => onSaved(await revenueService.saveSettings({ clocks: changed(v, cfg.clocks) } as Partial<RevenueConfig>)), 'Clock targets saved');
@@ -197,7 +220,7 @@ const Header: React.FC<CardProps> = ({ cfg, onSaved }) => {
   );
 };
 
-/** Settings → Revenue (admin): deposits, estimate defaults, top-up threshold, clock targets and the receipt header. */
+/** Settings → Revenue (admin): deposits, estimate defaults, top-up threshold, checkout grace, clock targets and the receipt header. */
 export const RevenueSettings: React.FC = () => {
   const [cfg, setCfg] = useState<RevenueConfig | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -241,6 +264,7 @@ export const RevenueSettings: React.FC = () => {
       <Deposits cfg={cfg} onSaved={saved} />
       <Estimates cfg={cfg} onSaved={saved} />
       <Threshold cfg={cfg} onSaved={saved} />
+      <Grace cfg={cfg} onSaved={saved} />
       <Clocks cfg={cfg} onSaved={saved} />
       <Header cfg={cfg} onSaved={saved} />
     </div>

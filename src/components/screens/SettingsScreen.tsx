@@ -14,6 +14,7 @@ import { LabSettings } from '../lab/LabSettings';
 import { PharmacySettings } from '../pharmacy/PharmacySettings';
 import { SchedulingSettings } from '../scheduling/SchedulingSettings';
 import { RevenueSettings } from '../revenue/RevenueSettings';
+import { DischargeSettings } from '../discharge/DischargeSettings';
 import {
   Settings as SettingsIcon,
   Building2,
@@ -63,6 +64,7 @@ import {
   SlidersHorizontal,
   LucideIcon,
   CalendarClock,
+  CalendarCheck2,
   IndianRupee
 } from 'lucide-react';
 import { cols } from '../../utils/layout';
@@ -83,6 +85,7 @@ type SettingsTab =
   | 'er'
   | 'lab'
   | 'pharmacy'
+  | 'discharge'
   | 'scheduling'
   | 'revenue'
   | 'integrations'
@@ -105,6 +108,7 @@ const TABS: { id: SettingsTab; label: string; icon: LucideIcon }[] = [
   { id: 'er', label: 'ER', icon: Siren },
   { id: 'lab', label: 'Lab', icon: FlaskConical },
   { id: 'pharmacy', label: 'Pharmacy', icon: Pill },
+  { id: 'discharge', label: 'Discharge', icon: CalendarCheck2 },
   { id: 'scheduling', label: 'Scheduling', icon: CalendarClock },
   { id: 'revenue', label: 'Revenue', icon: IndianRupee },
   { id: 'integrations', label: 'Integrations', icon: Share2 },
@@ -198,7 +202,7 @@ export const SettingsScreen: React.FC = () => {
       // The call agent, token queue and Coordinator sections, and the two Bed Agent switches, are saved where
       // they are edited; never send back a stale copy of them.
       const { bedAutoAllocate: _autoAllocate, bedSuggestions: _suggestions, ...ai } = settings.ai;
-      const { coordinator: _coordinator, er: _er, lab: _lab, pharmacy: _pharmacy, scheduling: _scheduling, revenue: _revenue, ...rest } = settings as SettingsState & { revenue?: unknown; coordinator?: unknown; er?: unknown; lab?: unknown; pharmacy?: unknown; scheduling?: unknown };
+      const { coordinator: _coordinator, er: _er, lab: _lab, pharmacy: _pharmacy, scheduling: _scheduling, revenue: _revenue, discharge: _discharge, ...rest } = settings as SettingsState & { revenue?: unknown; coordinator?: unknown; er?: unknown; lab?: unknown; pharmacy?: unknown; scheduling?: unknown; discharge?: unknown };
       const saved = await settingsService.saveSettings({ ...rest, ai, callAgent: undefined, queue: undefined });
       setSettings(saved);
       setSessionTimeout(saved.security.sessionTimeout);
@@ -309,13 +313,13 @@ export const SettingsScreen: React.FC = () => {
       <ScreenHeader
         title="Settings"
         subtitle="Manage your account, hospital settings, AI preferences and system configurations"
-        actions={activeTab === 'coordinator' || activeTab === 'er' || activeTab === 'lab' || activeTab === 'pharmacy' || activeTab === 'scheduling' || activeTab === 'revenue' ? undefined : activeTab === 'general' || activeTab === 'departments' || activeTab === 'reception' ? (savedBadge || undefined) : <>{savedBadge}{saveButton}</>}
+        actions={activeTab === 'coordinator' || activeTab === 'er' || activeTab === 'lab' || activeTab === 'pharmacy' || activeTab === 'scheduling' || activeTab === 'revenue' || activeTab === 'discharge' ? undefined : activeTab === 'general' || activeTab === 'departments' || activeTab === 'reception' ? (savedBadge || undefined) : <>{savedBadge}{saveButton}</>}
       />
 
       {/* Settings tabs */}
       <div className="medios-card" style={{ padding: 0, overflow: 'hidden', marginTop: -3 }}>
         <div className="page-tabs" style={{ gap: 2 }}>
-          {TABS.filter(tab => (tab.id !== 'coordinator' && tab.id !== 'er' && tab.id !== 'lab' && tab.id !== 'pharmacy' && tab.id !== 'scheduling' && tab.id !== 'revenue') || user?.role === 'admin').map(tab => {
+          {TABS.filter(tab => (tab.id !== 'coordinator' && tab.id !== 'er' && tab.id !== 'lab' && tab.id !== 'pharmacy' && tab.id !== 'scheduling' && tab.id !== 'revenue' && tab.id !== 'discharge') || user?.role === 'admin').map(tab => {
             const Icon = tab.icon;
             const isActive = activeTab === tab.id;
             return (
@@ -873,6 +877,7 @@ export const SettingsScreen: React.FC = () => {
       {activeTab === 'pharmacy' && user?.role === 'admin' && <PharmacySettings />}
       {activeTab === 'scheduling' && user?.role === 'admin' && <SchedulingSettings />}
       {activeTab === 'revenue' && user?.role === 'admin' && <RevenueSettings />}
+      {activeTab === 'discharge' && user?.role === 'admin' && <DischargeSettings />}
 
       {/* ===================== INTEGRATIONS ===================== */}
       {activeTab === 'integrations' && (

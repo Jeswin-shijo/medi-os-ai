@@ -44,6 +44,7 @@ import {
   BedDouble,
   Scissors,
   CalendarClock,
+  LogOut,
   type LucideIcon
 } from 'lucide-react';
 import { split, tableMin } from '../../utils/layout';
@@ -58,6 +59,9 @@ import { RequestBedDialog } from '../beds/RequestBedDialog';
 import { BookProcedureDialog } from '../scheduling/BookProcedureDialog';
 import { OrderFollowUpDialog } from '../scheduling/OrderFollowUpDialog';
 import { canClinicalScheduling, followUpToast } from '../../utils/scheduling';
+import { OrderDischargeFlow } from '../discharge/OrderDischargeFlow';
+import { PatientDischargeLine } from '../discharge/PatientDischargeLine';
+import { canOrderDischarge } from '../../utils/discharge';
 
 const PAGE_TABS = [
   'All Patients',
@@ -91,7 +95,7 @@ const splitVisit = (value: string) => {
 };
 
 const statusClass = (s: Patient['status']) =>
-  s === 'Today' ? 'today' : s === 'Admitted' ? 'admitted' : s === 'Follow-up' ? 'follow-up' : 'scheduled';
+  s === 'Today' ? 'today' : s === 'Admitted' ? 'admitted' : s === 'Follow-up' ? 'follow-up' : s === 'Deceased' ? 'deceased' : s === 'Left without discharge' ? 'left-without' : 'scheduled';
 
 // Small popover menu used by the row "⋯", panel "⋮", Import and More buttons.
 interface MenuItem {
@@ -205,6 +209,7 @@ export const PatientsScreen: React.FC = () => {
   const [procPatient, setProcPatient] = useState<Patient | null>(null);
   const [followPatient, setFollowPatient] = useState<Patient | null>(null);
   const [medPatient, setMedPatient] = useState<Patient | null>(null);
+  const [dischargePatient, setDischargePatient] = useState<Patient | null>(null);
 
   // Filters
   const [department, setDepartment] = useState('All');
@@ -378,7 +383,8 @@ export const PatientsScreen: React.FC = () => {
     ...(canOrderLab(user?.role ?? '') ? [{ label: 'Order tests', icon: FlaskConical, onClick: () => setLabPatient(p) }] : []),
     ...(canOrderPharmacy(user?.role ?? '') ? [{ label: 'Order medicines', icon: Pill, onClick: () => setMedPatient(p) }] : []),
     ...(canClinicalScheduling(user?.role ?? '') ? [{ label: 'Book procedure', icon: Scissors, onClick: () => setProcPatient(p) }, { label: 'Order follow-up', icon: CalendarClock, onClick: () => setFollowPatient(p) }] : []),
-    ...(canAdmit && p.status !== 'Admitted' ? [{ label: 'Admit to a bed', icon: BedDouble, onClick: () => setAdmitPatient(p) }] : [])
+    ...(canAdmit && p.status !== 'Admitted' ? [{ label: 'Admit to a bed', icon: BedDouble, onClick: () => setAdmitPatient(p) }] : []),
+    ...(canOrderDischarge(user?.role ?? '') && p.status === 'Admitted' ? [{ label: 'Order discharge', icon: LogOut, onClick: () => setDischargePatient(p) }] : [])
   ];
 
   const summaryText =
@@ -472,7 +478,7 @@ export const PatientsScreen: React.FC = () => {
               </span>
             </div>
             <FilterBox label="Department" value={department} options={departments} width={84} onChange={(val) => { setDepartment(val); setPage(1); }} />
-            <FilterBox label="Status" value={statusFilter} options={['All', 'Today', 'Admitted', 'Follow-up', 'Discharged']} width={66} onChange={(val) => { setStatusFilter(val); setPage(1); }} />
+            <FilterBox label="Status" value={statusFilter} options={['All', 'Today', 'Admitted', 'Follow-up', 'Discharged', 'Deceased', 'Left without discharge']} width={66} onChange={(val) => { setStatusFilter(val); setPage(1); }} />
             <FilterBox
               label="Date Range"
               value={dateRange}
@@ -601,7 +607,7 @@ export const PatientsScreen: React.FC = () => {
                         {visit.time && <div style={{ ...cellLine, fontSize: 'var(--fs-sm)', color: 'var(--text-secondary)' }}>{visit.time}</div>}
                       </td>
                       <td style={tdStyle}>
-                        <span className={`status-pill ${statusClass(pat.status)}`} style={{ height: 24, padding: '0 11px', fontSize: 'var(--fs-sm)' }}>
+                        <span className={`status-pill ${statusClass(pat.status)}`} style={{ minHeight: 24, padding: '0 11px', fontSize: 'var(--fs-sm)' }}>
                           {pat.status}
                         </span>
                       </td>
@@ -717,6 +723,7 @@ export const PatientsScreen: React.FC = () => {
                       ...(canOrderLab(user?.role ?? '') ? [{ label: 'Order tests', icon: FlaskConical, onClick: () => setLabPatient(selectedPatient) }] : []),
                       ...(canOrderPharmacy(user?.role ?? '') ? [{ label: 'Order medicines', icon: Pill, onClick: () => setMedPatient(selectedPatient) }] : []),
                       ...(canClinicalScheduling(user?.role ?? '') ? [{ label: 'Book procedure', icon: Scissors, onClick: () => setProcPatient(selectedPatient) }, { label: 'Order follow-up', icon: CalendarClock, onClick: () => setFollowPatient(selectedPatient) }] : []),
+                      ...(canOrderDischarge(user?.role ?? '') && selectedPatient.status === 'Admitted' ? [{ label: 'Order discharge', icon: LogOut, onClick: () => setDischargePatient(selectedPatient) }] : []),
                       { label: 'Patient Documents', icon: FileText, onClick: () => openFor(selectedPatient, 'documents') },
                       { label: 'Print Summary', icon: Printer, onClick: () => showToast(`Preparing summary of ${selectedPatient.name} for print…`) }
                     ]}
@@ -765,6 +772,8 @@ export const PatientsScreen: React.FC = () => {
                     <PatientRunningBill patientId={selectedPatient.id} variant="line" />
                   </div>
                 )}
+                {/* Discharge: one line while a plan is in progress (admin, doctor, nurse, front desk) */}
+                <PatientDischargeLine patientId={selectedPatient.id} boxStyle={{ ...miniCard, padding: '6px 10px' }} />
                 {/* AI summary + vitals */}
                 <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 170px', gap: 8 }}>
                   <div style={{ ...miniCard, overflow: 'hidden' }}>
@@ -1152,6 +1161,7 @@ export const PatientsScreen: React.FC = () => {
 
       {labPatient && user && <LabOrderFlow patient={labPatient} role={user.role} onClose={() => setLabPatient(null)} />}
       {medPatient && <MedicineOrderFlow patient={medPatient} onClose={() => setMedPatient(null)} />}
+      {dischargePatient && <OrderDischargeFlow patient={dischargePatient} onClose={() => setDischargePatient(null)} />}
       {procPatient && (
         <BookProcedureDialog
           initialPatient={procPatient}

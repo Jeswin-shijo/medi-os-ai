@@ -4563,3 +4563,18 @@ textarea.dis-sum-text { min-height: 52px; padding: 7px 12px; line-height: 1.45; 
 @supports (field-sizing: content) {
   textarea.dis-sum-text { field-sizing: content; max-height: 360px; }
 }
+
+/* ===== Discharge in the rest of the app (Task 18) ===== */
+/* Beds & Rooms: the leaving marker on an occupied tile and its legend keys (green once Ready to leave), and the bed panel's checklist line. */
+.bed-tile-leaving { color: var(--blue-text); }
+.bed-tile-leaving.is-ready { color: var(--green-dark); }
+.bed-facts dd.bed-discharge { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; }
+/* Patients: the two statuses a stay can end with besides Discharged. Calm and distinct: an outline, never error red. */
+.status-pill.deceased { background-color: var(--bg-card); color: var(--text-primary); border-color: var(--text-muted); }
+.status-pill.left-without { background-color: var(--bg-card); color: var(--orange-dark); border-color: var(--orange-border); height: auto; white-space: normal; text-align: center; line-height: 1.25; }
+/* Pharmacy: a take-home order's planned leaving time on its own line under the Recent orders status. */
+.ph-due.dis-leaving-row { display: flex; margin-top: 3px; }
+/* Settings → Discharge: the two rule rows, the time field and the warning-signs box. */
+.dis-rules { display: flex; flex-direction: column; gap: 12px; }
+.ls-inputs .input-field.dis-time { width: 116px; }
+textarea.input-field.dis-signs { width: 100%; min-height: 110px; padding: 8px 10px; line-height: 1.5; resize: vertical; }

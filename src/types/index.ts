@@ -44,7 +44,8 @@ export interface Patient {
   avatar?: string;
   bloodGroup: string;
   visitType: 'OPD' | 'IPD';
-  status: 'Today' | 'Admitted' | 'Follow-up' | 'Discharged';
+  /** Patient left gives Discharged, Body released Deceased, and Left without discharge itself (the Discharge Agent). */
+  status: 'Today' | 'Admitted' | 'Follow-up' | 'Discharged' | 'Deceased' | 'Left without discharge';
   department: string;
   lastVisit: string;
   nextAppointment?: string;
@@ -831,7 +832,16 @@ export interface BoardBed {
   /** Set on held beds: whether the viewer holds it. */
   heldByMe?: boolean;
   /** A sample inpatient has no patient record: `id` is ''. */
-  patient?: { id: string; name: string; uhid: string; admissionId: string; admittedAt: string; sample: boolean };
+  patient?: {
+    id: string;
+    name: string;
+    uhid: string;
+    admissionId: string;
+    admittedAt: string;
+    sample: boolean;
+    /** "Leaving soon": the stay's open discharge order. `plannedAt` is the planned leaving time (clinic clock), ISO; `ready` once every required line is done. Never on a sample. */
+    leaving?: { orderId: string; plannedAt: string; ready: boolean };
+  };
 }
 
 export interface BoardTotals {
@@ -1006,6 +1016,15 @@ export interface BedRequestQuery {
   before?: string;
 }
 
+/** GET /beds/requests/:id/leaving-soon: a bed whose patient has a discharge order and that would suit the waiting request once free. */
+export interface LeavingSoonBed {
+  bedId: string;
+  bedLabel: string;
+  wardName: string;
+  /** The planned leaving time (clinic clock), ISO. */
+  plannedAt: string;
+}
+
 /** A live stream message: a request changed state. */
 export interface BedRequestEvent {
   id: string;
@@ -1053,10 +1072,12 @@ export interface DischargeItem {
   patientName: string;
   wardName: string;
   bedLabel: string;
-  /** ISO. */
+  /** ISO, clinic clock: a real stay's planned leaving time once ordered, else its plan's target. */
   dueAt: string;
   overdue: boolean;
   sample: boolean;
+  /** A discharge order is open: given, the patient not yet gone. */
+  ordered: boolean;
 }
 
 export interface Movement {
@@ -1831,6 +1852,9 @@ export interface PharmacyLineView {
   setting: PharmacySetting;
   defaultStore: PharmacyStore;
   source: 'order' | 'prescription';
+  /** The line is on a take-home order (the Discharge Agent's); `plannedLeaveAt` (ISO, clinic clock) is set only then. */
+  takeHome: boolean;
+  plannedLeaveAt?: string;
   status: PharmacyLineStatus;
   medicine: string | null;
   medicineLabel: string;
@@ -1887,6 +1911,9 @@ export interface PharmacyOrderView {
   priority: PharmacyPriority;
   note: string;
   source: 'order' | 'prescription';
+  /** A take-home order (the Discharge Agent's); `plannedLeaveAt` (ISO, clinic clock) is set only then. */
+  takeHome: boolean;
+  plannedLeaveAt?: string;
   prescriptionId: string | null;
   orderedAt: string;
   lines: PharmacyLineView[];
@@ -2725,6 +2752,8 @@ export interface RevenueConfig {
   topupThreshold: number;
   clocks: { final: number; topup: number; refund: number };
   receiptHeader: string;
+  /** The checkout grace (0 to 24 hours): a bed period that starts this soon after the stay's bill is settled, while its discharge order is in progress, is not charged. */
+  graceHours: number;
 }
 
 export interface RevenuePatientTotal {

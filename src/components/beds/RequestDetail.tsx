@@ -3,7 +3,7 @@ import { Check } from 'lucide-react';
 import { useApp } from '../../context/appContextCore';
 import { bedRequestService } from '../../services';
 import { errorMessage } from '../../services/api';
-import type { BedDecision, BedRequest, Need } from '../../types';
+import type { BedDecision, BedRequest, BoardWard, Need } from '../../types';
 import {
   NEED_OPTIONS,
   PRIORITY_OPTIONS,
@@ -16,10 +16,13 @@ import {
   roomClassLabel
 } from '../../utils/beds';
 import { AdmitDialog } from './AdmitDialog';
+import { LeavingSoonBeds } from '../discharge/LeavingSoonBeds';
 
 interface RequestDetailProps {
   request: BedRequest;
   role: string;
+  /** The board's wards (for the leaving-soon list's class note). */
+  wards?: BoardWard[];
   /** Called after anything changed on the server (the screen reloads the request and the list). */
   onChanged(): void;
 }
@@ -31,7 +34,7 @@ const lower = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
 const deciderLabel = (d: BedDecision) => (d.by === 'ai' ? (d.sample ? 'AI (sample)' : 'AI') : d.by === 'rules' ? 'Rules' : 'Staff');
 
 /** Everything about one request: its state, what was asked, what the agent found and decided, and the actions. */
-export const RequestDetail: React.FC<RequestDetailProps> = ({ request: r, role, onChanged }) => {
+export const RequestDetail: React.FC<RequestDetailProps> = ({ request: r, role, wards, onChanged }) => {
   const { showToast, refreshAlertCount } = useApp();
   const [busy, setBusy] = useState<string | null>(null);
   const [confirmingCancel, setConfirmingCancel] = useState(false);
@@ -258,6 +261,7 @@ export const RequestDetail: React.FC<RequestDetailProps> = ({ request: r, role, 
       )}
       {r.attempts > 0 && !decision && <p className="bagent-hint">Tried {r.attempts} {r.attempts === 1 ? 'time' : 'times'}.</p>}
       {r.closedByName && r.state === 'cancelled' && <p className="bagent-hint">Cancelled by {r.closedByName}.</p>}
+      {r.state === 'waiting' && <LeavingSoonBeds request={r} wards={wards} />}
 
       {assigning && (
         <AdmitDialog

@@ -1,4 +1,6 @@
 import type { DischargeCompletionKind, DischargeDetail, DischargeKind, DischargeLineKey, DischargeLineOwner, DischargeLineState, DischargeShownStatus } from '../types';
+import { dayAndTime, isClinicToday } from './beds';
+import { displayTime } from './clinicDate';
 
 // The same role sets as the API (discharge-roles.ts). Pharmacist and lab are in none: every /discharge route is 403 for them.
 /** Every read: the page, the queue, the checklist panel, the summaries and the day summary. */
@@ -27,6 +29,12 @@ export function stageDischargePlan(planId?: string | null): void {
     // The Discharge Agent opens on its last tab instead.
   }
 }
+
+/** The plan a `discharge-plan:<planId>:…` link names; null for an order's link, which opens the Overview. */
+export const dischargeLinkPlan = (link?: string | null): string | null => /^discharge-plan:([a-f\d]{24}):/.exec(link ?? '')?.[1] ?? null;
+
+/** "~10:30 AM" for a planned leaving time today, else "~Tomorrow, 10:30 AM". Clinic clock: display it, never count down to it. */
+export const leavingAt = (iso: string): string => `~${isClinicToday(iso) ? displayTime(new Date(iso)) : dayAndTime(iso)}`;
 
 export const canReadDischarge = (role: string): boolean => DIS_READ.includes(role);
 export const canOrderDischarge = (role: string): boolean => DIS_ORDER.includes(role);

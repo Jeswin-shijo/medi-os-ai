@@ -4,7 +4,8 @@ import { useApp } from '../../context/appContextCore';
 import { bedService } from '../../services';
 import { errorMessage } from '../../services/api';
 import type { BoardBed, BoardWard } from '../../types';
-import { ADMIT_ROLES, BED_STATE_META, HOUSEKEEPING_ROLES, REQUEST_ROLES, floorLabel, sinceLabel } from '../../utils/beds';
+import { BED_STATE_META, HOUSEKEEPING_ROLES, REQUEST_ROLES, floorLabel, sinceLabel } from '../../utils/beds';
+import { useBedDischarge } from '../discharge/useBedDischarge';
 
 const FEATURE_LABEL: Record<string, string> = {
   oxygen: 'Oxygen',
@@ -26,24 +27,28 @@ interface BedPanelProps {
 
 const day = (iso: string) => new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
-/** Details of the selected bed and the actions its state and the viewer's role allow. */
+/**
+ * Details of the selected bed and the actions its state and the viewer's role allow. A real patient leaves only through
+ * the doctor's discharge order (Order discharge, then the Discharge page's checklist); a sample occupant is released
+ * here, the bed going to cleaning.
+ */
 export const BedPanel: React.FC<BedPanelProps> = ({ bed, ward, role, onAdmit, onTransfer, onChanged }) => {
-  const { showToast, refreshPatients } = useApp();
+  const { showToast } = useApp();
   const [busy, setBusy] = useState(false);
   const [blocking, setBlocking] = useState(false);
   const [reason, setReason] = useState('');
-  const [confirmDischarge, setConfirmDischarge] = useState(false);
-  // A discharge confirm or block form is for the bed as it was: when the bed changes state or patient (live
+  const [confirmRelease, setConfirmRelease] = useState(false);
+  // A release confirm or block form is for the bed as it was: when the bed changes state or patient (live
   // updates), close it, so it never acts on a patient it didn't name.
   const bedNow = `${bed.state}:${bed.patient?.admissionId ?? ''}`;
   const [formFor, setFormFor] = useState(bedNow);
   if (formFor !== bedNow) {
     setFormFor(bedNow);
-    setConfirmDischarge(false);
+    setConfirmRelease(false);
     setBlocking(false);
     setReason('');
   }
-  const canAdmit = ADMIT_ROLES.includes(role);
+  const discharge = useBedDischarge(bed, role, onChanged);
   const canRequest = REQUEST_ROLES.includes(role);
   const canClean = HOUSEKEEPING_ROLES.includes(role);
   const meta = BED_STATE_META[bed.state];
@@ -57,7 +62,7 @@ export const BedPanel: React.FC<BedPanelProps> = ({ bed, ward, role, onAdmit, on
       showToast(done, 'success');
       setBlocking(false);
       setReason('');
-      setConfirmDischarge(false);
+      setConfirmRelease(false);
       onChanged();
     } catch (err) {
       showToast(errorMessage(err), 'error');
@@ -67,15 +72,10 @@ export const BedPanel: React.FC<BedPanelProps> = ({ bed, ward, role, onAdmit, on
   };
 
   const patient = bed.patient;
-  // Names the admission shown, so the API refuses if the bed changed meanwhile.
-  const discharge = () =>
-    run(
-      async () => {
-        await bedService.discharge(bed.id, patient?.admissionId ?? null);
-        if (patient) void refreshPatients().catch(() => undefined); // the Patients list stops showing them as Admitted
-      },
-      patient ? 'Patient discharged. Bed sent for cleaning.' : 'Bed sent for cleaning.'
-    );
+  /** A made-up sample inpatient (or an occupied bed with no admission on record): it has no discharge order, so it is released here. */
+  const sampleOccupant = bed.state === 'occupied' && (!patient || patient.sample);
+  // Names the admission shown, so the API refuses if the bed changed meanwhile (a real admission gets 409).
+  const release = () => run(() => bedService.discharge(bed.id, patient?.admissionId ?? null), 'Sample bed released. Bed sent for cleaning.');
   return (
     <aside className="medios-card bed-panel swap-in" aria-label={`Bed ${bed.label}`}>
       <div className="bed-panel-head">
@@ -121,6 +121,7 @@ export const BedPanel: React.FC<BedPanelProps> = ({ bed, ward, role, onAdmit, on
           <dd>{patient.uhid}</dd>
           <dt>Admitted</dt>
           <dd>{day(patient.admittedAt)}</dd>
+          {discharge.facts}
         </dl>
       )}
 
@@ -135,14 +136,14 @@ export const BedPanel: React.FC<BedPanelProps> = ({ bed, ward, role, onAdmit, on
         </p>
       )}
 
-      {confirmDischarge && (
-        <div className="bed-confirm" role="alertdialog" aria-label="Confirm discharge">
-          <p>Discharge {patient?.name ?? 'this patient'} and free this bed for cleaning?</p>
+      {confirmRelease && (
+        <div className="bed-confirm" role="alertdialog" aria-label="Confirm release">
+          <p>Release {patient ? `${patient.name} (sample)` : 'this sample bed'} and send the bed for cleaning?</p>
           <div className="bed-actions">
-            <button className="btn-danger-soft btn-sm" disabled={busy} onClick={() => void discharge()}>
-              Discharge
+            <button className="btn-danger-soft btn-sm" disabled={busy} onClick={() => void release()}>
+              Release sample bed
             </button>
-            <button className="btn-secondary btn-sm" disabled={busy} onClick={() => setConfirmDischarge(false)}>
+            <button className="btn-secondary btn-sm" disabled={busy} onClick={() => setConfirmRelease(false)}>
               Cancel
             </button>
           </div>
@@ -179,8 +180,9 @@ export const BedPanel: React.FC<BedPanelProps> = ({ bed, ward, role, onAdmit, on
         </form>
       )}
 
-      {!confirmDischarge && !blocking && (
+      {!confirmRelease && !blocking && (
         <div className="bed-actions">
+          {discharge.action}
           {bed.state === 'free' && canRequest && (
             <button className="btn-primary btn-sm" disabled={busy} onClick={() => onAdmit(bed.id)}>
               Admit here
@@ -196,9 +198,9 @@ export const BedPanel: React.FC<BedPanelProps> = ({ bed, ward, role, onAdmit, on
               Transfer
             </button>
           )}
-          {bed.state === 'occupied' && canAdmit && (
-            <button className="btn-danger-soft btn-sm" disabled={busy} onClick={() => (patient ? setConfirmDischarge(true) : void discharge())}>
-              Discharge
+          {sampleOccupant && canClean && (
+            <button className="btn-danger-soft btn-sm" disabled={busy} onClick={() => setConfirmRelease(true)}>
+              Release sample bed
             </button>
           )}
           {bed.state === 'cleaning' && canClean && (
@@ -213,6 +215,7 @@ export const BedPanel: React.FC<BedPanelProps> = ({ bed, ward, role, onAdmit, on
           )}
         </div>
       )}
+      {discharge.dialog}
     </aside>
   );
 };

@@ -17,6 +17,7 @@ import {
 } from '../../utils/pharmacy';
 import { StatCard } from '../beds/StatCard';
 import { PharmacyWorkflowDiagram } from './PharmacyWorkflowDiagram';
+import { LeavingTime, TakeHomeTag } from '../discharge/TakeHomeTag';
 
 const RECENT_ROWS = 10;
 const ALERT_ROWS = 5;
@@ -142,6 +143,8 @@ const RecentOrders: React.FC<{ orders: PharmacyOrderView[] | null; orderLimit: n
                       <td>
                         <span className={`status-pill sm ${status.tone}`}>{status.label}</span>
                         {flagged && <span className="status-pill sm red lab-tag">Flagged</span>}
+                        {o.takeHome && <TakeHomeTag className="lab-tag" />}
+                        {o.takeHome && o.plannedLeaveAt && <LeavingTime at={o.plannedLeaveAt} className="dis-leaving-row" />}
                       </td>
                     </tr>
                   );

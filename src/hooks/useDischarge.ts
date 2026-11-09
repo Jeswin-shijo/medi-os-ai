@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useApp } from '../context/appContextCore';
 import { dischargeService } from '../services';
 import { errorMessage } from '../services/api';
-import type { CoordinatorEvent, DischargeOverview } from '../types';
+import type { AgentKey, CoordinatorEvent, DischargeOverview } from '../types';
 import { useCoordinatorStream } from './useCoordinator';
 
 /** The Discharge Agent's own events refresh after this long; a burst of them costs one request. */
@@ -11,6 +11,8 @@ const DISCHARGE_MS = 300;
 const SIDE_MS = 400;
 /** The alert is raised just after the message is sent, so the header bell recounts a moment later. */
 const BELL_MS = 800;
+/** The agents whose records tick the checklist lines (a line can change without a Discharge message). */
+const LINE_AGENTS: readonly AgentKey[] = ['bed', 'lab', 'pharmacy', 'scheduling', 'revenue'];
 
 export interface UseDischarge {
   /** The cards and "Today and tomorrow". */
@@ -58,7 +60,7 @@ export function useDischarge(): UseDischarge {
           void refreshAlertCount();
         }, BELL_MS);
         bellTimers.current.add(t);
-      } else if (event.from === 'bed' || event.from === 'lab' || event.from === 'pharmacy' || event.from === 'scheduling' || event.from === 'revenue') {
+      } else if (event.from && LINE_AGENTS.includes(event.from)) {
         setSideEvents((n) => n + 1);
       }
     },
@@ -125,4 +127,18 @@ export function useDischarge(): UseDischarge {
 
   const eventVersion = sync + ownEvents + sideEvents;
   return { overview, error, live, lastEvent, version: eventVersion + manual, eventVersion, reload };
+}
+
+/**
+ * For Discharge lines on other screens (Beds & Rooms, Patients): bumps on every event that can change a plan's
+ * checklist (Discharge's own, and the agents whose records tick the lines) and on a stream catch-up, so the line
+ * refetches with it.
+ */
+export function useDischargeVersion(): number {
+  const [events, setEvents] = useState(0);
+  const onEvent = useCallback((event: CoordinatorEvent) => {
+    if (event.from === 'discharge' || (event.from && LINE_AGENTS.includes(event.from))) setEvents((n) => n + 1);
+  }, []);
+  const { sync } = useCoordinatorStream({ onEvent });
+  return sync + events;
 }
