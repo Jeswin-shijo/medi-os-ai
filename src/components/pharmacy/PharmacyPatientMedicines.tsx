@@ -8,6 +8,8 @@ import type { CoordinatorEvent, Patient, PharmacyLineView } from '../../types';
 import { displayTime } from '../../utils/clinicDate';
 import { LINE_STATUS_LABEL, PRIORITY_LABEL, PRIORITY_TONE, canOrderPharmacy, doseText } from '../../utils/pharmacy';
 import { NewMedicineOrderDialog } from './NewMedicineOrderDialog';
+import { TakeHomeTag } from '../discharge/TakeHomeTag';
+import { leavingAt } from '../../utils/discharge';
 
 type FixedPatient = Pick<Patient, 'id' | 'name' | 'uhid'> & Partial<Pick<Patient, 'age' | 'gender'>>;
 
@@ -114,6 +116,7 @@ export const PharmacyPatientMedicines: React.FC<Props> = ({ patientId, since, pa
                 <span className="lpt-tags">
                   <span className={`status-pill sm ${PRIORITY_TONE[line.priority]}`}>{PRIORITY_LABEL[line.priority]}</span>
                   <span className={`status-pill sm ${statusTone(line)}`}>{LINE_STATUS_LABEL[line.status]}</span>
+                  {line.takeHome && <TakeHomeTag />}
                   {red > 0 && (
                     <span className="status-pill sm red">
                       <TriangleAlert size={11} aria-hidden="true" /> {red} red flag{red === 1 ? '' : 's'}
@@ -121,6 +124,7 @@ export const PharmacyPatientMedicines: React.FC<Props> = ({ patientId, since, pa
                   )}
                 </span>
                 {line.status === 'issued' && line.issued && <span className="er-hint lpt-time">Issued {displayTime(new Date(line.issued.at))}</span>}
+                {line.takeHome && line.plannedLeaveAt && live && line.status !== 'issued' && <span className="er-hint lpt-time">Take-home: leaving {leavingAt(line.plannedLeaveAt)}</span>}
               </li>
             );
           })}

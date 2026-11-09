@@ -44,7 +44,8 @@ export interface Patient {
   avatar?: string;
   bloodGroup: string;
   visitType: 'OPD' | 'IPD';
-  status: 'Today' | 'Admitted' | 'Follow-up' | 'Discharged';
+  /** Patient left gives Discharged, Body released Deceased, and Left without discharge itself (the Discharge Agent). */
+  status: 'Today' | 'Admitted' | 'Follow-up' | 'Discharged' | 'Deceased' | 'Left without discharge';
   department: string;
   lastVisit: string;
   nextAppointment?: string;
@@ -838,7 +839,16 @@ export interface BoardBed {
   /** Set on held beds: whether the viewer holds it. */
   heldByMe?: boolean;
   /** A sample inpatient has no patient record: `id` is ''. */
-  patient?: { id: string; name: string; uhid: string; admissionId: string; admittedAt: string; sample: boolean };
+  patient?: {
+    id: string;
+    name: string;
+    uhid: string;
+    admissionId: string;
+    admittedAt: string;
+    sample: boolean;
+    /** "Leaving soon": the stay's open discharge order. `plannedAt` is the planned leaving time (clinic clock), ISO; `ready` once every required line is done. Never on a sample. */
+    leaving?: { orderId: string; plannedAt: string; ready: boolean };
+  };
 }
 
 export interface BoardTotals {
@@ -1013,6 +1023,15 @@ export interface BedRequestQuery {
   before?: string;
 }
 
+/** GET /beds/requests/:id/leaving-soon: a bed whose patient has a discharge order and that would suit the waiting request once free. */
+export interface LeavingSoonBed {
+  bedId: string;
+  bedLabel: string;
+  wardName: string;
+  /** The planned leaving time (clinic clock), ISO. */
+  plannedAt: string;
+}
+
 /** A live stream message: a request changed state. */
 export interface BedRequestEvent {
   id: string;
@@ -1060,10 +1079,12 @@ export interface DischargeItem {
   patientName: string;
   wardName: string;
   bedLabel: string;
-  /** ISO. */
+  /** ISO, clinic clock: a real stay's planned leaving time once ordered, else its plan's target. */
   dueAt: string;
   overdue: boolean;
   sample: boolean;
+  /** A discharge order is open: given, the patient not yet gone. */
+  ordered: boolean;
 }
 
 export interface Movement {
@@ -1166,7 +1187,7 @@ export const AGENT_LIST: AgentInfo[] = [
     job: 'Plans discharge from day one, runs the discharge checklist, drafts the summary for the doctor to sign',
     owns: 'The discharge plan',
     neverDoes: "Discharge anyone without a doctor's order",
-    built: false
+    built: true
   },
   {
     key: 'scheduling',
@@ -1803,7 +1824,8 @@ export type PharmacyPriority = 'stat' | 'urgent' | 'routine';
 export type PharmacySetting = 'ER' | 'Ward' | 'OPD';
 export type PharmacyStore = 'main' | 'er';
 export type PharmacyLineStatus = 'to-check' | 'query' | 'approved' | 'issued' | 'stopped' | 'rejected' | 'cancelled';
-export type PharmacyFlagKind = 'allergy' | 'clash' | 'double' | 'dose' | 'kidney' | 'age' | 'list';
+/** `continues`: a take-home line for a medicine the patient already has on the ward (an `info` note, never a warning). */
+export type PharmacyFlagKind = 'allergy' | 'clash' | 'double' | 'dose' | 'kidney' | 'age' | 'list' | 'continues';
 export type PharmacyCardKey = 'ordersToday' | 'toCheck' | 'openQueries' | 'issuedToday' | 'lowStock';
 
 type PharmacyBy = { id: string; name: string };
@@ -1811,7 +1833,8 @@ type PharmacyBy = { id: string; name: string };
 export interface PharmacyFlag {
   key: string;
   kind: PharmacyFlagKind;
-  severity: 'red' | 'amber';
+  /** `info` is a note, never a warning: it never needs a confirm and never holds a line. */
+  severity: 'red' | 'amber' | 'info';
   text: string;
   confirmed: { by: string; reason: string; at: string } | null;
   reviewed: { by: string; at: string } | null;
@@ -1836,6 +1859,9 @@ export interface PharmacyLineView {
   setting: PharmacySetting;
   defaultStore: PharmacyStore;
   source: 'order' | 'prescription';
+  /** The line is on a take-home order (the Discharge Agent's); `plannedLeaveAt` (ISO, clinic clock) is set only then. */
+  takeHome: boolean;
+  plannedLeaveAt?: string;
   status: PharmacyLineStatus;
   medicine: string | null;
   medicineLabel: string;
@@ -1892,6 +1918,9 @@ export interface PharmacyOrderView {
   priority: PharmacyPriority;
   note: string;
   source: 'order' | 'prescription';
+  /** A take-home order (the Discharge Agent's); `plannedLeaveAt` (ISO, clinic clock) is set only then. */
+  takeHome: boolean;
+  plannedLeaveAt?: string;
   prescriptionId: string | null;
   orderedAt: string;
   lines: PharmacyLineView[];
@@ -2730,6 +2759,8 @@ export interface RevenueConfig {
   topupThreshold: number;
   clocks: { final: number; topup: number; refund: number };
   receiptHeader: string;
+  /** The checkout grace (0 to 24 hours): a bed period that starts this soon after the stay's bill is settled, while its discharge order is in progress, is not charged. */
+  graceHours: number;
 }
 
 export interface RevenuePatientTotal {
@@ -2858,4 +2889,380 @@ export interface TrackView {
   nowServing?: string;
   /** The token is from an earlier day. */
   ended: boolean;
+}
+
+// ===== Discharge Agent (/api/discharge) =====
+// The backend's views, field for field (discharge-overview.service.ts, discharge-summary.service.ts,
+// discharge-leaving.service.ts). Times are ISO strings on the clinic clock unless a field says real time.
+
+export type DischargeKind = 'home' | 'transfer' | 'against-advice' | 'died';
+/** How a stay can end: an order's kind, or a patient who left without discharge (never an order kind). */
+export type DischargeCompletionKind = DischargeKind | 'left-without-discharge';
+export type DischargeCondition = 'improved' | 'stable' | 'unchanged' | 'deteriorated';
+/** The checklist lines, in the order the panel shows them. */
+export type DischargeLineKey = 'order' | 'summary' | 'lab' | 'take-home' | 'follow-up' | 'ama-form' | 'teaching' | 'death-certificate' | 'body-handover' | 'bill';
+/** Who decides a line: the doctor or a nurse ticks it, or the agent whose records it is read from. */
+export type DischargeLineOwner = 'doctor' | 'nurse' | 'lab' | 'pharmacy' | 'scheduling' | 'revenue';
+/** R = required; O = optional (shown once filled, never blocks); S = shown, never blocks. */
+export type DischargeLineRule = 'R' | 'O' | 'S';
+export type DischargeLineState = 'done' | 'waiting' | 'not-needed' | 'needs-person';
+/** The status the page shows: the target day against today with no order, then Ordered, Ready to leave and Left. */
+export type DischargeShownStatus = 'planned' | 'due-tomorrow' | 'due-today' | 'overdue' | 'ordered' | 'ready' | 'left';
+/**
+ * The Queue tab's status filter: one shown status, or `due` for due today, due tomorrow and overdue together. Never
+ * `left`: the queue holds stays in progress only, and the API refuses it.
+ */
+export type DischargeQueueStatus = Exclude<DischargeShownStatus, 'left'> | 'due';
+export type DischargePlanState = 'planned' | 'ordered' | 'ready' | 'completed';
+export type DischargeOrderState = 'ordered' | 'ready' | 'left' | 'cancelled';
+export type DischargeCourseSource = 'ai' | 'ai-sample' | 'rules' | 'staff';
+
+export interface DischargeActor {
+  id: string;
+  name: string;
+}
+
+export interface DischargePatientRef {
+  id: string;
+  name: string;
+  uhid: string;
+}
+
+/** An Overview card: StatCardData, except that Order to leaving's value is null while nobody has left today. */
+export type DischargeCard = Omit<StatCardData, 'value'> & { value: number | null };
+export type DischargeCardKey = 'dueToday' | 'clearing' | 'ready' | 'orderToLeaving' | 'bedsFreeingToday';
+
+/** One row of "Today and tomorrow" and of the Queue tab. `windowAt` and `plannedLeaveAt` are clinic clock; `leaveDueAt` is real time. */
+export interface DischargeQueueRow {
+  planId: string;
+  /** The order in progress; absent while there is none. */
+  orderId?: string;
+  patient: DischargePatientRef;
+  /** The admission's doctor, as its text. */
+  doctor: string;
+  bedLabel: string;
+  wardName: string;
+  /** The order's kind; absent with no order. */
+  kind?: DischargeKind;
+  status: DischargeShownStatus;
+  /** Required lines done (or not needed), of how many are required: 0 and 0 with no order. */
+  done: number;
+  required: number;
+  /** The first required line not done yet ("Discharge order" with no order); null when Ready. */
+  waitingOn: string | null;
+  waitingKey: DischargeLineKey | null;
+  /** That line's short text, such as "₹2,340 due"; null when it has none. */
+  waitingDetail: string | null;
+  windowAt?: string;
+  /** The window has opened: the order-to-leaving clock runs. */
+  windowOpen?: boolean;
+  plannedLeaveAt?: string;
+  /** Real time: the window plus the order-to-leaving target. The Clock column's time left. */
+  leaveDueAt?: string;
+  /** YYYY-MM-DD. */
+  targetDay: string;
+}
+
+export interface DischargeOverview {
+  cards: Record<DischargeCardKey, DischargeCard>;
+  /** Today and tomorrow, longest waiting first. */
+  queue: DischargeQueueRow[];
+  generatedAt: string;
+  /** The order-to-leaving target, in minutes (Settings → Discharge). */
+  targetMinutes: number;
+}
+
+export interface DischargeQueueFilter {
+  /** The ward's name, exactly as the rows show it. */
+  ward?: string;
+  /** The admission's doctor text, exactly as the rows show it. */
+  doctor?: string;
+  status?: DischargeQueueStatus;
+  /** Part of the patient's name or UHID, or of the bed label. */
+  q?: string;
+}
+
+/** A checklist line as the panel shows it: required and shown lines always, an optional one once filled. */
+export interface DischargeLine {
+  key: DischargeLineKey;
+  /** For the order's kind: "Documents handed over" for a transfer or against advice. */
+  label: string;
+  owner: DischargeLineOwner;
+  rule: DischargeLineRule;
+  /** A required line not on the record yet shows as waiting. */
+  state: DischargeLineState;
+  by?: DischargeActor;
+  at?: string;
+  note?: string;
+  /** Short text for the panel, such as "₹2,340 due · 1 line needs a price". */
+  detail?: string;
+}
+
+/** The order in the checklist panel. */
+export interface DischargeOrderView {
+  id: string;
+  planId: string;
+  kind: DischargeKind;
+  state: DischargeOrderState;
+  /** How the stay ended: the kind, or left-without-discharge. */
+  endedAs?: DischargeCompletionKind;
+  orderedBy: DischargeActor;
+  orderedAt: string;
+  plannedLeaveAt: string;
+  windowAt: string;
+  windowOpen: boolean;
+  /** Real time the window-opened message went. */
+  windowOpenedAt?: string;
+  /** Real time: the window plus the order-to-leaving target. */
+  leaveDueAt: string;
+  /** Real time: the window plus the summary target. */
+  summaryDueAt: string;
+  startedNow?: { by: DischargeActor; at: string };
+  diagnosis: string;
+  condition?: DischargeCondition;
+  timeOfDeath?: string;
+  causeOfDeath?: string;
+  receivingHospital?: string;
+  transferReason?: string;
+  note: string;
+  lines: DischargeLine[];
+  done: number;
+  required: number;
+  waitingOn: string | null;
+  waitingKey: DischargeLineKey | null;
+  /** Every Pharmacy take-home order, the first one first. */
+  takeHomeOrderIds: string[];
+  noTakeHome: boolean;
+  followUp?: { followUpId: string; status: 'booked' | 'waitlisted'; appointmentId?: string; date?: string; time?: string };
+  noFollowUp: boolean;
+  /** The Lab request ids put off as "follow up later". */
+  followUpLater: string[];
+  gatePass?: { number: string; printedAt: string[]; by: DischargeActor };
+  leftAt?: string;
+  leftBy?: DischargeActor;
+  bodyReceiver?: { name: string; relationship: string };
+}
+
+/** A section of the summary editor, in print order (the doctor's note right after the course paragraph). */
+export interface DischargeSummaryLayoutItem {
+  key: string;
+  label: string;
+}
+
+/** The summary for the editor and the panel. `updatedAt` is the record's own (sent back as `seen`). */
+export interface DischargeSummaryView {
+  id: string;
+  orderId: string;
+  kind: DischargeKind;
+  /** Discharge summary, Transfer letter, Against-advice note or Death summary. */
+  title: string;
+  layout: DischargeSummaryLayoutItem[];
+  /** Section key to text; the doctor's note under `note`. */
+  sections: Record<string, string>;
+  course: { text: string; source: DischargeCourseSource };
+  /** The course paragraph is the AI's canned sample: show SAMPLE. */
+  sample: boolean;
+  /** The sections staff changed by hand. */
+  edited: string[];
+  draftedAt: string;
+  signedBy?: DischargeActor;
+  signedAt?: string;
+  /** Signed before and unlocked for Edit and re-sign. */
+  reopened: boolean;
+  versionCount: number;
+  documentId?: string;
+  /** The order was cancelled after signing: kept for history only. */
+  archivedAt?: string;
+  updatedAt: string;
+}
+
+/** A Lab request on the stay's case, for the Lab line's "Follow up later". */
+export interface DischargeLabRequestRow {
+  id: string;
+  /** LR-0001. */
+  number: string;
+  /** Tests not released or cancelled yet. */
+  waiting: number;
+  /** A critical result not acknowledged yet: it can never be put off. */
+  critical: boolean;
+  followUpLater: boolean;
+}
+
+export interface DischargePlanView {
+  id: string;
+  admissionId: string;
+  caseId: string | null;
+  patient: DischargePatientRef;
+  bedLabel: string;
+  wardName: string;
+  doctor: string;
+  targetDay: string;
+  targetAt: string;
+  targetLog: { from: string; to: string; by: DischargeActor; at: string; note?: string }[];
+  state: DischargePlanState;
+  status: DischargeShownStatus;
+  completedAt?: string;
+  completedKind?: DischargeCompletionKind;
+  leftWithoutDischarge?: { reason: string; lastSeenAt: string; by: DischargeActor; at: string };
+}
+
+/** The checklist panel: the plan, its order (in progress, or the one the patient left on), the summary and the stay's Lab requests. */
+export interface DischargeDetail {
+  plan: DischargePlanView;
+  order?: DischargeOrderView;
+  summary?: DischargeSummaryView;
+  labRequests: DischargeLabRequestRow[];
+}
+
+/** "Discharge: 5 of 7 done" on the Patients screen; the route answers null with no plan in progress. */
+export interface DischargePatientLine {
+  planId: string;
+  orderId?: string;
+  status: DischargeShownStatus;
+  done: number;
+  required: number;
+  kind?: DischargeKind;
+  plannedLeaveAt?: string;
+}
+
+/** One row of "Left today". */
+export interface DischargeLeftRow {
+  planId: string;
+  /** null for a Left without discharge with no order. */
+  orderId: string | null;
+  patient: DischargePatientRef;
+  bedLabel: string;
+  wardName: string;
+  doctor: string;
+  kind: DischargeCompletionKind;
+  /** "Home", "Transfer", "Against advice", "Died (Body released)" or "Left without discharge". */
+  label: string;
+  /** When the patient left (or was last seen, for a Left without discharge). */
+  leftAt: string;
+  windowAt: string | null;
+  /** Order to leaving in whole minutes; null when not timed. */
+  minutes: number | null;
+  overTarget: boolean;
+  gatePass?: { number: string; printedAt: string[] };
+  /** The order's signed summary, for a reprint. */
+  summaryId?: string;
+}
+
+/** One row of "Summaries to sign". */
+export interface DischargeSummaryRow {
+  summaryId: string;
+  orderId: string;
+  planId: string;
+  kind: DischargeKind;
+  title: string;
+  patient: DischargePatientRef;
+  bedLabel: string;
+  wardName: string;
+  doctor: string;
+  /** Who gave the discharge order. */
+  orderedBy: string;
+  draftedAt: string;
+  reopened: boolean;
+  courseSource: DischargeCourseSource;
+}
+
+/** Settings → Discharge. */
+export interface DischargeConfig {
+  /** The order-to-leaving target in minutes (30 to 720). */
+  leaveMinutes: number;
+  /** The summary-signed target from the window's start, in minutes (15 to 480). */
+  summaryMinutes: number;
+  /** HH:MM, 24-hour clinic time. */
+  reminderTime: string;
+  /** 1 to 1000 characters. */
+  warningSigns: string;
+  /** At most 120 characters. */
+  gatePassHeader: string;
+}
+
+/** What the gate pass says about money. */
+export type DischargeGatePassBillLine =
+  | `Bill settled: ${string}`
+  | `Nothing due: ${string}`
+  | 'Balance due: billing informed'
+  | 'Refund due: billing informed'
+  | 'No bill: cleared by an admin';
+
+/** The printed gate pass (A5). */
+export interface DischargeGatePass {
+  /** GP-0001. */
+  number: string;
+  /** Printed before: the pass says REPRINT. */
+  reprint: boolean;
+  patient: { name: string; uhid: string };
+  bedLabel: string;
+  admittedAt: string;
+  plannedLeaveAt: string;
+  billLine: DischargeGatePassBillLine;
+  /** Who printed it first, and when: a reprint is a copy of that pass. */
+  issuedBy: string;
+  issuedAt: string;
+  header: string;
+}
+
+/** The day summary (the AI sees counts only). */
+export interface DischargeText {
+  text: string;
+  sample: boolean;
+  source: 'ai' | 'rules';
+}
+
+/** "In N days with" a doctor or a department. */
+export interface DischargeFollowUpChoice {
+  inDays: number;
+  doctorId?: string;
+  departmentCode?: string;
+  note?: string;
+}
+
+/** `POST /discharge/plans/:planId/order`. The server checks which fields each kind needs. */
+export interface DischargeOrderInput {
+  kind: DischargeKind;
+  plannedLeaveAt?: string;
+  diagnosis: string;
+  condition?: DischargeCondition;
+  timeOfDeath?: string;
+  causeOfDeath?: string;
+  receivingHospital?: string;
+  transferReason?: string;
+  note?: string;
+  takeHome?: { lines: PharmacyLineInput[] } | 'none';
+  followUp?: DischargeFollowUpChoice | 'none';
+}
+
+/** `PATCH /discharge/orders/:id`: only what is sent changes. */
+export interface DischargeOrderPatch {
+  plannedLeaveAt?: string;
+  diagnosis?: string;
+  condition?: DischargeCondition;
+  note?: string;
+  takeHome?: { lines: PharmacyLineInput[] };
+  followUp?: DischargeFollowUpChoice;
+}
+
+/** `POST /discharge/orders/:id/lines/:key`: a hand line marked done, or a take-home or follow-up line marked not needed. */
+export interface DischargeTickInput {
+  state: 'done' | 'not-needed';
+  note?: string;
+  /** Body handed over only, required there. */
+  receiver?: { name: string; relationship: string };
+}
+
+/** `POST /discharge/plans/:planId/left-without-discharge`. */
+export interface DischargeLeftWithoutInput {
+  reason: string;
+  /** Clinic time, from the admission to now. */
+  lastSeenAt: string;
+}
+
+/** `PUT /discharge/orders/:id/summary`: the changed sections, the course paragraph, and `seen` (the summary's `updatedAt` as loaded). */
+export interface DischargeSummarySave {
+  sections?: Record<string, string>;
+  course?: string;
+  seen: string;
 }

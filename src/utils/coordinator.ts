@@ -36,7 +36,7 @@ export function timeLeft(dueAt: string, now: number = Date.now()): { text: strin
 }
 
 const ACRONYMS = new Set(['er', 'ecg', 'ct', 'icu', 'hdu', 'upi']);
-const CLOCK_LABELS: Record<string, string> = { 'er-triage': 'Triage', 'er-doctor': 'Doctor review', 'revenue-final': 'Final bill prepared', 'revenue-topup': 'Top-up collected', 'revenue-refund': 'Refund paid' };
+const CLOCK_LABELS: Record<string, string> = { 'er-triage': 'Triage', 'er-doctor': 'Doctor review', 'revenue-final': 'Final bill prepared', 'revenue-topup': 'Top-up collected', 'revenue-refund': 'Refund paid', 'discharge-leave': 'Order to leaving', 'discharge-summary': 'Summary signed' };
 /** The ER pathway steps' labels, for `er-step-<step>` clocks. */
 const ER_STEP_LABELS: Record<string, string> = {
   ecg: 'ECG done',

@@ -58,6 +58,7 @@ import {
   SuggestBedsRequest,
   BedRequest,
   BedRequestQuery,
+  LeavingSoonBed,
   CreateBedRequestBody,
   BedOverview,
   SnapshotRange,
@@ -173,7 +174,25 @@ import {
   Saved,
   ReceptionSettings,
   OpVisit,
-  OpVisitFilter
+  OpVisitFilter,
+  DischargeConfig,
+  DischargeDetail,
+  DischargeGatePass,
+  DischargeLeftRow,
+  DischargeLeftWithoutInput,
+  DischargeLineKey,
+  DischargeOrderInput,
+  DischargeOrderPatch,
+  DischargeOverview,
+  DischargePatientLine,
+  DischargeQueueFilter,
+  DischargeQueueRow,
+  DischargeSummaryRow,
+  DischargeSummarySave,
+  DischargeSummaryView,
+  DischargeText,
+  DischargeTickInput,
+  PharmacyLineInput
 } from '../types';
 import { api, refreshSession, session, SessionPayload } from './api';
 import { displayDate, displayTime } from '../utils/clinicDate';
@@ -328,7 +347,8 @@ export const billingService = {
 
 // Follow-up Service
 export const followUpService = {
-  getFollowUps: () => api<FollowUpItem[]>('/follow-ups'),
+  /** Every follow-up, or one patient's by UHID. */
+  getFollowUps: (q: { uhid?: string } = {}) => api<FollowUpItem[]>('/follow-ups', { query: { uhid: q.uhid } }),
   updateStatus: (id: string, status: FollowUpItem['status']) =>
     api<FollowUpItem>(`/follow-ups/${id}/status`, { method: 'PATCH', body: { status } }),
   addFollowUp: (item: Omit<FollowUpItem, 'id'>) => api<FollowUpItem>('/follow-ups', { method: 'POST', body: item }),
@@ -514,6 +534,8 @@ export const bedRequestService = {
     return api<BedRequest[]>(`/beds/requests${qs ? `?${qs}` : ''}`);
   },
   get: (id: string) => api<BedRequest>(`/beds/requests/${enc(id)}`),
+  /** For a waiting request: beds whose patient has a discharge order and that the rules would offer once free (nothing is held). */
+  leavingSoon: (id: string) => api<LeavingSoonBed[]>(`/beds/requests/${enc(id)}/leaving-soon`),
   cancel: (id: string) => api<BedRequest>(`/beds/requests/${enc(id)}/cancel`, POST),
   /** `confirm` true adds a need found in the notes; false dismisses it. */
   notesNeed: (id: string, need: Need, confirm: boolean) =>
@@ -800,4 +822,76 @@ export const receptionService = {
   visits: (query: { status?: OpVisitFilter; date?: string } = {}) => api<OpVisit[]>('/reception/visits', { query }),
   confirmCash: (id: string) => api<OpVisit>(`/reception/visits/${enc(id)}/confirm-cash`, { method: 'POST' }),
   cancel: (id: string) => api<OpVisit>(`/reception/visits/${enc(id)}/cancel`, { method: 'POST' })
+};
+
+// Discharge Agent: one method per route under /api/discharge (28). A change to a plan or an order answers with that
+// plan's checklist panel (DischargeDetail), so the page shows what the server now holds; the summary routes answer with
+// the summary, the gate pass with what it prints. Times are on the clinic clock, except the clocks' due times.
+export const dischargeService = {
+  // The page (admin, doctor, nurse, front desk)
+  /** The five cards and "Today and tomorrow". */
+  overview: () => api<DischargeOverview>('/discharge/overview'),
+  /** Every plan in progress, filtered by ward, doctor, status or search. */
+  queue: (filter: DischargeQueueFilter = {}) => api<DischargeQueueRow[]>('/discharge/queue', { query: { ward: filter.ward, doctor: filter.doctor, status: filter.status, q: filter.q } }),
+  /** The checklist panel of a plan. */
+  detail: (planId: string) => api<DischargeDetail>(`/discharge/plans/${enc(planId)}`),
+  /** The checklist panel found by the admission (404 when it has no plan, such as a sample one). */
+  byAdmission: (admissionId: string) => api<DischargeDetail>(`/discharge/admissions/${enc(admissionId)}`),
+  /** "Discharge: 5 of 7 done"; null with no plan in progress. */
+  patientLine: (patientId: string) => api<DischargePatientLine | null>(`/discharge/patients/${enc(patientId)}/line`),
+  /** Unsigned summaries of orders in progress, oldest draft first. */
+  toSign: () => api<DischargeSummaryRow[]>('/discharge/summaries/to-sign'),
+  /** The stays that ended today, newest first. */
+  leftToday: () => api<DischargeLeftRow[]>('/discharge/left-today'),
+  /** "Summarise today": the AI sees counts only. */
+  daySummary: () => api<DischargeText>('/discharge/day-summary', POST),
+
+  // Plans
+  /** Doctor or admin. `targetDay` is YYYY-MM-DD, today or later. */
+  setTarget: (planId: string, targetDay: string, note?: string) => api<DischargeDetail>(`/discharge/plans/${enc(planId)}/target`, { method: 'PATCH', body: { targetDay, note } }),
+  /** Doctor or admin: places the take-home medicines and books the follow-up. */
+  order: (planId: string, body: DischargeOrderInput) => api<DischargeDetail>(`/discharge/plans/${enc(planId)}/order`, { method: 'POST', body }),
+  /** Nurse or admin. */
+  leftWithoutDischarge: (planId: string, body: DischargeLeftWithoutInput) => api<DischargeDetail>(`/discharge/plans/${enc(planId)}/left-without-discharge`, { method: 'POST', body }),
+
+  // Orders
+  /** Doctor or admin: the live safety flags of take-home medicines for the plan's patient (nothing is saved). */
+  check: (planId: string, lines: PharmacyLineInput[]) => api<PharmacyCheckResult>('/discharge/orders/check', { method: 'POST', body: { planId, lines } }),
+  /** Doctor or admin, while the patient is still in the bed: only what is sent changes. */
+  edit: (orderId: string, body: DischargeOrderPatch) => api<DischargeDetail>(`/discharge/orders/${enc(orderId)}`, { method: 'PATCH', body }),
+  /** Doctor or admin; the reason stays on the order. */
+  cancel: (orderId: string, reason: string) => api<DischargeDetail>(`/discharge/orders/${enc(orderId)}/cancel`, { method: 'POST', body: { reason } }),
+  /** Doctor or admin: open the discharge window now. */
+  startNow: (orderId: string) => api<DischargeDetail>(`/discharge/orders/${enc(orderId)}/start-now`, POST),
+  /** A doctor's line or "not needed" needs a doctor or admin; a nurse's line a nurse or admin. */
+  tick: (orderId: string, key: DischargeLineKey, body: DischargeTickInput) => api<DischargeDetail>(`/discharge/orders/${enc(orderId)}/lines/${enc(key)}`, { method: 'POST', body }),
+  /** Doctor or admin: never a request with a critical result to acknowledge. */
+  followUpLater: (orderId: string, requestId: string) => api<DischargeDetail>(`/discharge/orders/${enc(orderId)}/lab/${enc(requestId)}/follow-up-later`, POST),
+  /** Admin only: the bill line done when the stay has no bill at all. */
+  overrideBill: (orderId: string, reason: string) => api<DischargeDetail>(`/discharge/orders/${enc(orderId)}/bill-override`, { method: 'POST', body: { reason } }),
+
+  // The summary
+  /** Drafted first if there is none. */
+  summary: (orderId: string) => api<DischargeSummaryView>(`/discharge/orders/${enc(orderId)}/summary`),
+  /** Doctor or admin: 409 SUMMARY_CHANGED unless `seen` is the version the editor loaded. */
+  saveSummary: (orderId: string, body: DischargeSummarySave) => api<DischargeSummaryView>(`/discharge/orders/${enc(orderId)}/summary`, { method: 'PUT', body }),
+  /** Doctor or admin: 409 SUMMARY_CHANGED unless `seen` is the version the editor loaded. */
+  signSummary: (orderId: string, seen: string) => api<DischargeSummaryView>(`/discharge/orders/${enc(orderId)}/summary/sign`, { method: 'POST', body: { seen } }),
+  /** Doctor or admin: Edit and re-sign (the signed document is archived). */
+  unlockSummary: (orderId: string) => api<DischargeSummaryView>(`/discharge/orders/${enc(orderId)}/summary/unlock`, POST),
+  /** Doctor or admin: only unsigned and not written by hand. */
+  redraftCourse: (orderId: string) => api<DischargeSummaryView>(`/discharge/orders/${enc(orderId)}/summary/redraft-course`, POST),
+
+  // Leaving (nurse, front desk, admin)
+  /** Once Ready; a later print, and one after leaving, is a reprint. */
+  gatePass: (orderId: string) => api<DischargeGatePass>(`/discharge/orders/${enc(orderId)}/gate-pass`, POST),
+  /** After the gate pass (Home, Transfer, Against advice). */
+  left: (orderId: string) => api<DischargeDetail>(`/discharge/orders/${enc(orderId)}/left`, POST),
+  /** Died. */
+  bodyReleased: (orderId: string) => api<DischargeDetail>(`/discharge/orders/${enc(orderId)}/body-released`, POST),
+
+  // Settings
+  settings: () => api<DischargeConfig>('/discharge/settings'),
+  /** Admin only. */
+  saveSettings: (body: Partial<DischargeConfig>) => api<DischargeConfig>('/discharge/settings', { method: 'PUT', body })
 };

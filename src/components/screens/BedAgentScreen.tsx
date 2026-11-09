@@ -8,7 +8,7 @@ import { useBedRequests, type BedRequestFilter } from '../../hooks/useBedRequest
 import { REQUEST_ROLES, announceRequest, followRequest } from '../../utils/beds';
 import { cols, split } from '../../utils/layout';
 import { bedRequestService } from '../../services';
-import type { BedOverview, BedRequest, BedRequestEvent, SnapshotRange } from '../../types';
+import type { BedOverview, BedRequest, BedRequestEvent, BoardWard, SnapshotRange } from '../../types';
 import { ScreenHeader } from '../common/ScreenHeader';
 import { LivePill } from '../beds/LivePill';
 import { StatCard } from '../beds/StatCard';
@@ -44,7 +44,7 @@ export const BedAgentScreen: React.FC = () => {
   const role = user?.role ?? '';
   // Anyone watching hears when the Bed Agent can't place a patient, and the bell keeps up.
   const onRequest = useCallback((event: BedRequestEvent) => announceRequest(event, { showToast, refreshAlertCount }), [showToast, refreshAlertCount]);
-  const { version, live, reload } = useBedBoard({ onRequest });
+  const { board, version, live, reload } = useBedBoard({ onRequest });
   const { overview, error } = useBedOverview(version);
   const queue = useBedRequests(ALL_REQUESTS, version);
   const [tab, setTab] = useState<Tab>('overview');
@@ -152,6 +152,7 @@ export const BedAgentScreen: React.FC = () => {
           <RequestsTab
             version={version}
             role={role}
+            wards={board?.wards}
             filterId={requestFilter}
             onFilter={setRequestFilter}
             selectedId={selectedRequestId}
@@ -199,6 +200,7 @@ const FILTERS: { id: FilterId; label: string; filter: BedRequestFilter }[] = [
 interface RequestsTabProps {
   version: number;
   role: string;
+  wards?: BoardWard[];
   filterId: FilterId;
   onFilter(id: FilterId): void;
   selectedId: string | null;
@@ -207,7 +209,7 @@ interface RequestsTabProps {
 }
 
 /** Filter chips, the full request list with "Load more", and the selected request's decision beside it (below on narrow screens). */
-const RequestsTab: React.FC<RequestsTabProps> = ({ version, role, filterId, onFilter, selectedId, onSelect, onChanged }) => {
+const RequestsTab: React.FC<RequestsTabProps> = ({ version, role, wards, filterId, onFilter, selectedId, onSelect, onChanged }) => {
   const list = useBedRequests((FILTERS.find((f) => f.id === filterId) ?? FILTERS[0]).filter, version);
   const [detail, setDetail] = useState<BedRequest | null>(null);
   const [detailError, setDetailError] = useState<string | null>(null);
@@ -287,7 +289,7 @@ const RequestsTab: React.FC<RequestsTabProps> = ({ version, role, filterId, onFi
         </section>
         <div ref={detailRef} className="bagent-detail">
           {shown ? (
-            <RequestDetail key={shown.id} request={shown} role={role} onChanged={onChanged} />
+            <RequestDetail key={shown.id} request={shown} role={role} wards={wards} onChanged={onChanged} />
           ) : (
             <div className="medios-card data-empty" role={detailError ? 'alert' : undefined}>
               {selectedId ? (detailError ?? 'Loading the request…') : 'Select a request to see what the Bed Agent decided and why.'}

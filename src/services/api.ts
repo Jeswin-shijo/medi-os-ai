@@ -20,7 +20,7 @@ export const UNAUTHORIZED_EVENT = 'medios:unauthorized';
 
 export class ApiError extends Error {
   readonly status: number;
-  /** The server's machine-readable reason, when it gives one (e.g. `CARD_REPLACED`). */
+  /** The server's machine-readable code when it sends one (for example CARD_REPLACED, SUMMARY_CHANGED); undefined otherwise. */
   readonly code?: string;
 
   constructor(status: number, message: string, code?: string) {
@@ -129,7 +129,11 @@ export async function api<T>(path: string, { method = 'GET', body, query }: Requ
   const payload = await res.json().catch(() => null);
   if (!res.ok) {
     const message = payload?.message;
-    throw new ApiError(res.status, Array.isArray(message) ? message.join('; ') : message || `Request failed (${res.status})`, typeof payload?.code === 'string' ? payload.code : undefined);
+    throw new ApiError(
+      res.status,
+      Array.isArray(message) ? message.join('; ') : message || `Request failed (${res.status})`,
+      typeof payload?.code === 'string' ? payload.code : undefined
+    );
   }
   return payload?.data as T;
 }

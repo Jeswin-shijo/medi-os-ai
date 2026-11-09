@@ -1,9 +1,16 @@
 import React from 'react';
+import { LogOut } from 'lucide-react';
 import type { BoardTotals } from '../../types';
 import { BED_STATE_META } from '../../utils/beds';
 import { RollingText } from '../common/RollingText';
 
 export type FloorFilter = number | 'all';
+
+const occupied = BED_STATE_META.occupied;
+const LEAVING_KEYS = [
+  { label: 'Leaving soon', ready: false },
+  { label: 'Ready to leave', ready: true }
+];
 
 const FLOORS: { value: FloorFilter; label: string }[] = [
   { value: 'all', label: 'All' },
@@ -59,6 +66,15 @@ export const BedTotalsBar: React.FC<BedTotalsBarProps> = ({ totals, floor, onFlo
               {m.icon && <m.icon size={10} strokeWidth={2.25} />}
             </span>
             {m.label}
+          </li>
+        ))}
+        {/* The leaving marker on an occupied tile: the patient has a discharge order (green once Ready to leave). */}
+        {LEAVING_KEYS.map((k) => (
+          <li key={k.label} className="bed-legend-item">
+            <span className="bed-swatch" style={{ backgroundColor: occupied.fill, borderColor: occupied.border }} aria-hidden="true">
+              <LogOut size={10} strokeWidth={2.5} className={`bed-tile-leaving${k.ready ? ' is-ready' : ''}`} />
+            </span>
+            {k.label}
           </li>
         ))}
       </ul>

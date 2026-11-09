@@ -4210,6 +4210,8 @@ button.co-row:focus-visible { outline: 2px solid var(--blue-primary); outline-of
 .ph-flag { border-radius: var(--radius-sm); padding: 7px 10px; font-size: var(--fs-sm); min-width: 0; border: 1px solid transparent; }
 .ph-flag.is-red { background: var(--red-light); border-color: var(--red-border); color: var(--red-dark); }
 .ph-flag.is-amber { background: var(--orange-light); border-color: var(--orange-border); color: var(--orange-dark); }
+/* A note, never a warning ("Continues ward medicine"): gray, with no confirm. */
+.ph-flag.is-info { background: var(--bg-subtle); border-color: var(--gray-pill-border); color: var(--text-secondary); }
 .ph-flag-main { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 4px 8px; }
 .ph-flag-main > svg { flex: none; margin-top: 2px; }
 .ph-flag-text { flex: 1 1 180px; min-width: 0; overflow-wrap: anywhere; }
@@ -4461,3 +4463,147 @@ button.sch-cal-block:focus-visible { outline: 2px solid var(--blue-primary); out
   .queue-split > .qs-main { order: 2; }
   .queue-split > .qs-side { order: 3; }
 }
+
+/* ===== Discharge Agent: the queue and the checklist panel (layout A, as the ER page) ===== */
+.dis-body, .dis-queue { min-width: 0; }
+.dis-table td { vertical-align: top; }
+/* Names and beds stay on one line; on a laptop beside the panel, a long "Waiting on" line wraps inside its pill. */
+.dis-table .er-name, .dis-bed { white-space: nowrap; }
+.dis-waiting { min-width: 112px; }
+.dis-waiting .status-pill { height: auto; min-height: 18px; padding-top: 1px; padding-bottom: 1px; justify-content: flex-start; text-align: left; line-height: 1.35; white-space: normal; }
+/* The clock text ("overdue by 1 h 05 min") wraps too, rather than push the table wider than its card. */
+.dis-table .er-late, .dis-table .ph-due { align-items: flex-start; white-space: normal; }
+.dis-table .er-late svg, .dis-table .ph-due svg { flex: none; margin-top: 2px; }
+/* The checklist bar: blue while lines are open, green once every required line is done. */
+.dis-progress { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.dis-table .dis-progress { width: 84px; padding-top: 6px; }
+.dis-progress .meter-fill { background-color: var(--blue-primary); }
+.dis-progress.is-done .meter-fill { background-color: var(--green-emerald); }
+.dis-progress-n { flex: none; font-size: var(--fs-xs); color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+.dis-progress-text { font-size: var(--fs-sm); color: var(--text-secondary); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.dis-clocks { display: flex; flex-direction: column; gap: 4px; }
+/* Label and time apart, but kept close enough to read as one line when the panel is stacked full width. */
+.dis-clock { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 10px; max-width: 420px; margin: 0; font-size: var(--fs-sm); }
+.dis-clock-label { color: var(--text-secondary); }
+.dis-facts .dis-wide { grid-column: 1 / -1; }
+.dis-lines { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.dis-line { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; align-items: start; gap: 8px; padding: 8px 0; border-top: 1px solid var(--border-subtle); }
+.dis-line:first-child { border-top: 0; }
+.dis-line-icon { display: inline-flex; padding-top: 1px; color: var(--text-muted); }
+.dis-line.is-done .dis-line-icon { color: var(--green-dark); }
+.dis-line.is-needs-person .dis-line-icon { color: var(--red-dark); }
+.dis-line.is-waiting .dis-line-icon { color: var(--orange-dark); }
+.dis-line-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.dis-line-name { font-size: var(--fs-body); font-weight: 600; color: var(--text-primary); overflow-wrap: anywhere; }
+.dis-line-name .er-hint { font-weight: 400; }
+.dis-line-main .er-sub { overflow-wrap: anywhere; }
+.dis-line-note { font-style: italic; }
+.dis-line-actions { margin-top: 4px; }
+.dis-lab { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.dis-lab-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: var(--fs-sm); }
+.dis-ended, .dis-gate { display: flex; flex-direction: column; gap: 2px; margin: 0; font-size: var(--fs-body); }
+/* The bill line's "Settle last" hint (design 4.5): a hint, not a rule. */
+.dis-settle { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin-top: 2px; }
+/* The order dialog's follow-up: in how many days, the doctor and the department; they fold on a phone. */
+.dis-follow-up { display: grid; grid-template-columns: minmax(96px, 130px) minmax(0, 1fr) minmax(0, 1fr); gap: 8px 12px; margin-top: 8px; }
+@media (max-width: 640px) { .dis-follow-up { grid-template-columns: minmax(0, 1fr); } }
+.dis-follow-up > div { min-width: 0; }
+/* Edit order: the kind it keeps, and the warning about a follow-up already booked (a cancelled order keeps its own). */
+.dis-edit-kind { margin: 2px 0 0; font-size: var(--fs-body); font-weight: 600; color: var(--text-primary); }
+.admit-notice.dis-booked { margin: 0 0 8px; font-size: var(--fs-sm); }
+.dis-follow-up .form-label { display: block; margin-bottom: 4px; }
+/* The summary editor: a wider dialog, one box per section, the course paragraph's source and Redraft beside its label. */
+.dis-sum-dialog { max-width: 860px; }
+.dis-sum-body:focus { outline: none; }
+.dis-sum-head { align-items: flex-start; }
+.dis-sum-head .admit-patient-detail { overflow-wrap: anywhere; }
+.dis-sum-sections { display: flex; flex-direction: column; gap: 12px; }
+.dis-sum-section { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.dis-sum-label { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-height: 26px; }
+.dis-sum-label .form-label { margin: 0; }
+.dis-sum-redraft { margin-left: auto; display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 4px 8px; }
+.dis-sum-unsaved { font-size: var(--fs-xs); font-weight: 600; color: var(--blue-text); }
+/* R62: a section a newer server version changed, tagged as "Unsaved" tags the doctor's own. */
+.dis-sum-changed { font-size: var(--fs-xs); font-weight: 600; color: var(--orange-dark); letter-spacing: normal; text-transform: none; }
+.dis-sum-section.is-server-changed .dis-sum-text:not(:focus) { border-color: var(--orange-amber); }
+textarea.dis-sum-text { min-height: 52px; padding: 7px 12px; line-height: 1.45; }
+.dis-sum-section.is-changed .dis-sum-text:not(:focus) { border-color: var(--blue-border); }
+.dis-sum-read { display: flex; flex-direction: column; gap: 12px; }
+.dis-sum-read-section { min-width: 0; }
+.dis-sum-read-title { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 0 0 3px; font-size: var(--fs-xs); font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--text-secondary); }
+.dis-sum-read-title .er-hint, .dis-sum-read-title .status-pill { letter-spacing: normal; text-transform: none; }
+.dis-sum-read-text { margin: 0; white-space: pre-line; overflow-wrap: anywhere; font-size: var(--fs-body); line-height: 1.5; color: var(--text-primary); }
+.dis-sum-error { margin: 0; padding: 8px 20px 0; }
+.dis-sum-notice { flex: none; margin: 10px 20px 0; font-size: var(--fs-sm); }
+.dis-sum-footer { flex-wrap: wrap; }
+.dis-sum-foot-text { flex: 1 1 220px; min-width: 0; font-size: var(--fs-sm); color: var(--text-secondary); }
+/* The Queue tab's filters and its target cell; the Summaries to sign and Left today lists. */
+/* The row's Change target carries the patient's name for screen readers; its text stays inside the scrolling box. */
+.dis-queue .table-scroll { position: relative; }
+.dis-filters { margin: 0 0 10px; }
+.dis-filters .rev-select { flex: 0 1 auto; }
+.dis-target { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.dis-list .dis-table td { vertical-align: middle; }
+/* The screen-reader text in a row's button stays inside the scrolling box, so it never widens the page. On a phone, an
+   edge shadow (Revenue's) shows there is more of the row to scroll to: the reprint buttons sit at its end. */
+.dis-list .table-scroll {
+  position: relative;
+  background:
+    linear-gradient(to right, var(--bg-card) 30%, transparent) left center / 36px 100% no-repeat local,
+    linear-gradient(to left, var(--bg-card) 30%, transparent) right center / 36px 100% no-repeat local,
+    radial-gradient(farthest-side at 0 50%, rgba(15, 23, 42, 0.22), transparent) left center / 12px 100% no-repeat scroll,
+    radial-gradient(farthest-side at 100% 50%, rgba(15, 23, 42, 0.22), transparent) right center / 12px 100% no-repeat scroll;
+}
+.dis-sum-title { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
+.dis-nowrap, .dis-row-action { white-space: nowrap; }
+.dis-row-action { text-align: right; }
+.dis-times { white-space: nowrap; }
+.dis-minutes { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
+.dis-reprints { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.dis-reprint { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.dis-reprints .er-error { margin: 0; white-space: normal; }
+/* Left today on a phone (R64 M9): each stay stacks as a block, so the reprint buttons need no sideways scroll. The
+   header row stays for screen readers; the Order to leaving cell carries its own label instead. */
+@media (max-width: 640px) {
+  .dis-left .table-scroll { background: none; }
+  .dis-left .table-scroll > table { min-width: 0; }
+  .dis-left thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .dis-left tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "patient ended" "bed bed" "times times" "minutes minutes" "reprint reprint";
+    gap: 4px 12px;
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--border-subtle);
+    cursor: default;
+  }
+  .dis-left tbody td, .dis-left tbody td:first-child { display: block; min-width: 0; padding: 0; border: 0; }
+  .dis-left .dis-left-patient { grid-area: patient; }
+  .dis-left .dis-left-ended { grid-area: ended; justify-self: end; }
+  .dis-left .dis-left-bed { grid-area: bed; }
+  .dis-left .dis-left-bed .er-sub { display: inline; margin-left: 6px; }
+  .dis-left .dis-left-times { grid-area: times; white-space: normal; }
+  .dis-left .dis-left-minutes { grid-area: minutes; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+  .dis-left .dis-left-minutes::before { content: attr(data-label); font-size: var(--fs-xs); color: var(--text-secondary); }
+  .dis-left .dis-left-reprint { grid-area: reprint; padding-top: 4px; }
+  .dis-left .dis-reprints { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+}
+/* Where the browser can, each box fits its text (the rows estimate is the fallback). */
+@supports (field-sizing: content) {
+  textarea.dis-sum-text { field-sizing: content; max-height: 360px; }
+}
+
+/* ===== Discharge in the rest of the app (Task 18) ===== */
+/* Beds & Rooms: the leaving marker on an occupied tile and its legend keys (green once Ready to leave), and the bed panel's checklist line. */
+.bed-tile-leaving { color: var(--blue-text); }
+.bed-tile-leaving.is-ready { color: var(--green-dark); }
+.bed-facts dd.bed-discharge { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; }
+/* Patients: the two statuses a stay can end with besides Discharged. Calm and distinct: an outline, never error red. */
+.status-pill.deceased { background-color: var(--bg-card); color: var(--text-primary); border-color: var(--text-muted); }
+.status-pill.left-without { background-color: var(--bg-card); color: var(--orange-dark); border-color: var(--orange-border); height: auto; white-space: normal; text-align: center; line-height: 1.25; }
+/* Pharmacy: a take-home order's planned leaving time on its own line under the Recent orders status. */
+.ph-due.dis-leaving-row { display: flex; margin-top: 3px; }
+/* Settings → Discharge: the two rule rows, the time field and the warning-signs box. */
+.dis-rules { display: flex; flex-direction: column; gap: 12px; }
+.ls-inputs .input-field.dis-time { width: 116px; }
+textarea.input-field.dis-signs { width: 100%; min-height: 110px; padding: 8px 10px; line-height: 1.5; resize: vertical; }

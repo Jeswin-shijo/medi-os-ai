@@ -11,7 +11,9 @@ interface DischargePlanProps {
   onViewAll?: () => void;
 }
 
+/** An open discharge order (the doctor has given it) outranks the dates: the Discharge page holds its clock. */
 const status = (item: DischargeItem): { label: string; pill: string } => {
+  if (item.ordered) return { label: 'Ordered', pill: 'blue' };
   if (item.overdue) return { label: 'Overdue', pill: 'red' };
   if (isClinicToday(item.dueAt)) return { label: 'Due today', pill: 'orange' };
   return { label: 'Tomorrow', pill: 'gray' };
@@ -50,7 +52,7 @@ export const DischargePlan: React.FC<DischargePlanProps> = ({ items, limit, onVi
               {shown.map((item) => {
                 const s = status(item);
                 return (
-                  <tr key={item.admissionId} className={item.overdue ? 'is-overdue' : undefined}>
+                  <tr key={item.admissionId} className={item.overdue && !item.ordered ? 'is-overdue' : undefined}>
                     <td className="bagent-name">{item.patientName}</td>
                     <td>{item.bedLabel}</td>
                     <td className="bagent-time">{dayAndTime(item.dueAt)}</td>
