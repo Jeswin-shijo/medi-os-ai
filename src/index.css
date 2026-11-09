@@ -4509,3 +4509,52 @@ button.sch-cal-block:focus-visible { outline: 2px solid var(--blue-primary); out
 @media (max-width: 640px) { .dis-follow-up { grid-template-columns: minmax(0, 1fr); } }
 .dis-follow-up > div { min-width: 0; }
 .dis-follow-up .form-label { display: block; margin-bottom: 4px; }
+/* The summary editor: a wider dialog, one box per section, the course paragraph's source and Redraft beside its label. */
+.dis-sum-dialog { max-width: 860px; }
+.dis-sum-body:focus { outline: none; }
+.dis-sum-head { align-items: flex-start; }
+.dis-sum-head .admit-patient-detail { overflow-wrap: anywhere; }
+.dis-sum-sections { display: flex; flex-direction: column; gap: 12px; }
+.dis-sum-section { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.dis-sum-label { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-height: 26px; }
+.dis-sum-label .form-label { margin: 0; }
+.dis-sum-redraft { margin-left: auto; }
+.dis-sum-unsaved { font-size: var(--fs-xs); font-weight: 600; color: var(--blue-text); }
+textarea.dis-sum-text { min-height: 52px; padding: 7px 12px; line-height: 1.45; }
+.dis-sum-section.is-changed .dis-sum-text:not(:focus) { border-color: var(--blue-border); }
+.dis-sum-read { display: flex; flex-direction: column; gap: 12px; }
+.dis-sum-read-section { min-width: 0; }
+.dis-sum-read-title { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 0 0 3px; font-size: var(--fs-xs); font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--text-secondary); }
+.dis-sum-read-title .er-hint, .dis-sum-read-title .status-pill { letter-spacing: normal; text-transform: none; }
+.dis-sum-read-text { margin: 0; white-space: pre-line; overflow-wrap: anywhere; font-size: var(--fs-body); line-height: 1.5; color: var(--text-primary); }
+.dis-sum-error { margin: 0; padding: 8px 20px 0; }
+.dis-sum-notice { flex: none; margin: 10px 20px 0; font-size: var(--fs-sm); }
+.dis-sum-footer { flex-wrap: wrap; }
+.dis-sum-foot-text { flex: 1 1 220px; min-width: 0; font-size: var(--fs-sm); color: var(--text-secondary); }
+/* The Queue tab's filters and its target cell; the Summaries to sign and Left today lists. */
+.dis-filters { margin: 0 0 10px; }
+.dis-filters .rev-select { flex: 0 1 auto; }
+.dis-target { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.dis-list .dis-table td { vertical-align: middle; }
+/* The screen-reader text in a row's button stays inside the scrolling box, so it never widens the page. On a phone, an
+   edge shadow (Revenue's) shows there is more of the row to scroll to: the reprint buttons sit at its end. */
+.dis-list .table-scroll {
+  position: relative;
+  background:
+    linear-gradient(to right, var(--bg-card) 30%, transparent) left center / 36px 100% no-repeat local,
+    linear-gradient(to left, var(--bg-card) 30%, transparent) right center / 36px 100% no-repeat local,
+    radial-gradient(farthest-side at 0 50%, rgba(15, 23, 42, 0.22), transparent) left center / 12px 100% no-repeat scroll,
+    radial-gradient(farthest-side at 100% 50%, rgba(15, 23, 42, 0.22), transparent) right center / 12px 100% no-repeat scroll;
+}
+.dis-sum-title { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
+.dis-nowrap, .dis-row-action { white-space: nowrap; }
+.dis-row-action { text-align: right; }
+.dis-times { white-space: nowrap; }
+.dis-minutes { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
+.dis-reprints { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.dis-reprint { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.dis-reprints .er-error { margin: 0; white-space: normal; }
+/* Where the browser can, each box fits its text (the rows estimate is the fallback). */
+@supports (field-sizing: content) {
+  textarea.dis-sum-text { field-sizing: content; max-height: 360px; }
+}

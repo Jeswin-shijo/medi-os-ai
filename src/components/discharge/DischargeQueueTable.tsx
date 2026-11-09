@@ -1,5 +1,5 @@
 import React from 'react';
-import { AlertTriangle, Clock } from 'lucide-react';
+import { AlertTriangle, CalendarClock, Clock } from 'lucide-react';
 import type { DischargeQueueRow } from '../../types';
 import { useNow } from '../../hooks/useNow';
 import { dayAndTime } from '../../utils/beds';
@@ -21,17 +21,42 @@ interface DischargeQueueTableProps {
   hint: string;
   /** What an empty list says. */
   empty: string;
+  /** Under the heading, above the table: the Queue tab's filters. */
+  toolbar?: React.ReactNode;
+  /** The Queue tab: a row with no order shows its target day, and Change target when this is given (doctor, admin). */
+  showTarget?: boolean;
+  onChangeTarget?(row: DischargeQueueRow): void;
 }
 
 /**
  * The clock cell. With an order whose window is open, the time left on the order-to-leaving clock (`leaveDueAt` is real
  * time); with a window still to open, when it opens (clinic clock); with no order, where the target day stands.
  */
-const ClockCell: React.FC<{ row: DischargeQueueRow; now: number }> = ({ row, now }) => {
+const ClockCell: React.FC<{ row: DischargeQueueRow; now: number; showTarget?: boolean; onChangeTarget?(row: DischargeQueueRow): void }> = ({ row, now, showTarget, onChangeTarget }) => {
   if (!row.orderId) {
-    return (
+    const pill = (
       <span className={`status-pill sm ${STATUS_PILL[row.status]}`} data-tip={row.status === 'overdue' ? `Target was ${displayDay(row.targetDay)}` : undefined}>
         {STATUS_LABEL[row.status]}
+      </span>
+    );
+    if (!showTarget) return pill;
+    return (
+      <span className="dis-target">
+        {pill}
+        <span className="er-sub">Target {displayDay(row.targetDay)}</span>
+        {onChangeTarget && (
+          <button
+            type="button"
+            className="btn-secondary btn-sm"
+            onClick={(e) => {
+              // The row selects its plan; this button only opens the dialog.
+              e.stopPropagation();
+              onChangeTarget(row);
+            }}
+          >
+            <CalendarClock size={13} aria-hidden="true" /> Change target
+          </button>
+        )}
       </span>
     );
   }
@@ -46,8 +71,8 @@ const ClockCell: React.FC<{ row: DischargeQueueRow; now: number }> = ({ row, now
   );
 };
 
-/** "Today and tomorrow" (and later the Queue tab): who is going, how far the checklist has come, what it waits on, and the clock. */
-export const DischargeQueueTable: React.FC<DischargeQueueTableProps> = ({ rows, error, onRetry, selectedId, onSelect, title, hint, empty }) => {
+/** "Today and tomorrow" and the Queue tab: who is going, how far the checklist has come, what it waits on, and the clock. */
+export const DischargeQueueTable: React.FC<DischargeQueueTableProps> = ({ rows, error, onRetry, selectedId, onSelect, title, hint, empty, toolbar, showTarget, onChangeTarget }) => {
   // The clock moves with real time, not only with data.
   const now = useNow();
   return (
@@ -59,6 +84,7 @@ export const DischargeQueueTable: React.FC<DischargeQueueTableProps> = ({ rows, 
         </div>
         {rows && <span className="bagent-hint">{rows.length === 1 ? '1 patient' : `${rows.length} patients`}</span>}
       </div>
+      {toolbar}
       {!rows ? (
         error ? (
           <p className="data-empty" role="alert">
@@ -131,7 +157,7 @@ export const DischargeQueueTable: React.FC<DischargeQueueTableProps> = ({ rows, 
                       {r.waitingDetail && <span className="er-sub lab-block">{r.waitingDetail}</span>}
                     </td>
                     <td>
-                      <ClockCell row={r} now={now} />
+                      <ClockCell row={r} now={now} showTarget={showTarget} onChangeTarget={onChangeTarget} />
                     </td>
                   </tr>
                 );

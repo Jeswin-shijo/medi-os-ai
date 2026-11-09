@@ -11,10 +11,12 @@ interface LabDialogShellProps {
   busy: boolean;
   onClose(): void;
   children: React.ReactNode;
+  /** An extra class on the dialog box (a wider dialog, say); none by default. */
+  className?: string;
 }
 
 /** A modal for the Lab tabs: focus trap, Escape, no close while busy, and focus back to the button that opened it. */
-export const LabDialogShell: React.FC<LabDialogShellProps> = ({ title, icon, busy, onClose, children }) => {
+export const LabDialogShell: React.FC<LabDialogShellProps> = ({ title, icon, busy, onClose, children, className }) => {
   const uid = useId();
   const boxRef = useRef<HTMLDivElement>(null);
   const [opener] = useState(() => document.activeElement as HTMLElement | null);
@@ -60,7 +62,7 @@ export const LabDialogShell: React.FC<LabDialogShellProps> = ({ title, icon, bus
   const titleId = `${uid}-title`;
   return createPortal(
     <div className="modal-overlay" onClick={() => closeGuard.current()}>
-      <div ref={boxRef} className="modal-content-box admit-dialog" role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1} onClick={(e) => e.stopPropagation()}>
+      <div ref={boxRef} className={`modal-content-box admit-dialog${className ? ` ${className}` : ''}`} role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1} onClick={(e) => e.stopPropagation()}>
         <div className="modal-header">
           <h3 id={titleId} className="admit-title">
             {icon}

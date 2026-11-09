@@ -5,6 +5,9 @@ import { DISCHARGE_PLAN_KEY, DISCHARGE_TAB_KEY, canReadDischarge } from '../../u
 import { ScreenHeader } from '../common/ScreenHeader';
 import { LivePill } from '../beds/LivePill';
 import { DischargeOverview } from '../discharge/DischargeOverview';
+import { DischargeQueueTab } from '../discharge/DischargeQueueTab';
+import { LeftToday } from '../discharge/LeftToday';
+import { SummariesToSign } from '../discharge/SummariesToSign';
 
 type Tab = 'overview' | 'queue' | 'summaries' | 'left';
 
@@ -14,13 +17,6 @@ const TABS: { id: Tab; label: string }[] = [
   { id: 'summaries', label: 'Summaries to sign' },
   { id: 'left', label: 'Left today' }
 ];
-
-/** What the tabs still to come will hold. */
-const COMING: Record<Exclude<Tab, 'overview'>, string> = {
-  queue: 'Every discharge plan in progress, by ward, doctor and status, with later target days.',
-  summaries: 'Summaries waiting for a doctor to sign, oldest first.',
-  left: 'The discharges completed today, with their times and reprints.'
-};
 
 const readTab = (): Tab => {
   try {
@@ -150,10 +146,21 @@ const DischargeAgentPage: React.FC<{ role: string }> = ({ role }) => {
             panelRef={panelRef}
             headingRef={headingRef}
           />
+        ) : tab === 'queue' ? (
+          <DischargeQueueTab
+            role={role}
+            version={discharge.version}
+            eventVersion={discharge.eventVersion}
+            onChanged={discharge.reload}
+            selectedPlanId={selectedPlanId}
+            onSelect={select}
+            panelRef={panelRef}
+            headingRef={headingRef}
+          />
+        ) : tab === 'summaries' ? (
+          <SummariesToSign role={role} version={discharge.version} onChanged={discharge.reload} />
         ) : (
-          <section className="medios-card bagent-card">
-            <p className="data-empty">{COMING[tab]} Not built yet.</p>
-          </section>
+          <LeftToday role={role} version={discharge.version} targetMinutes={discharge.overview?.targetMinutes ?? null} />
         )}
       </div>
     </div>

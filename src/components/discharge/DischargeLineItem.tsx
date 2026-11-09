@@ -1,5 +1,5 @@
 import React from 'react';
-import { Circle, CircleAlert, CircleCheck, CircleMinus } from 'lucide-react';
+import { Circle, CircleAlert, CircleCheck, CircleMinus, FileText } from 'lucide-react';
 import type { DischargeLabRequestRow, DischargeLine, DischargeLineState, DischargeOrderView } from '../../types';
 import { dayAndTime } from '../../utils/beds';
 import { LINE_STATE_LABEL, LINE_STATE_PILL, OWNER_LABEL, canAdminDischarge, canOrderDischarge, canTick } from '../../utils/discharge';
@@ -28,12 +28,16 @@ export interface LineHandlers {
   onOpenBill(): void;
   onOpenPharmacy(): void;
   onOpenFollowUps(): void;
+  /** The summary editor (read only for those who cannot sign, and once signed). */
+  onOpenSummary(): void;
 }
 
 interface LineItemProps {
   line: DischargeLine;
   order: DischargeOrderView;
   labRequests: DischargeLabRequestRow[];
+  /** The order's summary is drafted: the summary line can open it. */
+  hasSummary: boolean;
   role: string;
   /** The order is in progress: lines can still change. */
   open: boolean;
@@ -46,7 +50,7 @@ interface LineItemProps {
 }
 
 /** One line: its state, owner and short text, and the action this person can take on it. */
-export const LineItem: React.FC<LineItemProps> = ({ line, order, labRequests, role, open, busy, error, settleLast, handlers }) => {
+export const LineItem: React.FC<LineItemProps> = ({ line, order, labRequests, hasSummary, role, open, busy, error, settleLast, handlers }) => {
   const settled = line.state === 'done' || line.state === 'not-needed';
   const who = settled ? doneBy(line) : '';
   const text = [line.detail, who].filter(Boolean).join(' · ');
@@ -77,7 +81,11 @@ export const LineItem: React.FC<LineItemProps> = ({ line, order, labRequests, ro
           </span>
         )}
         {line.key === 'lab' && labRequests.length > 0 && <LabRequests requests={labRequests} canOrder={open && canOrderDischarge(role)} busy={busy} onFollowUpLater={handlers.onFollowUpLater} />}
-        <LineActions line={line} order={order} role={role} open={open} tickable={tickable} busy={busy} handlers={handlers} />
+        {line.key === 'summary' ? (
+          <SummaryActions line={line} hasSummary={hasSummary} role={role} open={open} busy={busy} onOpen={handlers.onOpenSummary} />
+        ) : (
+          <LineActions line={line} order={order} role={role} open={open} tickable={tickable} busy={busy} handlers={handlers} />
+        )}
         <ActionError error={error} />
       </div>
       <span className={`status-pill sm ${LINE_STATE_PILL[line.state]}`}>{LINE_STATE_LABEL[line.state]}</span>
@@ -114,23 +122,57 @@ interface LineActionsProps {
   handlers: LineHandlers;
 }
 
+interface SummaryActionsProps {
+  line: DischargeLine;
+  hasSummary: boolean;
+  role: string;
+  open: boolean;
+  busy: string | null;
+  onOpen(): void;
+}
+
+/**
+ * The summary line: Open summary for a doctor or an admin while it waits to be signed, else View summary (any reader,
+ * signed or not, and after the patient has left). Opening never drafts it (Task 10 M7): until the background draft
+ * has saved it, the line says so, and a doctor may ask for it with Draft it now.
+ */
+const SummaryActions: React.FC<SummaryActionsProps> = ({ line, hasSummary, role, open, busy, onOpen }) => {
+  const canSign = canOrderDischarge(role);
+  if (!hasSummary) {
+    if (!open || line.state === 'done') return null;
+    return (
+      <>
+        <span className="er-sub">The summary is being drafted. It shows here in a moment.</span>
+        {canSign && (
+          <div className="er-actions dis-line-actions">
+            <button type="button" className="btn-secondary btn-sm" disabled={busy !== null} onClick={onOpen}>
+              Draft it now
+            </button>
+          </div>
+        )}
+      </>
+    );
+  }
+  const toSign = canSign && open && line.state !== 'done';
+  return (
+    <div className="er-actions dis-line-actions">
+      <button type="button" className={toSign ? 'btn-primary btn-sm' : 'btn-secondary btn-sm'} disabled={busy !== null} onClick={onOpen}>
+        <FileText size={13} aria-hidden="true" /> {toSign ? 'Open summary' : 'View summary'}
+      </button>
+    </div>
+  );
+};
+
 /**
  * What this person can do on a line still open: a hand line marked done (Body handed over through its receiver
  * dialog); a take-home or follow-up line marked not needed; Open in Pharmacy, Open bill and the admin's no-bill
- * override. The summary editor comes with Task 17.
+ * override. The summary line has its own (SummaryActions).
  */
 const LineActions: React.FC<LineActionsProps> = ({ line, order, role, open, tickable, busy, handlers }) => {
   if (!open || line.state === 'done' || line.state === 'not-needed') return null;
   const buttons: React.ReactNode[] = [];
   const saving = busy === line.key;
   const idle = busy === null;
-  if (line.key === 'summary' && canOrderDischarge(role)) {
-    buttons.push(
-      <button key="summary" type="button" className="btn-secondary btn-sm" disabled>
-        Open summary
-      </button>
-    );
-  }
   if (line.key === 'take-home' && order.takeHomeOrderIds.length > 0 && canReadPharmacy(role)) {
     buttons.push(
       <button key="pharmacy" type="button" className="btn-secondary btn-sm" disabled={!idle} onClick={handlers.onOpenPharmacy}>

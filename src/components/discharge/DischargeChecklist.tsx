@@ -1,17 +1,13 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AlertTriangle, CalendarClock, Clock, LogOut, Play, ReceiptText } from 'lucide-react';
-import { useApp } from '../../context/appContextCore';
-import { dischargeService, revenueService } from '../../services';
+import { dischargeService } from '../../services';
 import { errorMessage } from '../../services/api';
-import type { DischargeCompletionKind, DischargeDetail, DischargeGatePass, DischargeLine, DischargeOrderView, DischargePlanView, DischargeQueueRow } from '../../types';
+import type { DischargeCompletionKind, DischargeDetail, DischargeLine, DischargeOrderView, DischargePlanView, DischargeQueueRow } from '../../types';
 import { useNow } from '../../hooks/useNow';
 import { dayAndTime } from '../../utils/beds';
 import { displayDay } from '../../utils/clinicDate';
 import { timeLeft } from '../../utils/coordinator';
 import { KIND_LABEL, STATUS_LABEL, STATUS_PILL, canOrderDischarge, mayLeaveOf } from '../../utils/discharge';
-import { printGatePass, printHeader } from '../../utils/dischargePrint';
-import { PHARMACY_TAB_KEY } from '../../utils/pharmacy';
-import { stageRevenueBill } from '../../utils/revenue';
 import { MeterBar } from '../beds/charts/MeterBar';
 import { useErAction } from '../er/useErAction';
 import { ReasonDialog } from '../scheduling/ReasonDialog';
@@ -19,8 +15,10 @@ import { BodyReceiverDialog } from './BodyReceiverDialog';
 import { ActionError } from './DischargeActionError';
 import { LeavingSection, LeftWithoutDischargeDialog } from './DischargeLeaving';
 import { LineItem } from './DischargeLineItem';
+import { DischargeSummaryEditor } from './DischargeSummaryEditor';
 import { OrderDischargeDialog } from './OrderDischargeDialog';
 import { TargetDateDialog } from './TargetDateDialog';
+import { useChecklistActions } from './useChecklistActions';
 
 /** Changes elsewhere settle for this long before the panel reloads; a burst of events costs one request. */
 const RELOAD_MS = 300;
@@ -50,7 +48,8 @@ type PanelDialog =
   | { kind: 'cancel'; order: DischargeOrderView }
   | { kind: 'override'; order: DischargeOrderView }
   | { kind: 'receiver'; order: DischargeOrderView }
-  | { kind: 'away'; plan: DischargePlanView };
+  | { kind: 'away'; plan: DischargePlanView }
+  | { kind: 'summary'; order: DischargeOrderView };
 
 interface DischargeChecklistProps {
   planId: string;
@@ -86,14 +85,11 @@ const ClockLine: React.FC<{ label: string; dueAt: string; now: number }> = ({ la
  * `onDone(detail)` the order and checklist dialogs hand their answer to.
  */
 export const DischargeChecklist: React.FC<DischargeChecklistProps> = ({ planId, row, role, version, headingRef, onChanged }) => {
-  const { setActiveScreen } = useApp();
   const [detail, setDetail] = useState<DischargeDetail | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [tries, setTries] = useState(0);
   const [dialog, setDialog] = useState<PanelDialog | null>(null);
   const [confirmLeave, setConfirmLeave] = useState(false);
-  /** The gate pass this person printed last: the panel shows its money line as it was printed (the detail has none). */
-  const [lastPass, setLastPass] = useState<DischargeGatePass | null>(null);
   /** The action last pressed: its refusal shows in the section that holds its button. */
   const [errorAt, setErrorAt] = useState<string | null>(null);
   const { busy, error, run } = useErAction();
@@ -164,57 +160,18 @@ export const DischargeChecklist: React.FC<DischargeChecklistProps> = ({ planId, 
     headingRef.current?.focus({ preventScroll: true });
   };
   const focusHeading = () => headingRef.current?.focus({ preventScroll: true });
-
-  /**
-   * Print gate pass (or a REPRINT). One press, one print: the header lookup, the print and the panel's re-read all run
-   * inside the action's lock, so the button stays off until the panel shows the pass (review M3). The route answers
-   * with what it prints, not the panel, so the panel is read again; that read takes a load number like every other
-   * load, and an answer or load that lands after it wins. Should it fail, the panel loads again the usual way.
-   */
-  const printPass = async (order: DischargeOrderView) => {
-    setErrorAt('print');
-    const printed = await run('print', async () => {
-      const view = await dischargeService.gatePass(order.id);
-      printGatePass({ ...view, header: await printHeader(view.header) });
-      setLastPass(view);
-      const mine = ++seq.current;
-      const next = await dischargeService.detail(planId).catch(() => null);
-      return { next: seq.current === mine ? next : null, failed: !next };
-    });
-    if (!printed) return;
-    if (printed.next) apply(printed.next);
-    else if (printed.failed) {
-      retry.current = true;
-      setTries((n) => n + 1);
-    }
+  /** Load the panel again now, the way Try again does. */
+  const reload = () => {
+    retry.current = true;
+    setTries((n) => n + 1);
   };
-
-  /** Open bill (admin, front desk): the stay's admission bill on Revenue's Running bills, the one still open first. */
-  const openBill = async (plan: DischargePlanView) => {
-    setErrorAt('bill');
-    const billId = await run('bill', async () => {
-      try {
-        const bills = await revenueService.bills({ kind: 'admission', q: plan.patient.uhid });
-        const stay = bills.filter((b) => b.admission === plan.admissionId);
-        return (stay.find((b) => b.state !== 'settled') ?? stay[0])?._id ?? null;
-      } catch {
-        // Running bills opens with no bill chosen; the desk can search there.
-        return null;
-      }
-    });
-    if (billId === undefined) return;
-    stageRevenueBill(billId);
-    setActiveScreen('revenue-agent');
+  /** Read the panel once more under the load counter: an answer or load that lands after it wins. */
+  const reread = async () => {
+    const mine = ++seq.current;
+    const next = await dischargeService.detail(planId).catch(() => null);
+    return { next: seq.current === mine ? next : null, failed: !next };
   };
-  /** Open in Pharmacy: the To issue tab, where the take-home medicines wait. */
-  const openPharmacy = () => {
-    try {
-      sessionStorage.setItem(PHARMACY_TAB_KEY, 'to-issue');
-    } catch {
-      // The Pharmacy Agent opens on its last tab instead.
-    }
-    setActiveScreen('pharmacy-agent');
-  };
+  const { lastPass, printPass, openBill, openPharmacy, openFollowUps } = useChecklistActions({ run, setErrorAt, apply, reread, reload });
 
   const plan = detail?.plan;
   const order = detail?.order;
@@ -256,14 +213,7 @@ export const DischargeChecklist: React.FC<DischargeChecklistProps> = ({ planId, 
         loadError ? (
           <p className="er-error" role="alert">
             {loadError}{' '}
-            <button
-              type="button"
-              className="btn-secondary btn-sm"
-              onClick={() => {
-                retry.current = true;
-                setTries((n) => n + 1);
-              }}
-            >
+            <button type="button" className="btn-secondary btn-sm" onClick={reload}>
               Try again
             </button>
           </p>
@@ -331,6 +281,7 @@ export const DischargeChecklist: React.FC<DischargeChecklistProps> = ({ planId, 
                     line={line}
                     order={order}
                     labRequests={detail.labRequests}
+                    hasSummary={!!detail.summary}
                     role={role}
                     open={open}
                     busy={busy}
@@ -343,7 +294,8 @@ export const DischargeChecklist: React.FC<DischargeChecklistProps> = ({ planId, 
                       onOverride: () => setDialog({ kind: 'override', order }),
                       onOpenBill: () => void openBill(detail.plan),
                       onOpenPharmacy: openPharmacy,
-                      onOpenFollowUps: () => setActiveScreen('follow-ups')
+                      onOpenFollowUps: openFollowUps,
+                      onOpenSummary: () => setDialog({ kind: 'summary', order })
                     }}
                   />
                 ))}
@@ -369,6 +321,24 @@ export const DischargeChecklist: React.FC<DischargeChecklistProps> = ({ planId, 
       {dialog?.kind === 'order' && <OrderDischargeDialog planId={dialog.plan.id} patient={dialog.plan.patient} onClose={() => setDialog(null)} onDone={done} />}
       {dialog?.kind === 'target' && <TargetDateDialog planId={dialog.plan.id} patientName={dialog.plan.patient.name} targetDay={dialog.plan.targetDay} onClose={() => setDialog(null)} onDone={done} />}
       {dialog?.kind === 'receiver' && <BodyReceiverDialog orderId={dialog.order.id} patientName={name} onClose={() => setDialog(null)} onDone={done} />}
+      {dialog?.kind === 'summary' && (
+        <DischargeSummaryEditor
+          orderId={dialog.order.id}
+          patientName={name}
+          role={role}
+          orderOpen={open && order?.id === dialog.order.id}
+          onClose={() => {
+            setDialog(null);
+            // Draft it now: opening drafted the summary, so the line can offer it from now on.
+            if (!detail?.summary) reload();
+          }}
+          onChanged={() => {
+            // The summary routes answer with the summary, not the panel: the summary line is read again.
+            reload();
+            onChanged();
+          }}
+        />
+      )}
       {dialog?.kind === 'away' && (
         <LeftWithoutDischargeDialog planId={dialog.plan.id} patientName={dialog.plan.patient.name} bedLabel={dialog.plan.bedLabel} onClose={() => setDialog(null)} onDone={apply} onFinished={focusHeading} />
       )}

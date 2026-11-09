@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { BedDouble, CalendarClock, DoorOpen, ListChecks, Sparkles, Timer } from 'lucide-react';
 import { dischargeService } from '../../services';
 import { errorMessage } from '../../services/api';
-import type { CoordinatorEvent, DischargeCard, DischargeOverview as OverviewData, DischargeText, StatCardData } from '../../types';
+import type { CoordinatorEvent, DischargeCard, DischargeOverview as OverviewData, DischargeQueueRow, DischargeText, StatCardData } from '../../types';
 import { split } from '../../utils/layout';
 import { StatCard } from '../beds/StatCard';
 import { DischargeChecklist } from './DischargeChecklist';
@@ -71,16 +71,7 @@ export const DischargeOverview: React.FC<DischargeOverviewProps> = ({ overview, 
           hint="Longest waiting first"
           empty="Nobody is due to leave today or tomorrow."
         />
-        <section ref={panelRef} className="medios-card er-panel" aria-label="Discharge checklist">
-          {selectedPlanId ? (
-            <DischargeChecklist key={selectedPlanId} planId={selectedPlanId} row={selectedRow} role={role} version={version} headingRef={headingRef} onChanged={onChanged} />
-          ) : (
-            <>
-              <h3 className="card-title">Checklist</h3>
-              <p className="data-empty">Select a patient to see the discharge checklist.</p>
-            </>
-          )}
-        </section>
+        <ChecklistCard planId={selectedPlanId} row={selectedRow} role={role} version={version} panelRef={panelRef} headingRef={headingRef} onChanged={onChanged} />
       </div>
 
       <div className="cols-2 bagent-grid er-lower">
@@ -95,6 +86,31 @@ export const DischargeOverview: React.FC<DischargeOverviewProps> = ({ overview, 
     </div>
   );
 };
+
+interface ChecklistCardProps {
+  planId: string | null;
+  /** The plan's row in the list beside it, so the header shows at once. */
+  row: DischargeQueueRow | null;
+  role: string;
+  version: number;
+  panelRef: React.RefObject<HTMLElement | null>;
+  headingRef: React.RefObject<HTMLHeadingElement | null>;
+  onChanged(): void;
+}
+
+/** The card beside a list of plans (the Overview and the Queue tab): the chosen plan's checklist panel. */
+export const ChecklistCard: React.FC<ChecklistCardProps> = ({ planId, row, role, version, panelRef, headingRef, onChanged }) => (
+  <section ref={panelRef} className="medios-card er-panel" aria-label="Discharge checklist">
+    {planId ? (
+      <DischargeChecklist key={planId} planId={planId} row={row} role={role} version={version} headingRef={headingRef} onChanged={onChanged} />
+    ) : (
+      <>
+        <h3 className="card-title">Checklist</h3>
+        <p className="data-empty">Select a patient to see the discharge checklist.</p>
+      </>
+    )}
+  </section>
+);
 
 /** "Summarise today": the AI writes it from counts only (due, clearing, ready, left, the average against the target). */
 const DaySummaryCard: React.FC = () => {

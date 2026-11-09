@@ -1,12 +1,12 @@
-import { settingsService } from '../services';
+import { dischargeService, settingsService } from '../services';
 import type { DischargeGatePass, DischargeSummaryView } from '../types';
 import { displayDateTime } from './clinicDate';
 import { escapeHtml as h, printDocument } from './print';
 
 /**
- * The header a discharge printout carries (the gate pass, and the summary in Task 17): Settings → Discharge's
- * gate-pass header, or, while that is empty (its default), the hospital's name from Settings, as design 4.5 asks the
- * pass to show. '' when neither can be read; the print then says "MediOS Hospital", as Revenue's do.
+ * The header a discharge printout carries (the gate pass and the summary): Settings → Discharge's gate-pass header,
+ * or, while that is empty (its default), the hospital's name from Settings, as design 4.5 asks the pass to show. ''
+ * when neither can be read; the print then says "MediOS Hospital", as Revenue's do.
  */
 export async function printHeader(header: string): Promise<string> {
   if (header.trim()) return header;
@@ -15,6 +15,17 @@ export async function printHeader(header: string): Promise<string> {
   } catch {
     return '';
   }
+}
+
+/** The summary's header: the gate pass's view carries its own, so the summary reads Settings → Discharge for it. */
+export async function summaryHeader(): Promise<string> {
+  let header = '';
+  try {
+    header = (await dischargeService.settings()).gatePassHeader ?? '';
+  } catch {
+    // The hospital's name instead (printHeader).
+  }
+  return printHeader(header);
 }
 
 // Revenue's print style (utils/revenuePrint.ts): the hospital header over a 2 px rule, a letter-spaced title, a
