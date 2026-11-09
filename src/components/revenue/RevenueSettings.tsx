@@ -156,7 +156,11 @@ const Threshold: React.FC<CardProps> = ({ cfg, onSaved }) => {
 
 const Grace: React.FC<CardProps> = ({ cfg, onSaved }) => {
   const [v, setV] = useState(String(cfg.graceHours));
-  const s = useSection(async () => onSaved(await revenueService.saveSettings({ graceHours: num(v) })), 'Checkout grace saved');
+  // 0 is a real choice here (no grace), so an empty box is refused rather than saved as 0.
+  const s = useSection(async () => {
+    if (v.trim() === '') throw new Error('Give the checkout grace in whole hours, from 0 to 24.');
+    onSaved(await revenueService.saveSettings({ graceHours: num(v) }));
+  }, 'Checkout grace saved');
   return (
     <section className="medios-card cs-card" aria-label="Checkout grace">
       <div className="card-header-row">

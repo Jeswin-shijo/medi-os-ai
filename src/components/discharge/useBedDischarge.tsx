@@ -40,7 +40,8 @@ export function useBedDischarge(bed: BoardBed, role: string, onChanged: () => vo
   const [loaded, setLoaded] = useState<{ admissionId: string; detail: DischargeDetail | null } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [tries, setTries] = useState(0);
-  const [ordering, setOrdering] = useState(false);
+  /** The plan the order dialog was opened for: the dialog shows only while the bed still holds that plan's stay. */
+  const [orderingPlan, setOrderingPlan] = useState<string | null>(null);
   // After ordering here, focus goes to the new Open discharge (the Order discharge button that opened the dialog is gone).
   const openRef = useRef<HTMLButtonElement>(null);
   const focusOpen = useRef(false);
@@ -119,17 +120,17 @@ export function useBedDischarge(bed: BoardBed, role: string, onChanged: () => vo
 
   const action =
     detail && !order && detail.plan.state !== 'completed' && canOrderDischarge(role) ? (
-      <button type="button" className="btn-primary btn-sm" onClick={() => setOrdering(true)}>
+      <button type="button" className="btn-primary btn-sm" onClick={() => setOrderingPlan(detail.plan.id)}>
         <LogOut size={13} aria-hidden="true" /> Order discharge
       </button>
     ) : null;
 
   const dialog =
-    ordering && detail ? (
+    detail && orderingPlan === detail.plan.id ? (
       <OrderDischargeDialog
         planId={detail.plan.id}
         patient={detail.plan.patient}
-        onClose={() => setOrdering(false)}
+        onClose={() => setOrderingPlan(null)}
         onDone={(next) => {
           // R48: the route answers with the plan's checklist, so the line shows it at once; the board reloads for the marker.
           setLoaded({ admissionId, detail: next });

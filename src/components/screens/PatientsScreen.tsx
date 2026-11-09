@@ -478,7 +478,7 @@ export const PatientsScreen: React.FC = () => {
               </span>
             </div>
             <FilterBox label="Department" value={department} options={departments} width={84} onChange={(val) => { setDepartment(val); setPage(1); }} />
-            <FilterBox label="Status" value={statusFilter} options={['All', 'Today', 'Admitted', 'Follow-up', 'Discharged', 'Deceased', 'Left without discharge']} width={66} onChange={(val) => { setStatusFilter(val); setPage(1); }} />
+            <FilterBox label="Status" value={statusFilter} options={['All', 'Today', 'Admitted', 'Follow-up', 'Discharged', 'Deceased', 'Left without discharge']} width={statusFilter === 'Left without discharge' ? 152 : 66} onChange={(val) => { setStatusFilter(val); setPage(1); }} />
             <FilterBox
               label="Date Range"
               value={dateRange}

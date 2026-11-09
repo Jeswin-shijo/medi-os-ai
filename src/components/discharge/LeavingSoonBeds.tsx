@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useDischargeVersion } from '../../hooks/useDischarge';
 import { bedRequestService } from '../../services';
 import { errorMessage } from '../../services/api';
-import type { BedRequest, BoardWard, LeavingSoonBed, WardType } from '../../types';
+import type { BedRequest, BoardWard, LeavingSoonBed, RoomClass, WardType } from '../../types';
 import { roomClassLabel } from '../../utils/beds';
 import { leavingAt } from '../../utils/discharge';
 
@@ -11,18 +11,35 @@ const RELOAD_MS = 400;
 
 const classLabel = (type: WardType): string => (type === 'isolation' ? 'Isolation room' : roomClassLabel(type));
 
+/**
+ * The classes the bed rules fall back to, in order, when the requested one has nothing free: a copy of the backend's
+ * NEAREST_CLASSES (src/modules/beds/rules.ts). Only these count as "another class": a ward a need decides (ICU for a
+ * ventilator, an isolation room, the paediatric or maternity ward) is the right class for that request, not a fallback.
+ */
+const NEAREST_CLASSES: Record<RoomClass, readonly RoomClass[]> = {
+  general: ['twin', 'private', 'deluxe'],
+  twin: ['private', 'general', 'deluxe'],
+  private: ['deluxe', 'twin'],
+  deluxe: ['private'],
+  hdu: ['icu'],
+  icu: [],
+  maternity: [],
+  paediatric: [],
+  emergency: []
+};
+
 interface LeavingSoonBedsProps {
   /** A waiting request (the list is empty for any other state). */
   request: BedRequest;
-  /** The board's wards, to say when a listed bed is in another class than the one asked for. */
+  /** The board's wards, to say when a listed bed is in a fallback class rather than the one asked for. */
   wards?: BoardWard[];
 }
 
 /**
  * For a request waiting for a bed: the beds whose patient has a discharge order and that the fixed rules would offer
  * once free, soonest first (GET /beds/requests/:id/leaving-soon). Nothing is held; the times are the planned leaving
- * times on the clinic clock, shown and never counted down. The rules may fall back to the nearest class, so a bed in
- * another ward class than the request's says so.
+ * times on the clinic clock, shown and never counted down. The rules may fall back to the nearest class when the
+ * requested one has nothing free, so a bed in one of those fallback classes says so.
  */
 export const LeavingSoonBeds: React.FC<LeavingSoonBedsProps> = ({ request, wards }) => {
   const version = useDischargeVersion();
@@ -71,7 +88,7 @@ export const LeavingSoonBeds: React.FC<LeavingSoonBedsProps> = ({ request, wards
           <ol className="rd-cands" aria-label="Beds whose patient has a discharge order">
             {beds.map((b) => {
               const type = typeOf.get(b.wardName);
-              const other = type && type !== request.roomClass ? type : null;
+              const other = type && type !== request.roomClass && (NEAREST_CLASSES[request.roomClass] as readonly WardType[]).includes(type) ? type : null;
               return (
                 <li key={b.bedId}>
                   <span className="rd-cand-bed">{b.bedLabel}</span>
