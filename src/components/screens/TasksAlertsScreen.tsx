@@ -14,7 +14,7 @@ import { QueryAnswerDialog } from '../pharmacy/QueryAnswerDialog';
 import { SCHEDULING_TAB_KEY, canClinicalScheduling, canReadScheduling } from '../../utils/scheduling';
 import { canReadRevenue, stageRevenueBill } from '../../utils/revenue';
 import { PHARMACY_TAB_KEY, canOrderPharmacy, canReadPharmacy } from '../../utils/pharmacy';
-import { canReadDischarge, dischargeLinkPlan } from '../../utils/discharge';
+import { canReadDischarge, dischargeLinkOrder, dischargeLinkPlan } from '../../utils/discharge';
 import { useOpenDischarge } from '../discharge/useOpenDischarge';
 import {
   createLucideIcon,
@@ -305,12 +305,13 @@ export const TasksAlertsScreen: React.FC = () => {
       </button>
     );
   // A discharge alert: "Open discharge" for the Discharge roles, on the plan's checklist when the link names it (the
-  // reminder), else on the Overview (an order's clock); nobody ticks it off.
+  // reminder), or on the checklist of the order's row (a clock escalation; the Overview alone once the order is no
+  // longer in the queue); nobody ticks it off.
   const canOpenDischarge = canReadDischarge(user?.role ?? '');
   const openDischarge = useOpenDischarge();
   const dischargeAction = (task: TaskAlertItem) =>
     task.status === 'Completed' || !canOpenDischarge ? null : (
-      <button type="button" className="text-link" style={{ fontSize: 12, whiteSpace: 'nowrap' }} aria-label={`Open discharge: ${task.title}`} onClick={() => openDischarge(dischargeLinkPlan(task.link))}>
+      <button type="button" className="text-link" style={{ fontSize: 12, whiteSpace: 'nowrap' }} aria-label={`Open discharge: ${task.title}`} onClick={() => openDischarge(dischargeLinkPlan(task.link), dischargeLinkOrder(task.link))}>
         Open discharge
       </button>
     );

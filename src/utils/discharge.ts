@@ -18,20 +18,29 @@ export const DIS_ADMIN = ['admin'];
 export const DISCHARGE_TAB_KEY = 'mediosDischargeTab';
 /** sessionStorage key for the plan the Discharge Agent should open once (set by "Open discharge" elsewhere). */
 export const DISCHARGE_PLAN_KEY = 'mediosDischargePlan';
+/** sessionStorage key for the order the Discharge Agent should open once, by its row in the queue (a clock escalation's link). */
+export const DISCHARGE_ORDER_KEY = 'mediosDischargeOrder';
 
-/** Point the Discharge Agent at its Overview, with one plan's checklist open when its id is known. Storage that fails just opens the last tab. */
-export function stageDischargePlan(planId?: string | null): void {
+/**
+ * Point the Discharge Agent at its Overview, with one plan's checklist open when its id is known; else, given an
+ * order's id, with the checklist of the queue row that holds that order. Storage that fails just opens the last tab.
+ */
+export function stageDischargePlan(planId?: string | null, orderId?: string | null): void {
   try {
     sessionStorage.setItem(DISCHARGE_TAB_KEY, 'overview');
     if (planId) sessionStorage.setItem(DISCHARGE_PLAN_KEY, planId);
     else sessionStorage.removeItem(DISCHARGE_PLAN_KEY);
+    if (!planId && orderId) sessionStorage.setItem(DISCHARGE_ORDER_KEY, orderId);
+    else sessionStorage.removeItem(DISCHARGE_ORDER_KEY);
   } catch {
     // The Discharge Agent opens on its last tab instead.
   }
 }
 
-/** The plan a `discharge-plan:<planId>:…` link names; null for an order's link, which opens the Overview. */
+/** The plan a `discharge-plan:<planId>:…` link names (the morning reminder); null for an order's link. */
 export const dischargeLinkPlan = (link?: string | null): string | null => /^discharge-plan:([a-f\d]{24}):/.exec(link ?? '')?.[1] ?? null;
+/** The order a `discharge-order:<orderId>[:summary]` link names (a clock escalation); null for any other link. */
+export const dischargeLinkOrder = (link?: string | null): string | null => /^discharge-order:([a-f\d]{24})(?::|$)/.exec(link ?? '')?.[1] ?? null;
 
 /** "~10:30 AM" for a planned leaving time today, else "~Tomorrow, 10:30 AM". Clinic clock: display it, never count down to it. */
 export const leavingAt = (iso: string): string => `~${isClinicToday(iso) ? displayTime(new Date(iso)) : dayAndTime(iso)}`;

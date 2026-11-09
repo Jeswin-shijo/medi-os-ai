@@ -2901,8 +2901,11 @@ export type DischargeLineRule = 'R' | 'O' | 'S';
 export type DischargeLineState = 'done' | 'waiting' | 'not-needed' | 'needs-person';
 /** The status the page shows: the target day against today with no order, then Ordered, Ready to leave and Left. */
 export type DischargeShownStatus = 'planned' | 'due-tomorrow' | 'due-today' | 'overdue' | 'ordered' | 'ready' | 'left';
-/** The Queue tab's status filter: one shown status, or `due` for due today, due tomorrow and overdue together. */
-export type DischargeQueueStatus = DischargeShownStatus | 'due';
+/**
+ * The Queue tab's status filter: one shown status, or `due` for due today, due tomorrow and overdue together. Never
+ * `left`: the queue holds stays in progress only, and the API refuses it.
+ */
+export type DischargeQueueStatus = Exclude<DischargeShownStatus, 'left'> | 'due';
 export type DischargePlanState = 'planned' | 'ordered' | 'ready' | 'completed';
 export type DischargeOrderState = 'ordered' | 'ready' | 'left' | 'cancelled';
 export type DischargeCourseSource = 'ai' | 'ai-sample' | 'rules' | 'staff';

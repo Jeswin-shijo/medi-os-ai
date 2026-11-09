@@ -47,6 +47,20 @@ export function useDischarge(): UseDischarge {
   const [manual, setManual] = useState(0);
   const [lastEvent, setLastEvent] = useState<CoordinatorEvent | null>(null);
   const manualRef = useRef(false);
+  /**
+   * One sequence for both overview loads (W-M1): each takes a number as it is sent, and an answer lands only when it is
+   * newer than the one on screen, so a side load sent before a manual reload never replaces that reload's figures (and
+   * a newer load that fails still lets an older answer show).
+   */
+  const sent = useRef(0);
+  const shown = useRef(0);
+  const take = useCallback((mine: number, next: DischargeOverview): boolean => {
+    if (mine <= shown.current) return false;
+    shown.current = mine;
+    setOverview(next);
+    setError(null);
+    return true;
+  }, []);
   const bellTimers = useRef(new Set<number>());
   const { refreshAlertCount } = useApp();
 
@@ -85,14 +99,11 @@ export function useDischarge(): UseDischarge {
     manualRef.current = false;
     const timer = window.setTimeout(
       () => {
+        const mine = ++sent.current;
         dischargeService
           .overview()
-          .then((next) => {
-            if (!alive) return;
-            setOverview(next);
-            setError(null);
-          })
-          .catch((err) => alive && setError(errorMessage(err)));
+          .then((next) => alive && take(mine, next))
+          .catch((err) => alive && mine > shown.current && setError(errorMessage(err)));
       },
       immediate ? 0 : DISCHARGE_MS
     );
@@ -100,16 +111,17 @@ export function useDischarge(): UseDischarge {
       alive = false;
       window.clearTimeout(timer);
     };
-  }, [ownVersion]);
+  }, [ownVersion, take]);
 
   // Events from the agents that tick the lines: the same overview, a little later; a failure keeps what is on screen.
   useEffect(() => {
     if (sideEvents === 0) return;
     let alive = true;
     const timer = window.setTimeout(() => {
+      const mine = ++sent.current;
       dischargeService
         .overview()
-        .then((next) => alive && setOverview(next))
+        .then((next) => alive && take(mine, next))
         .catch(() => {
           // The next event or a reload tries again.
         });
@@ -118,7 +130,7 @@ export function useDischarge(): UseDischarge {
       alive = false;
       window.clearTimeout(timer);
     };
-  }, [sideEvents]);
+  }, [sideEvents, take]);
 
   const reload = useCallback(() => {
     manualRef.current = true;

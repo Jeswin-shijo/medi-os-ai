@@ -347,7 +347,8 @@ export const billingService = {
 
 // Follow-up Service
 export const followUpService = {
-  getFollowUps: () => api<FollowUpItem[]>('/follow-ups'),
+  /** Every follow-up, or one patient's by UHID. */
+  getFollowUps: (q: { uhid?: string } = {}) => api<FollowUpItem[]>('/follow-ups', { query: { uhid: q.uhid } }),
   updateStatus: (id: string, status: FollowUpItem['status']) =>
     api<FollowUpItem>(`/follow-ups/${id}/status`, { method: 'PATCH', body: { status } }),
   addFollowUp: (item: Omit<FollowUpItem, 'id'>) => api<FollowUpItem>('/follow-ups', { method: 'POST', body: item }),

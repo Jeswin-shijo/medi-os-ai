@@ -29,23 +29,36 @@ export function useChecklistActions({ run, setErrorAt, apply, reread, reload }: 
   /** The gate pass this person printed last: the panel shows its money line as it was printed (the detail has none). */
   const [lastPass, setLastPass] = useState<DischargeGatePass | null>(null);
 
+  /** A re-read of the panel shown: its answer, or, should the read have failed, the panel loaded again the usual way. */
+  const show = (read: { next: DischargeDetail | null; failed: boolean }) => {
+    if (read.next) apply(read.next);
+    else if (read.failed) reload();
+  };
+
   /**
    * Print gate pass (or a REPRINT). One press, one print: the header lookup, the print and the panel's re-read all run
    * inside the action's lock, so the button stays off until the panel shows the pass (Task 16 review M3). The route
    * answers with what it prints, not the panel, so the panel is read again under its load counter; should that fail,
-   * the panel loads again the usual way.
+   * the panel loads again the usual way. The pass is issued once the route answers, so a print that fails after it
+   * still re-reads the panel (Patient left turns on) before its error shows (W-M3).
    */
   const printPass = async (order: DischargeOrderView) => {
     setErrorAt('print');
     const printed = await run('print', async () => {
       const view = await dischargeService.gatePass(order.id);
-      printGatePass({ ...view, header: await printHeader(view.header) });
       setLastPass(view);
-      return reread();
+      let failure: unknown = null;
+      try {
+        printGatePass({ ...view, header: await printHeader(view.header) });
+      } catch (err) {
+        failure = err;
+      }
+      const read = await reread();
+      if (failure === null) return read;
+      show(read);
+      throw new Error(`Gate pass ${view.number} was issued, but the print did not open. Press Reprint gate pass to try again.`);
     });
-    if (!printed) return;
-    if (printed.next) apply(printed.next);
-    else if (printed.failed) reload();
+    if (printed) show(printed);
   };
 
   /** Open bill (admin, front desk): the stay's admission bill on Revenue's Running bills, the one still open first. */

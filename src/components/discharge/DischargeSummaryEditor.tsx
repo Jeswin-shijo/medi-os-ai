@@ -381,7 +381,8 @@ export const DischargeSummaryEditor: React.FC<DischargeSummaryEditorProps> = ({ 
           </div>
         </div>
       )}
-      {error && errorAt === 'footer' && (
+      {/* A refused Redraft shows beside Redraft while the boxes show; once they are gone (signed, or the order closed meanwhile), here (W-M4). */}
+      {error && (errorAt === 'footer' || !editable) && (
         <p className="er-error dis-sum-error" role="alert">
           {error}
         </p>

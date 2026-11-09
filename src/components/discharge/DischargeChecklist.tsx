@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { AlertTriangle, CalendarClock, Clock, LogOut, Play, ReceiptText } from 'lucide-react';
+import { AlertTriangle, CalendarClock, Clock, LogOut, PenLine, Play, ReceiptText } from 'lucide-react';
+import { useApp } from '../../context/appContextCore';
 import { dischargeService } from '../../services';
 import { errorMessage } from '../../services/api';
 import type { DischargeCompletionKind, DischargeDetail, DischargeLine, DischargeOrderView, DischargePlanView, DischargeQueueRow } from '../../types';
@@ -44,6 +45,7 @@ const isOpenLine = (l: DischargeLine) => l.state !== 'done' && l.state !== 'not-
  */
 type PanelDialog =
   | { kind: 'order'; plan: DischargePlanView }
+  | { kind: 'edit'; plan: DischargePlanView; order: DischargeOrderView }
   | { kind: 'target'; plan: DischargePlanView }
   | { kind: 'cancel'; order: DischargeOrderView }
   | { kind: 'override'; order: DischargeOrderView }
@@ -93,6 +95,7 @@ export const DischargeChecklist: React.FC<DischargeChecklistProps> = ({ planId, 
   /** The action last pressed: its refusal shows in the section that holds its button. */
   const [errorAt, setErrorAt] = useState<string | null>(null);
   const { busy, error, run } = useErAction();
+  const { refreshPatients } = useApp();
   const now = useNow();
   /** Each load and each answer takes a number; a load that comes back after a newer answer is dropped. */
   const seq = useRef(0);
@@ -146,13 +149,19 @@ export const DischargeChecklist: React.FC<DischargeChecklistProps> = ({ planId, 
     },
     [onChanged]
   );
-  /** Runs a route that answers with the panel; focus stays in the panel when the pressed button goes away. */
-  const act = async (name: string, call: () => Promise<DischargeDetail>) => {
+  /** Runs a route that answers with the panel; focus stays in the panel when the pressed button goes away. True when it went through. */
+  const act = async (name: string, call: () => Promise<DischargeDetail>): Promise<boolean> => {
     setErrorAt(name);
     const next = await run(name, call);
-    if (!next) return;
+    if (!next) return false;
     apply(next);
     headingRef.current?.focus({ preventScroll: true });
+    return true;
+  };
+  /** Patient left, or Body released: the Patients list then shows the stay's new status (Discharged, Deceased) without a reload. */
+  const leave = async (o: DischargeOrderView) => {
+    const left = await act('leave', () => (o.kind === 'died' ? dischargeService.bodyReleased(o.id) : dischargeService.left(o.id)));
+    if (left) void refreshPatients().catch(() => undefined);
   };
   /** A dialog's answer: shown at once, and focus back on the panel's heading. */
   const done = (next: DischargeDetail) => {
@@ -237,6 +246,7 @@ export const DischargeChecklist: React.FC<DischargeChecklistProps> = ({ planId, 
               busy={busy !== null}
               error={errorFor((at) => at === 'start')}
               onStartNow={() => void act('start', () => dischargeService.startNow(order.id))}
+              onEdit={() => setDialog({ kind: 'edit', plan: detail.plan, order })}
               onCancel={() => setDialog({ kind: 'cancel', order })}
             />
           ) : (
@@ -312,7 +322,7 @@ export const DischargeChecklist: React.FC<DischargeChecklistProps> = ({ planId, 
             confirm={confirmLeave}
             lastPass={lastPass}
             onConfirm={setConfirmLeave}
-            onLeave={() => order && void act('leave', () => (order.kind === 'died' ? dischargeService.bodyReleased(order.id) : dischargeService.left(order.id)))}
+            onLeave={() => order && void leave(order)}
             onPrint={() => order && void printPass(order)}
             onAway={() => setDialog({ kind: 'away', plan: detail.plan })}
           />
@@ -320,6 +330,7 @@ export const DischargeChecklist: React.FC<DischargeChecklistProps> = ({ planId, 
       )}
 
       {dialog?.kind === 'order' && <OrderDischargeDialog planId={dialog.plan.id} patient={dialog.plan.patient} onClose={() => setDialog(null)} onDone={done} />}
+      {dialog?.kind === 'edit' && <OrderDischargeDialog planId={dialog.plan.id} patient={dialog.plan.patient} editing={dialog.order} onClose={() => setDialog(null)} onDone={done} />}
       {dialog?.kind === 'target' && <TargetDateDialog planId={dialog.plan.id} patientName={dialog.plan.patient.name} targetDay={dialog.plan.targetDay} onClose={() => setDialog(null)} onDone={done} />}
       {dialog?.kind === 'receiver' && <BodyReceiverDialog orderId={dialog.order.id} patientName={name} onClose={() => setDialog(null)} onDone={done} />}
       {dialog?.kind === 'summary' && (
@@ -394,11 +405,13 @@ interface OrderSectionProps {
   /** The refusal of Start now. */
   error: string | null;
   onStartNow(): void;
+  /** Edit order (design 4.2): its dialog shows the server's refusal beside Save changes. */
+  onEdit(): void;
   onCancel(): void;
 }
 
-/** The order: who gave it, the planned leaving time, the clocks, what the doctor wrote, and Start now and Cancel. */
-const OrderSection: React.FC<OrderSectionProps> = ({ order, role, now, busy, error, onStartNow, onCancel }) => {
+/** The order: who gave it, the planned leaving time, the clocks, what the doctor wrote, and Edit order, Start now and Cancel. */
+const OrderSection: React.FC<OrderSectionProps> = ({ order, role, now, busy, error, onStartNow, onEdit, onCancel }) => {
   const open = order.state === 'ordered' || order.state === 'ready';
   const summaryWaiting = order.lines.some((l) => l.key === 'summary' && l.state !== 'done');
   const canOrder = canOrderDischarge(role);
@@ -473,6 +486,9 @@ const OrderSection: React.FC<OrderSectionProps> = ({ order, role, now, busy, err
       </dl>
       {open && canOrder && (
         <div className="er-actions">
+          <button type="button" className="btn-secondary btn-sm" disabled={busy} onClick={onEdit}>
+            <PenLine size={13} aria-hidden="true" /> Edit order
+          </button>
           {!order.windowOpen && (
             <button type="button" className="btn-secondary btn-sm" disabled={busy} onClick={onStartNow}>
               <Play size={13} aria-hidden="true" /> Start now

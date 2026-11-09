@@ -1,5 +1,6 @@
 import React, { useId, useState } from 'react';
 import { Printer, UserRoundX } from 'lucide-react';
+import { useApp } from '../../context/appContextCore';
 import { dischargeService } from '../../services';
 import type { DischargeDetail, DischargeGatePass } from '../../types';
 import { dayAndTime } from '../../utils/beds';
@@ -156,6 +157,7 @@ interface LeftWithoutDischargeDialogProps {
  */
 export const LeftWithoutDischargeDialog: React.FC<LeftWithoutDischargeDialogProps> = ({ planId, patientName, bedLabel, onClose, onDone, onFinished }) => {
   const uid = useId();
+  const { refreshPatients } = useApp();
   const [lastSeen, setLastSeen] = useState(() => dateTimeInput(clinicNow()));
   const seenAt = fromDateTimeInput(lastSeen);
   const seenOk = !!seenAt && seenAt.getTime() <= clinicNow().getTime();
@@ -174,7 +176,11 @@ export const LeftWithoutDischargeDialog: React.FC<LeftWithoutDischargeDialogProp
       busyLabel="Saving…"
       placeholder="e.g. Not in the ward at the 2 pm round"
       ready={seenOk}
-      submit={async (reason) => onDone(await dischargeService.leftWithoutDischarge(planId, { reason, lastSeenAt: seenAt!.toISOString() }))}
+      submit={async (reason) => {
+        onDone(await dischargeService.leftWithoutDischarge(planId, { reason, lastSeenAt: seenAt!.toISOString() }));
+        // The Patients list shows the new status (Left without discharge) without a reload.
+        void refreshPatients().catch(() => undefined);
+      }}
       onClose={onClose}
       onDone={onFinished}
     >

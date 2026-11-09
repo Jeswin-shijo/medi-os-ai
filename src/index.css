@@ -4508,6 +4508,9 @@ button.sch-cal-block:focus-visible { outline: 2px solid var(--blue-primary); out
 .dis-follow-up { display: grid; grid-template-columns: minmax(96px, 130px) minmax(0, 1fr) minmax(0, 1fr); gap: 8px 12px; margin-top: 8px; }
 @media (max-width: 640px) { .dis-follow-up { grid-template-columns: minmax(0, 1fr); } }
 .dis-follow-up > div { min-width: 0; }
+/* Edit order: the kind it keeps, and the warning about a follow-up already booked (a cancelled order keeps its own). */
+.dis-edit-kind { margin: 2px 0 0; font-size: var(--fs-body); font-weight: 600; color: var(--text-primary); }
+.admit-notice.dis-booked { margin: 0 0 8px; font-size: var(--fs-sm); }
 .dis-follow-up .form-label { display: block; margin-bottom: 4px; }
 /* The summary editor: a wider dialog, one box per section, the course paragraph's source and Redraft beside its label. */
 .dis-sum-dialog { max-width: 860px; }
@@ -4559,6 +4562,32 @@ textarea.dis-sum-text { min-height: 52px; padding: 7px 12px; line-height: 1.45; 
 .dis-reprints { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
 .dis-reprint { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
 .dis-reprints .er-error { margin: 0; white-space: normal; }
+/* Left today on a phone (R64 M9): each stay stacks as a block, so the reprint buttons need no sideways scroll. The
+   header row stays for screen readers; the Order to leaving cell carries its own label instead. */
+@media (max-width: 640px) {
+  .dis-left .table-scroll { background: none; }
+  .dis-left .table-scroll > table { min-width: 0; }
+  .dis-left thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .dis-left tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "patient ended" "bed bed" "times times" "minutes minutes" "reprint reprint";
+    gap: 4px 12px;
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--border-subtle);
+    cursor: default;
+  }
+  .dis-left tbody td, .dis-left tbody td:first-child { display: block; min-width: 0; padding: 0; border: 0; }
+  .dis-left .dis-left-patient { grid-area: patient; }
+  .dis-left .dis-left-ended { grid-area: ended; justify-self: end; }
+  .dis-left .dis-left-bed { grid-area: bed; }
+  .dis-left .dis-left-bed .er-sub { display: inline; margin-left: 6px; }
+  .dis-left .dis-left-times { grid-area: times; white-space: normal; }
+  .dis-left .dis-left-minutes { grid-area: minutes; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+  .dis-left .dis-left-minutes::before { content: attr(data-label); font-size: var(--fs-xs); color: var(--text-secondary); }
+  .dis-left .dis-left-reprint { grid-area: reprint; padding-top: 4px; }
+  .dis-left .dis-reprints { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+}
 /* Where the browser can, each box fits its text (the rows estimate is the fallback). */
 @supports (field-sizing: content) {
   textarea.dis-sum-text { field-sizing: content; max-height: 360px; }

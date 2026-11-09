@@ -1,7 +1,8 @@
 import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { useApp } from '../../context/appContextCore';
 import { useDischarge } from '../../hooks/useDischarge';
-import { DISCHARGE_PLAN_KEY, DISCHARGE_TAB_KEY, canReadDischarge } from '../../utils/discharge';
+import { dischargeService } from '../../services';
+import { DISCHARGE_ORDER_KEY, DISCHARGE_PLAN_KEY, DISCHARGE_TAB_KEY, canReadDischarge } from '../../utils/discharge';
 import { ScreenHeader } from '../common/ScreenHeader';
 import { LivePill } from '../beds/LivePill';
 import { DischargeOverview } from '../discharge/DischargeOverview';
@@ -27,10 +28,10 @@ const readTab = (): Tab => {
   }
 };
 
-/** The plan another screen asked this page to open ("Open discharge"); it is cleared once the page has taken it. */
-const readPlan = (): string | null => {
+/** The plan (or the order) another screen asked this page to open ("Open discharge"); cleared once the page has taken it. */
+const readStaged = (key: string): string | null => {
   try {
-    return sessionStorage.getItem(DISCHARGE_PLAN_KEY);
+    return sessionStorage.getItem(key);
   } catch {
     return null;
   }
@@ -54,7 +55,14 @@ export const DischargeAgentScreen: React.FC = () => {
 const DischargeAgentPage: React.FC<{ role: string }> = ({ role }) => {
   const discharge = useDischarge();
   const [tab, setTabState] = useState<Tab>(readTab);
-  const [selectedPlanId, setSelectedPlanId] = useState<string | null>(readPlan);
+  const [selectedPlanId, setSelectedPlanId] = useState<string | null>(() => readStaged(DISCHARGE_PLAN_KEY));
+  /** A clock escalation's order (W-M2): its queue row is selected once the overview has loaded, then it is forgotten. */
+  const [firstOrderId] = useState<string | null>(() => (selectedPlanId ? null : readStaged(DISCHARGE_ORDER_KEY)));
+  const stagedOrder = useRef(firstOrderId);
+  const selectedRef = useRef(selectedPlanId);
+  useEffect(() => {
+    selectedRef.current = selectedPlanId;
+  }, [selectedPlanId]);
   /** Bumps when a plan is chosen (or arrives from another screen), to bring its panel into view and focus it. */
   const [focusTick, setFocusTick] = useState(() => (selectedPlanId ? 1 : 0));
   const tabsId = useId();
@@ -65,6 +73,7 @@ const DischargeAgentPage: React.FC<{ role: string }> = ({ role }) => {
   useEffect(() => {
     try {
       sessionStorage.removeItem(DISCHARGE_PLAN_KEY);
+      sessionStorage.removeItem(DISCHARGE_ORDER_KEY);
     } catch {
       // Nothing to clear.
     }
@@ -84,6 +93,30 @@ const DischargeAgentPage: React.FC<{ role: string }> = ({ role }) => {
     setSelectedPlanId(planId);
     setFocusTick((n) => n + 1);
   }, []);
+
+  // The staged order's row: in "Today and tomorrow" once the overview loads, else in the whole queue (a stay whose
+  // target is further off); not found (the order was cancelled, or the patient has left), the Overview stays as it is.
+  const overviewQueue = discharge.overview?.queue ?? null;
+  useEffect(() => {
+    const orderId = stagedOrder.current;
+    if (!orderId || !overviewQueue) return;
+    stagedOrder.current = null;
+    const row = overviewQueue.find((r) => r.orderId === orderId);
+    if (row) {
+      select(row.planId);
+      return;
+    }
+    dischargeService
+      .queue()
+      .then((rows) => {
+        const found = rows.find((r) => r.orderId === orderId);
+        // Someone chose a plan meanwhile: theirs stays.
+        if (found && !selectedRef.current) select(found.planId);
+      })
+      .catch(() => {
+        // The Overview, with nothing chosen.
+      });
+  }, [overviewQueue, select]);
 
   const setTab = (next: Tab) => {
     setTabState(next);

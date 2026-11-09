@@ -58,7 +58,8 @@ const FlagRow: React.FC<{ flag: PharmacyFlag; lineId?: string; canExplain: boole
         <span className="ph-flag-text">
           <span className="ph-flag-sev">{severity.label}</span> {flag.text}
         </span>
-        {canExplain && lineId && (
+        {/* A note (info) is no warning: there is nothing for the AI to explain (W-M5). */}
+        {canExplain && lineId && flag.severity !== 'info' && (
           <button type="button" className="btn-secondary btn-sm ph-flag-btn" onClick={() => void run()} disabled={busy}>
             <Sparkles size={13} aria-hidden="true" />
             {busy ? 'Explaining…' : explain ? 'Explain again' : 'Explain'}

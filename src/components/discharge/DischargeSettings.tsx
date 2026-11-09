@@ -190,7 +190,10 @@ const Reminder: React.FC<CardProps> = ({ cfg, onSaved }) => {
       <div className="card-header-row">
         <h3 className="card-title">Morning reminder</h3>
       </div>
-      <p className="co-note">On a stay&apos;s target day, at this time, the admission&apos;s doctor gets a task while there is no discharge order yet (when the rule above is on). 24-hour clinic time.</p>
+      <p className="co-note">
+        On a stay&apos;s target day, at this time, while there is no discharge order yet, a shared task in Tasks &amp; Alerts names the bed and the admission&apos;s doctor
+        (when the rule above is on). It is not sent to the doctor alone. 24-hour clinic time.
+      </p>
       <div className="ls-row">
         <label className="ls-row-name" htmlFor={`${uid}-time`}>
           Remind at

@@ -88,7 +88,7 @@ export const LeftToday: React.FC<LeftTodayProps> = ({ role, version, targetMinut
   };
 
   return (
-    <section className="medios-card bagent-card dis-list" aria-label="Left today">
+    <section className="medios-card bagent-card dis-list dis-left" aria-label="Left today">
       <div className="card-header-row">
         <div className="bagent-title-group">
           <h3 className="card-title">Left today</h3>
@@ -136,24 +136,25 @@ export const LeftToday: React.FC<LeftTodayProps> = ({ role, version, targetMinut
                 const rowError = action.error && errorAt === r.planId ? action.error : null;
                 return (
                   <tr key={r.planId}>
-                    <td>
+                    <td className="dis-left-patient">
                       <span className="er-name">{r.patient.name}</span>
                       <span className="er-sub lab-block">{r.doctor || r.patient.uhid}</span>
                     </td>
-                    <td>
+                    <td className="dis-left-bed">
                       <span className="dis-bed">{r.bedLabel}</span>
                       <span className="er-sub lab-block">{r.wardName}</span>
                     </td>
-                    <td>
+                    <td className="dis-left-ended">
                       <span className={`status-pill sm ${ENDED_TONE[r.kind]}`}>{r.label}</span>
                     </td>
-                    <td className="dis-times">
+                    <td className="dis-times dis-left-times">
                       <span>
                         {away ? 'Last seen' : 'Left'} {dayAndTime(r.leftAt)}
                       </span>
                       {r.windowAt && <span className="er-sub lab-block">Window {dayAndTime(r.windowAt)}</span>}
                     </td>
-                    <td>
+                    {/* The label shows only when the rows stack on a phone (the header row is hidden there). */}
+                    <td className="dis-left-minutes" data-label="Order to leaving">
                       {r.minutes === null ? (
                         <span className="er-ok" data-tip={away ? 'A patient who left without discharge is not timed' : 'Not timed: the stay did not end as ordered'}>
                           Not timed
@@ -165,7 +166,7 @@ export const LeftToday: React.FC<LeftTodayProps> = ({ role, version, targetMinut
                         </span>
                       )}
                     </td>
-                    <td>
+                    <td className="dis-left-reprint">
                       <div className="dis-reprints">
                         {r.gatePass && (
                           <span className="dis-reprint">
