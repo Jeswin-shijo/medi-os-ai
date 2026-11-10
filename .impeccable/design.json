@@ -1,0 +1,1194 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-11-09T19:36:31.611347+00:00",
+  "title": "Design System: MediOS AI",
+  "extensions": {
+    "colorMeta": {
+      "night-ground": {
+        "role": "neutral",
+        "displayName": "Night Ground",
+        "canonical": "#020f22",
+        "tonalRamp": [
+          "#030b19",
+          "#192636",
+          "#344357",
+          "#516379",
+          "#70849d",
+          "#93a7c0",
+          "#b8cbe3",
+          "#dff0ff"
+        ]
+      },
+      "sidebar-navy": {
+        "role": "neutral",
+        "displayName": "Sidebar Navy",
+        "canonical": "#011629",
+        "tonalRamp": [
+          "#010c19",
+          "#152737",
+          "#2f4457",
+          "#4c647a",
+          "#6b869e",
+          "#8fa8c0",
+          "#b4cce3",
+          "#dbf2ff"
+        ]
+      },
+      "header-navy": {
+        "role": "neutral",
+        "displayName": "Header Navy",
+        "canonical": "#011429",
+        "tonalRamp": [
+          "#010c1a",
+          "#152638",
+          "#304459",
+          "#4d647c",
+          "#6c85a0",
+          "#8fa8c2",
+          "#b5cce5",
+          "#dbf1ff"
+        ]
+      },
+      "card-navy": {
+        "role": "neutral",
+        "displayName": "Card Navy",
+        "canonical": "#03172d",
+        "tonalRamp": [
+          "#010c1a",
+          "#152639",
+          "#304459",
+          "#4d637c",
+          "#6c85a1",
+          "#90a8c3",
+          "#b5cce6",
+          "#dbf1ff"
+        ]
+      },
+      "card-raised": {
+        "role": "neutral",
+        "displayName": "Card Raised",
+        "canonical": "#061d38",
+        "tonalRamp": [
+          "#010b1d",
+          "#14263c",
+          "#2e435d",
+          "#4b6381",
+          "#6a85a6",
+          "#8ea7c8",
+          "#b3cceb",
+          "#d9f1ff"
+        ]
+      },
+      "subtle-navy": {
+        "role": "neutral",
+        "displayName": "Subtle Navy",
+        "canonical": "#061b34",
+        "tonalRamp": [
+          "#010b1c",
+          "#15263a",
+          "#30435c",
+          "#4d637f",
+          "#6c84a4",
+          "#8fa7c6",
+          "#b4cbe9",
+          "#dbf1ff"
+        ]
+      },
+      "hover-navy": {
+        "role": "neutral",
+        "displayName": "Hover Navy",
+        "canonical": "#0a2444",
+        "tonalRamp": [
+          "#000b1f",
+          "#12263f",
+          "#2c4361",
+          "#496385",
+          "#6784ab",
+          "#8ba7cd",
+          "#b0ccef",
+          "#d7f1ff"
+        ]
+      },
+      "tab-navy": {
+        "role": "neutral",
+        "displayName": "Tab Navy",
+        "canonical": "#051a32",
+        "tonalRamp": [
+          "#010b1b",
+          "#15263a",
+          "#30435b",
+          "#4d637e",
+          "#6c85a3",
+          "#8fa7c5",
+          "#b4cce8",
+          "#dbf1ff"
+        ]
+      },
+      "tab-active-navy": {
+        "role": "neutral",
+        "displayName": "Tab Active Navy",
+        "canonical": "#0b2c55",
+        "tonalRamp": [
+          "#000924",
+          "#0c2545",
+          "#274368",
+          "#43638d",
+          "#6184b4",
+          "#85a7d5",
+          "#abccf8",
+          "#d2f1ff"
+        ]
+      },
+      "input-navy": {
+        "role": "neutral",
+        "displayName": "Input Navy",
+        "canonical": "#061f3a",
+        "tonalRamp": [
+          "#000b1d",
+          "#13263c",
+          "#2d445d",
+          "#4a6381",
+          "#6985a6",
+          "#8da8c8",
+          "#b2cceb",
+          "#d9f1ff"
+        ]
+      },
+      "rim": {
+        "role": "neutral",
+        "displayName": "Card Rim",
+        "canonical": "#12294a",
+        "tonalRamp": [
+          "#010a1f",
+          "#13253f",
+          "#2e4361",
+          "#4a6285",
+          "#6984ab",
+          "#8da7cd",
+          "#b2cbef",
+          "#d9f0ff"
+        ]
+      },
+      "rim-subtle": {
+        "role": "neutral",
+        "displayName": "Rim Subtle",
+        "canonical": "#0b2039",
+        "tonalRamp": [
+          "#010b1c",
+          "#15263a",
+          "#30435b",
+          "#4d637e",
+          "#6c84a3",
+          "#90a7c5",
+          "#b5cbe8",
+          "#dbf1ff"
+        ]
+      },
+      "rim-strong": {
+        "role": "neutral",
+        "displayName": "Rim Strong",
+        "canonical": "#1d3c63",
+        "tonalRamp": [
+          "#000a22",
+          "#0e2542",
+          "#284365",
+          "#45638a",
+          "#6385b0",
+          "#87a8d2",
+          "#adccf5",
+          "#d4f1ff"
+        ]
+      },
+      "sidebar-rim": {
+        "role": "neutral",
+        "displayName": "Sidebar Rim",
+        "canonical": "#0f2742",
+        "tonalRamp": [
+          "#010b1d",
+          "#14263b",
+          "#2e445d",
+          "#4b6380",
+          "#6a85a5",
+          "#8da8c7",
+          "#b3ccea",
+          "#d9f1ff"
+        ]
+      },
+      "text-primary": {
+        "role": "neutral",
+        "displayName": "Console White",
+        "canonical": "#eef3ff",
+        "tonalRamp": [
+          "#090b10",
+          "#22252c",
+          "#3e424a",
+          "#5d616b",
+          "#7e828d",
+          "#a1a5af",
+          "#c5c9d3",
+          "#eaeef8"
+        ]
+      },
+      "text-secondary": {
+        "role": "neutral",
+        "displayName": "Blue-Grey",
+        "canonical": "#b2bfd8",
+        "tonalRamp": [
+          "#060b17",
+          "#1d2534",
+          "#394254",
+          "#576176",
+          "#77839a",
+          "#9aa5bc",
+          "#becadf",
+          "#e4efff"
+        ]
+      },
+      "text-muted": {
+        "role": "neutral",
+        "displayName": "Slate",
+        "canonical": "#8796b2",
+        "tonalRamp": [
+          "#050b19",
+          "#1c2537",
+          "#374257",
+          "#55617a",
+          "#74839e",
+          "#97a6c0",
+          "#bccae3",
+          "#e2efff"
+        ]
+      },
+      "text-white": {
+        "role": "neutral",
+        "displayName": "Text White",
+        "canonical": "#ffffff",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#252525",
+          "#424242",
+          "#616161",
+          "#828282",
+          "#a5a5a5",
+          "#c9c9c9",
+          "#eeeeee"
+        ]
+      },
+      "azure": {
+        "role": "primary",
+        "displayName": "Console Azure",
+        "canonical": "#0a6cf0",
+        "tonalRamp": [
+          "#02004b",
+          "#000f75",
+          "#0035a2",
+          "#0057d0",
+          "#217aff",
+          "#51a1ff",
+          "#7dc8ff",
+          "#a8efff"
+        ]
+      },
+      "azure-hover": {
+        "role": "primary",
+        "displayName": "Azure Hover",
+        "canonical": "#2a82ff",
+        "tonalRamp": [
+          "#000048",
+          "#001471",
+          "#00379d",
+          "#0059ca",
+          "#247cf8",
+          "#54a3ff",
+          "#7fc9ff",
+          "#aaf0ff"
+        ]
+      },
+      "azure-text": {
+        "role": "primary",
+        "displayName": "Signal Blue",
+        "canonical": "#6cb0ff",
+        "tonalRamp": [
+          "#000532",
+          "#002357",
+          "#01427d",
+          "#2462a6",
+          "#4285d0",
+          "#6aa9f1",
+          "#93cdff",
+          "#bcf3ff"
+        ]
+      },
+      "azure-tint": {
+        "role": "primary",
+        "displayName": "Deep Azure Tint",
+        "canonical": "#0a2a52",
+        "tonalRamp": [
+          "#000a23",
+          "#0d2544",
+          "#284367",
+          "#44638c",
+          "#6284b3",
+          "#86a7d5",
+          "#acccf7",
+          "#d3f1ff"
+        ]
+      },
+      "azure-border": {
+        "role": "primary",
+        "displayName": "Azure Border",
+        "canonical": "#1b4d8c",
+        "tonalRamp": [
+          "#00062e",
+          "#002351",
+          "#184277",
+          "#34629e",
+          "#5184c7",
+          "#77a7e8",
+          "#9eccff",
+          "#c6f2ff"
+        ]
+      },
+      "emerald": {
+        "role": "tertiary",
+        "displayName": "Emerald",
+        "canonical": "#10d6a3",
+        "tonalRamp": [
+          "#001602",
+          "#003518",
+          "#005633",
+          "#007a50",
+          "#009e6f",
+          "#0cc193",
+          "#60e5b8",
+          "#94ffde"
+        ]
+      },
+      "emerald-text": {
+        "role": "tertiary",
+        "displayName": "Emerald Text",
+        "canonical": "#3ee8b9",
+        "tonalRamp": [
+          "#001604",
+          "#00351b",
+          "#005636",
+          "#007954",
+          "#009e74",
+          "#15c197",
+          "#62e4bc",
+          "#96ffe2"
+        ]
+      },
+      "emerald-tint": {
+        "role": "tertiary",
+        "displayName": "Emerald Tint",
+        "canonical": "#04302f",
+        "tonalRamp": [
+          "#000f0f",
+          "#0c2b2a",
+          "#274948",
+          "#446968",
+          "#628b89",
+          "#87aeac",
+          "#add2d0",
+          "#d4f7f5"
+        ]
+      },
+      "emerald-border": {
+        "role": "tertiary",
+        "displayName": "Emerald Border",
+        "canonical": "#0d5a4e",
+        "tonalRamp": [
+          "#00120c",
+          "#002e26",
+          "#0f4d43",
+          "#2f6e62",
+          "#4e9183",
+          "#75b3a6",
+          "#9dd7ca",
+          "#c6fcef"
+        ]
+      },
+      "amber": {
+        "role": "tertiary",
+        "displayName": "Amber",
+        "canonical": "#ffb21e",
+        "tonalRamp": [
+          "#240000",
+          "#461200",
+          "#6b3000",
+          "#914f00",
+          "#b97000",
+          "#db9500",
+          "#fdbb51",
+          "#ffe285"
+        ]
+      },
+      "amber-text": {
+        "role": "tertiary",
+        "displayName": "Amber Text",
+        "canonical": "#ffc252",
+        "tonalRamp": [
+          "#200000",
+          "#411900",
+          "#643600",
+          "#885500",
+          "#af7600",
+          "#d19a30",
+          "#f4c065",
+          "#ffe694"
+        ]
+      },
+      "amber-tint": {
+        "role": "tertiary",
+        "displayName": "Amber Tint",
+        "canonical": "#2e2410",
+        "tonalRamp": [
+          "#100a01",
+          "#2c2415",
+          "#4a412f",
+          "#6b604c",
+          "#8d816a",
+          "#afa48e",
+          "#d3c8b3",
+          "#f8edda"
+        ]
+      },
+      "amber-border": {
+        "role": "tertiary",
+        "displayName": "Amber Border",
+        "canonical": "#6e4b10",
+        "tonalRamp": [
+          "#190500",
+          "#381f00",
+          "#593b0a",
+          "#7c5a28",
+          "#a07b45",
+          "#c29e6c",
+          "#e6c394",
+          "#ffe9bd"
+        ]
+      },
+      "rose": {
+        "role": "tertiary",
+        "displayName": "Rose",
+        "canonical": "#ff4d5e",
+        "tonalRamp": [
+          "#350000",
+          "#5f0000",
+          "#8a0012",
+          "#b7002e",
+          "#e5334a",
+          "#ff6670",
+          "#ff9297",
+          "#ffbdc0"
+        ]
+      },
+      "rose-text": {
+        "role": "tertiary",
+        "displayName": "Rose Text",
+        "canonical": "#ff7a87",
+        "tonalRamp": [
+          "#2c0000",
+          "#53000e",
+          "#7b0e27",
+          "#a53143",
+          "#d15161",
+          "#f47a85",
+          "#ffa2aa",
+          "#ffcbd1"
+        ]
+      },
+      "rose-tint": {
+        "role": "tertiary",
+        "displayName": "Rose Tint",
+        "canonical": "#331628",
+        "tonalRamp": [
+          "#16050f",
+          "#341c2a",
+          "#543848",
+          "#765668",
+          "#9a768a",
+          "#bd99ad",
+          "#e0bed1",
+          "#ffe4f6"
+        ]
+      },
+      "rose-border": {
+        "role": "tertiary",
+        "displayName": "Rose Border",
+        "canonical": "#6b2742",
+        "tonalRamp": [
+          "#20000b",
+          "#420f25",
+          "#662b41",
+          "#8c4961",
+          "#b36882",
+          "#d58ca4",
+          "#f9b2c8",
+          "#ffd9ee"
+        ]
+      },
+      "violet": {
+        "role": "tertiary",
+        "displayName": "Violet",
+        "canonical": "#9b5cff",
+        "tonalRamp": [
+          "#1a0047",
+          "#340070",
+          "#52089c",
+          "#7333c9",
+          "#9555f7",
+          "#b680ff",
+          "#d8a9ff",
+          "#fcd2ff"
+        ]
+      },
+      "violet-text": {
+        "role": "tertiary",
+        "displayName": "Violet Text",
+        "canonical": "#bb91ff",
+        "tonalRamp": [
+          "#150033",
+          "#310957",
+          "#4f297e",
+          "#7048a7",
+          "#9268d2",
+          "#b48ef3",
+          "#d7b4ff",
+          "#fbdbff"
+        ]
+      },
+      "violet-tint": {
+        "role": "tertiary",
+        "displayName": "Violet Tint",
+        "canonical": "#1d1543",
+        "tonalRamp": [
+          "#0a0523",
+          "#231f43",
+          "#3f3c66",
+          "#5e5a8b",
+          "#7e7bb2",
+          "#a19ed4",
+          "#c5c3f6",
+          "#eae9ff"
+        ]
+      },
+      "violet-border": {
+        "role": "tertiary",
+        "displayName": "Violet Border",
+        "canonical": "#4a2d8c",
+        "tonalRamp": [
+          "#110033",
+          "#291058",
+          "#462f7f",
+          "#654ea8",
+          "#866ed3",
+          "#a794f4",
+          "#cbb9ff",
+          "#f0e0ff"
+        ]
+      },
+      "cyan": {
+        "role": "tertiary",
+        "displayName": "Cyan",
+        "canonical": "#22d3ee",
+        "tonalRamp": [
+          "#001122",
+          "#002f42",
+          "#005065",
+          "#00728a",
+          "#0096b0",
+          "#0cb9d1",
+          "#5fddf4",
+          "#93ffff"
+        ]
+      },
+      "cyan-tint": {
+        "role": "tertiary",
+        "displayName": "Cyan Tint",
+        "canonical": "#062f3f",
+        "tonalRamp": [
+          "#000e18",
+          "#0c2935",
+          "#274755",
+          "#436778",
+          "#62899b",
+          "#86abbe",
+          "#accfe1",
+          "#d3f4ff"
+        ]
+      },
+      "cyan-border": {
+        "role": "tertiary",
+        "displayName": "Cyan Border",
+        "canonical": "#0e5970",
+        "tonalRamp": [
+          "#000f1c",
+          "#002b3b",
+          "#0b495c",
+          "#2c6a80",
+          "#4b8ca5",
+          "#73afc7",
+          "#9bd3ea",
+          "#c3f8ff"
+        ]
+      },
+      "pill-gray-text": {
+        "role": "neutral",
+        "displayName": "Pill Gray Text",
+        "canonical": "#b2bfd8",
+        "tonalRamp": [
+          "#060b17",
+          "#1d2534",
+          "#394254",
+          "#576176",
+          "#77839a",
+          "#9aa5bc",
+          "#becadf",
+          "#e4efff"
+        ]
+      },
+      "pill-gray-bg": {
+        "role": "neutral",
+        "displayName": "Pill Gray Bg",
+        "canonical": "#0b2039",
+        "tonalRamp": [
+          "#010b1c",
+          "#15263a",
+          "#30435b",
+          "#4d637e",
+          "#6c84a3",
+          "#90a7c5",
+          "#b5cbe8",
+          "#dbf1ff"
+        ]
+      },
+      "pill-gray-border": {
+        "role": "neutral",
+        "displayName": "Pill Gray Border",
+        "canonical": "#1d3c63",
+        "tonalRamp": [
+          "#000a22",
+          "#0e2542",
+          "#284365",
+          "#45638a",
+          "#6385b0",
+          "#87a8d2",
+          "#adccf5",
+          "#d4f1ff"
+        ]
+      },
+      "live-mint": {
+        "role": "secondary",
+        "displayName": "Pulse Mint",
+        "canonical": "#08f6c2",
+        "tonalRamp": [
+          "#001704",
+          "#00361a",
+          "#005836",
+          "#007c53",
+          "#00a173",
+          "#00c496",
+          "#47e7bb",
+          "#85ffe1"
+        ]
+      },
+      "ink-on-bright": {
+        "role": "tertiary",
+        "displayName": "Ink on Bright",
+        "canonical": "#021226",
+        "tonalRamp": [
+          "#020c19",
+          "#172637",
+          "#324358",
+          "#4f637a",
+          "#6e859f",
+          "#92a7c1",
+          "#b7cbe4",
+          "#ddf1ff"
+        ]
+      },
+      "agent-coordinator": {
+        "role": "agent",
+        "displayName": "Agent Coordinator",
+        "canonical": "#0a6cf0",
+        "tonalRamp": [
+          "#02004b",
+          "#000f75",
+          "#0035a2",
+          "#0057d0",
+          "#217aff",
+          "#51a1ff",
+          "#7dc8ff",
+          "#a8efff"
+        ]
+      },
+      "agent-er": {
+        "role": "agent",
+        "displayName": "Agent Er",
+        "canonical": "#e5293d",
+        "tonalRamp": [
+          "#360000",
+          "#600000",
+          "#8c0004",
+          "#ba0023",
+          "#e82e40",
+          "#ff6467",
+          "#ff918f",
+          "#ffbcb8"
+        ]
+      },
+      "agent-bed": {
+        "role": "agent",
+        "displayName": "Agent Bed",
+        "canonical": "#0fb985",
+        "tonalRamp": [
+          "#001601",
+          "#003414",
+          "#00552f",
+          "#00784c",
+          "#009c6b",
+          "#3abf8e",
+          "#71e3b4",
+          "#a1ffda"
+        ]
+      },
+      "agent-lab": {
+        "role": "agent",
+        "displayName": "Agent Lab",
+        "canonical": "#8d4dff",
+        "tonalRamp": [
+          "#1b004d",
+          "#330078",
+          "#5000a5",
+          "#6f2ed3",
+          "#9052ff",
+          "#b17eff",
+          "#d3a8ff",
+          "#f7d2ff"
+        ]
+      },
+      "agent-pharmacy": {
+        "role": "agent",
+        "displayName": "Agent Pharmacy",
+        "canonical": "#ff7417",
+        "tonalRamp": [
+          "#300000",
+          "#580000",
+          "#810600",
+          "#ac2f00",
+          "#d85100",
+          "#fb7b30",
+          "#ffa465",
+          "#ffcd94"
+        ]
+      },
+      "agent-discharge": {
+        "role": "agent",
+        "displayName": "Agent Discharge",
+        "canonical": "#0a83e0",
+        "tonalRamp": [
+          "#00003c",
+          "#002062",
+          "#00418b",
+          "#0062b6",
+          "#1185e2",
+          "#4eaaff",
+          "#7ccfff",
+          "#a8f5ff"
+        ]
+      },
+      "agent-scheduling": {
+        "role": "agent",
+        "displayName": "Agent Scheduling",
+        "canonical": "#0a6cf0",
+        "tonalRamp": [
+          "#02004b",
+          "#000f75",
+          "#0035a2",
+          "#0057d0",
+          "#217aff",
+          "#51a1ff",
+          "#7dc8ff",
+          "#a8efff"
+        ]
+      },
+      "agent-revenue": {
+        "role": "agent",
+        "displayName": "Agent Revenue",
+        "canonical": "#eda10c",
+        "tonalRamp": [
+          "#240000",
+          "#461200",
+          "#6b3000",
+          "#914f00",
+          "#b87000",
+          "#db9515",
+          "#fdbb59",
+          "#ffe28a"
+        ]
+      },
+      "agent-support": {
+        "role": "agent",
+        "displayName": "Agent Support",
+        "canonical": "#e23f93",
+        "tonalRamp": [
+          "#2f0010",
+          "#58002b",
+          "#810049",
+          "#ad0b6a",
+          "#d9378c",
+          "#fd67af",
+          "#ff92d2",
+          "#ffbdf7"
+        ]
+      },
+      "triage-red": {
+        "role": "tertiary",
+        "displayName": "Triage Red",
+        "canonical": "#e3283b",
+        "tonalRamp": [
+          "#360000",
+          "#600000",
+          "#8c0003",
+          "#b90023",
+          "#e83040",
+          "#ff6467",
+          "#ff918f",
+          "#ffbdb8"
+        ]
+      },
+      "triage-orange": {
+        "role": "tertiary",
+        "displayName": "Triage Orange",
+        "canonical": "#d9620b",
+        "tonalRamp": [
+          "#2d0000",
+          "#530000",
+          "#7b1900",
+          "#a53a00",
+          "#d05a00",
+          "#f38243",
+          "#ffaa71",
+          "#ffd29e"
+        ]
+      },
+      "triage-yellow": {
+        "role": "tertiary",
+        "displayName": "Triage Yellow",
+        "canonical": "#f6c82e",
+        "tonalRamp": [
+          "#1d0200",
+          "#3d1d00",
+          "#5e3a00",
+          "#825a00",
+          "#a77b00",
+          "#c9a000",
+          "#ecc550",
+          "#ffeb84"
+        ]
+      },
+      "triage-yellow-text": {
+        "role": "tertiary",
+        "displayName": "Triage Yellow Text",
+        "canonical": "#2b2000",
+        "tonalRamp": [
+          "#110a00",
+          "#2d240b",
+          "#4b4126",
+          "#6c6042",
+          "#8e815f",
+          "#b0a484",
+          "#d4c8a9",
+          "#f9eed1"
+        ]
+      },
+      "triage-green": {
+        "role": "tertiary",
+        "displayName": "Triage Green",
+        "canonical": "#0d9a66",
+        "tonalRamp": [
+          "#001500",
+          "#003311",
+          "#00532b",
+          "#007648",
+          "#109a66",
+          "#52bd8a",
+          "#81e0b0",
+          "#aeffd6"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Agent page title (25px at ≤640px)."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Classic screen titles."
+      },
+      "stat-number": {
+        "displayName": "Stat number",
+        "purpose": "Big stat-card figure; 26px in narrow cards."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Card titles, white."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Rows and text; tables 12.5px."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Chips, meta lines, hints; table heads 11.5px muted."
+      },
+      "badge": {
+        "displayName": "Badge",
+        "purpose": "Small status pills (11.5px regular)."
+      },
+      "mono": {
+        "displayName": "Mono",
+        "purpose": "Codes where alignment matters."
+      }
+    },
+    "shadows": [
+      {
+        "name": "shadow-card",
+        "value": "0 1px 2px 0 rgba(0,4,12,0.45), 0 8px 24px -12px rgba(0,8,24,0.7)",
+        "purpose": "Every card."
+      },
+      {
+        "name": "shadow-sm",
+        "value": "0 1px 2px 0 rgba(0,4,12,0.5)",
+        "purpose": "Small controls."
+      },
+      {
+        "name": "shadow-md",
+        "value": "0 6px 16px -4px rgba(0,6,18,0.65)",
+        "purpose": "Menus."
+      },
+      {
+        "name": "shadow-lg",
+        "value": "0 14px 30px -8px rgba(0,6,18,0.75)",
+        "purpose": "Popovers."
+      },
+      {
+        "name": "shadow-modal",
+        "value": "0 28px 60px -12px rgba(0,4,14,0.85), 0 0 0 1px rgba(46,110,200,0.25)",
+        "purpose": "Modals, with a blue rim."
+      },
+      {
+        "name": "blue-glow",
+        "value": "0 0 0 1px rgba(46,140,255,0.45), 0 6px 22px -4px rgba(10,108,240,0.65)",
+        "purpose": "Azure selection glow."
+      },
+      {
+        "name": "hue-tile-glow",
+        "value": "0 0 0 1px color-mix(in srgb, var(--accent) 55%, transparent), 0 8px 22px -6px color-mix(in srgb, var(--accent) 85%, transparent)",
+        "purpose": "Gradient icon tiles in an agent's or tone's hue."
+      },
+      {
+        "name": "live-glow",
+        "value": "0 0 16px -6px rgba(8,246,194,0.75)",
+        "purpose": "LIVE pill."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease-out",
+        "value": "cubic-bezier(0.16, 1, 0.3, 1)",
+        "purpose": "Arrivals: rows entering (240ms), menus, sparkline draw (600ms once), nav pill glide."
+      },
+      {
+        "name": "ease-in",
+        "value": "cubic-bezier(0.4, 0, 1, 1)",
+        "purpose": "Quick exits."
+      },
+      {
+        "name": "state-change",
+        "value": "150ms ease",
+        "purpose": "Colour, border and shadow changes on controls."
+      },
+      {
+        "name": "live-pulse",
+        "value": "1.6s ease-out infinite",
+        "purpose": "LIVE dot ring; off under reduced motion."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "phone",
+        "value": "640px"
+      },
+      {
+        "name": "stack",
+        "value": "900px"
+      },
+      {
+        "name": "tablet",
+        "value": "1024px"
+      },
+      {
+        "name": "detail-panel",
+        "value": "1100px"
+      },
+      {
+        "name": "laptop",
+        "value": "1280px"
+      },
+      {
+        "name": "right-column-fold",
+        "value": "1366px"
+      },
+      {
+        "name": "split-stack",
+        "value": "1440px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The one action colour: Acknowledge, New request, Save.",
+      "html": "<button class=\"ds-btn-primary\">Acknowledge</button>",
+      "css": ".ds-btn-primary{font-family: var(--font-family);height:34px;padding:0 14px;border-radius:6px;background:#0a6cf0;color:#fff;border:1px solid #2a82ff;font-size:13px;font-weight:500;box-shadow:0 4px 14px -6px rgba(10,108,240,.85);cursor:pointer;transition:background-color .15s ease,box-shadow .15s ease}.ds-btn-primary:hover{background:#2a82ff;border-color:#5fa0ff;box-shadow:0 6px 18px -6px rgba(42,130,255,.95)}.ds-btn-primary:focus-visible{outline:2px solid #4d9bff;outline-offset:2px}.ds-btn-primary:active{transform:scale(.97)}"
+    },
+    {
+      "name": "Secondary Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Quiet actions beside a primary.",
+      "html": "<button class=\"ds-btn-secondary\">Reassign</button>",
+      "css": ".ds-btn-secondary{font-family: var(--font-family);height:34px;padding:0 14px;border-radius:6px;background:#061d38;color:#eef3ff;border:1px solid #1d3c63;font-size:13px;font-weight:500;cursor:pointer;transition:background-color .15s ease,border-color .15s ease}.ds-btn-secondary:hover{background:#061b34;border-color:#2c5688}.ds-btn-secondary:focus-visible{outline:2px solid #4d9bff;outline-offset:2px}"
+    },
+    {
+      "name": "Filter Chips",
+      "kind": "chip",
+      "refersTo": "chip",
+      "description": "Priority filters with counts; the active one glows azure.",
+      "html": "<div class=\"ds-chips\"><button class=\"ds-chip is-active\">All (3)</button><button class=\"ds-chip\">High (3)</button><button class=\"ds-chip\">Medium (0)</button><button class=\"ds-chip\">Low (0)</button></div>",
+      "css": ".ds-chips{display:flex;gap:6px;flex-wrap:wrap}.ds-chip{font-family: var(--font-family);height:26px;padding:0 11px;border-radius:6px;border:1px solid #1d3c63;background:#051a32;color:#eef3ff;font-size:12px;cursor:pointer}.ds-chip:hover{border-color:#2c5688;background:#0a2444}.ds-chip.is-active{background:#0a2a52;border-color:#0a6cf0;color:#fff;box-shadow:0 0 0 1px rgba(10,108,240,.35),0 0 14px -4px rgba(10,108,240,.8)}.ds-chip:focus-visible{outline:2px solid #4d9bff;outline-offset:2px}"
+    },
+    {
+      "name": "Status Badges",
+      "kind": "chip",
+      "refersTo": "status-pill",
+      "description": "Tinted outline rectangles. Priority: Critical solid red, High red, Medium blue, Low green. Results: Escalated red, Overdue amber, Completed green, In progress blue.",
+      "html": "<div class=\"ds-pills\"><span class=\"ds-pill crit\">Critical</span><span class=\"ds-pill red\">High</span><span class=\"ds-pill blue\">Medium</span><span class=\"ds-pill green\">Low</span><span class=\"ds-pill red\">Escalated</span><span class=\"ds-pill amber\">Overdue</span><span class=\"ds-pill green\">Completed</span><span class=\"ds-pill blue\">In progress</span></div>",
+      "css": ".ds-pills{display:flex;gap:6px;flex-wrap:wrap}.ds-pill{font-family: var(--font-family);display:inline-flex;align-items:center;height:18px;padding:0 7px;border-radius:4px;font-size:10.5px;font-weight:500;border:1px solid transparent}.ds-pill.red{background:#331628;border-color:#6b2742;color:#ff7a87}.ds-pill.crit{background:#ff4d5e;border-color:#ff4d5e;color:#fff;font-weight:600}.ds-pill.blue{background:#0a2a52;border-color:#1b4d8c;color:#6cb0ff}.ds-pill.green{background:#04302f;border-color:#0d5a4e;color:#3ee8b9}.ds-pill.amber{background:#2e2410;border-color:#6e4b10;color:#ffc252}"
+    },
+    {
+      "name": "LIVE Pill",
+      "kind": "custom",
+      "refersTo": "live-pill",
+      "description": "Mint marker beside a title while the event stream is connected; the dot sends out a ring.",
+      "html": "<span class=\"ds-live\"><span class=\"ds-live-dot\"></span>LIVE</span>",
+      "css": ".ds-live{font-family: var(--font-family);display:inline-flex;align-items:center;gap:7px;height:25px;padding:0 11px;border-radius:6px;border:1px solid rgba(8,246,194,.38);background:rgba(8,246,194,.07);color:#08f6c2;font-size:11px;font-weight:600;letter-spacing:.08em;box-shadow:0 0 16px -6px rgba(8,246,194,.75)}.ds-live-dot{position:relative;width:7px;height:7px;border-radius:50%;background:#08f6c2;box-shadow:0 0 8px rgba(8,246,194,.9)}.ds-live-dot::after{content:'';position:absolute;inset:0;border-radius:inherit;background:inherit;animation:dsPulse 1.6s cubic-bezier(.16,1,.3,1) infinite}@keyframes dsPulse{from{transform:scale(1);opacity:.7}to{transform:scale(2.8);opacity:0}}@media (prefers-reduced-motion:reduce){.ds-live-dot::after{animation:none}}"
+    },
+    {
+      "name": "Stat Card",
+      "kind": "card",
+      "refersTo": "stat-card",
+      "description": "Gradient icon tile in the card's tone, white title, big tabular figure with a count trend, a note and a sparkline.",
+      "html": "<section class=\"ds-stat\"><span class=\"ds-stat-tile\"><svg width=\"26\" height=\"26\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z\"/><path d=\"m22 12.18-8.58 3.91a2 2 0 0 1-1.66 0L2 12.18\"/><path d=\"m22 17.18-8.58 3.91a2 2 0 0 1-1.66 0L2 17.18\"/></svg></span><div><h3 class=\"ds-stat-title\">Active Workflows</h3><p class=\"ds-stat-value\"><span class=\"ds-stat-num\">44</span><span class=\"ds-stat-trend\">&#8593; +33</span></p><p class=\"ds-stat-note\">open cases</p></div><svg class=\"ds-stat-spark\" viewBox=\"0 0 100 30\" preserveAspectRatio=\"none\"><polyline points=\"0,26 30,25 60,24 80,23 88,22 94,6 100,5\" fill=\"none\" stroke=\"#1f6fff\" stroke-width=\"1.75\"/></svg></section>",
+      "css": ".ds-stat{font-family: var(--font-family);display:grid;grid-template-columns:56px 1fr 96px;align-items:center;gap:14px;padding:16px 18px;border-radius:12px;border:1px solid color-mix(in srgb,#1f6fff 24%,#12294a);background:radial-gradient(130% 150% at 0% 0%,color-mix(in srgb,#1f6fff 13%,transparent) 0%,transparent 58%),#03172d;box-shadow:0 1px 2px 0 rgba(0,4,12,.45),0 8px 24px -12px rgba(0,8,24,.7);max-width:420px}.ds-stat-tile{display:flex;align-items:center;justify-content:center;width:56px;height:56px;border-radius:14px;color:#fff;background:linear-gradient(140deg,color-mix(in srgb,#1f6fff 72%,#fff 28%) 0%,#1f6fff 46%,color-mix(in srgb,#1f6fff 62%,#000814 38%) 100%);box-shadow:0 0 0 1px color-mix(in srgb,#1f6fff 55%,transparent),0 8px 22px -6px color-mix(in srgb,#1f6fff 85%,transparent)}.ds-stat-title{margin:0;font-size:13.5px;font-weight:500;color:#fff}.ds-stat-value{margin:2px 0 0;display:flex;align-items:baseline;gap:10px}.ds-stat-num{font-size:30px;font-weight:700;letter-spacing:-.02em;color:#fff;font-variant-numeric:tabular-nums}.ds-stat-trend{font-size:13px;font-weight:600;color:#3ee8b9}.ds-stat-note{margin:3px 0 0;font-size:12.5px;color:#b2bfd8}.ds-stat-spark{width:96px;height:34px;filter:drop-shadow(0 0 4px #1f6fff)}"
+    },
+    {
+      "name": "Card",
+      "kind": "card",
+      "refersTo": "card",
+      "description": "Every panel: card navy, 1px rim, 12px corners, faint top sheen, white 16px title.",
+      "html": "<section class=\"ds-card\"><div class=\"ds-card-head\"><h3>Agent Status</h3><span class=\"ds-online\">&#9679; All agents online</span></div><p class=\"ds-card-body\">Rows sit here, divided by subtle rims.</p></section>",
+      "css": ".ds-card{font-family: var(--font-family);max-width:420px;padding:15px 17px;border-radius:12px;border:1px solid #12294a;background-color:#03172d;background-image:linear-gradient(180deg,rgba(40,110,200,.05) 0%,transparent 42%);box-shadow:0 1px 2px 0 rgba(0,4,12,.45),0 8px 24px -12px rgba(0,8,24,.7)}.ds-card-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}.ds-card-head h3{margin:0;font-size:16px;font-weight:600;letter-spacing:-.01em;color:#fff}.ds-online{font-size:12px;color:#08f6c2}.ds-card-body{margin:0;font-size:13px;color:#b2bfd8}"
+    },
+    {
+      "name": "Search Input",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Fields on the night ground: input navy, strong rim, azure focus.",
+      "html": "<input class=\"ds-input\" placeholder=\"Ask Coordinator Agent...\">",
+      "css": ".ds-input{font-family: var(--font-family);width:280px;height:36px;padding:0 14px;border-radius:8px;border:1px solid #1d3c63;background:#061f3a;color:#eef3ff;font-size:13px;outline:none;transition:border-color .15s ease,box-shadow .15s ease}.ds-input::placeholder{color:#8796b2}.ds-input:focus-visible{border-color:#0a6cf0;box-shadow:0 0 0 3px rgba(10,108,240,.3)}"
+    },
+    {
+      "name": "Sidebar Navigation",
+      "kind": "nav",
+      "refersTo": "nav-item-active",
+      "description": "Navy rail; the active row is a pill in the open agent's hue with a glow.",
+      "html": "<nav class=\"ds-nav\"><a class=\"ds-nav-item is-active\" href=\"#\">Coordinator Agent</a><a class=\"ds-nav-item\" href=\"#\">ER Agent</a><a class=\"ds-nav-item\" href=\"#\">Lab Agent</a><a class=\"ds-nav-item is-soon\" href=\"#\">Patient Support Agent <span class=\"ds-soon\">Soon</span></a></nav>",
+      "css": ".ds-nav{font-family: var(--font-family);display:flex;flex-direction:column;gap:2px;width:228px;padding:12px 10px;background:linear-gradient(180deg,#011629 0%,#011427 55%,#01111f 100%)}.ds-nav-item{display:flex;align-items:center;min-height:34px;padding:0 10px 0 12px;border-radius:8px;border:1px solid transparent;color:#d5e0f2;font-size:13px;text-decoration:none}.ds-nav-item:hover{background:rgba(120,170,255,.08);color:#fff}.ds-nav-item:focus-visible{outline:2px solid #4d9bff;outline-offset:-2px}.ds-nav-item.is-active{--pill:#0a6cf0;color:#fff;font-weight:600;border-color:color-mix(in srgb,var(--pill) 70%,#fff 30%);background:linear-gradient(90deg,color-mix(in srgb,var(--pill) 92%,#fff 8%) 0%,var(--pill) 100%);box-shadow:0 0 0 1px color-mix(in srgb,var(--pill) 35%,transparent),0 6px 20px -4px color-mix(in srgb,var(--pill) 70%,transparent)}.ds-nav-item.is-soon{color:#8796b2}.ds-soon{margin-left:auto;padding:0 6px;border-radius:9999px;border:1px solid rgba(159,176,204,.35);color:#a9bbd8;font-size:9.5px;line-height:15px}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Night Console",
+    "overview": "MediOS AI is a hospital's operations console seen at night: a deep navy ground with a faint blue glow at the top, dark cards with thin cool rims, and a swarm of agents that each glow in their own neon hue. It is a workstation for staff on real shifts, so it is dense and calm, with a lot on one sheet. Light comes from what is happening: a live pill breathing mint, a pulse travelling along a workflow edge, an agent's icon tile lit in its colour. The rest stays quiet so the work that needs a person is impossible to miss.\n\nThe world was pinned by the user on 10 Nov 2026 with eleven mockups (\"Hospital OS · AI Agent Swarm\", `docs/design/hospital-os-mockups/` at the workspace root) and is applied app-wide. Each agent page follows its own mockup's layout, one agent at a time; the Coordinator Agent page (mockup 04) is the first built and is the reference for the agent page template below. The mockups' numbers, IDs, names and trends are illustrative and never copied as data.\n\nIt refuses the light admin dashboard of equal white cards. Paper is the one exception: anything printed goes back to ink on white.",
+    "keyCharacteristics": [
+      "Night navy ground (`night-ground`) with a radial top glow; cards one step lighter (`card-navy`) with a 1px rim and 12px corners.",
+      "One neon hue per agent, used on its sidebar pill, its icon tiles, its diagram node and its load bar.",
+      "Glowing gradient icon tiles (a hue lightened at the top-left, darkened at the bottom-right, plus a coloured halo).",
+      "Tinted outline status badges; a mint LIVE pill whose dot sends out a ring.",
+      "Inter throughout, tabular numerals for every live figure.",
+      "Real data only: a panel the backend cannot fill is left out."
+    ],
+    "rules": [
+      {
+        "name": "The One Hue Per Agent Rule",
+        "body": "An agent's colour comes only from its `--agent-*` token, applied as `--accent`. Never hard-code an agent's colour in a screen.",
+        "section": "colors"
+      },
+      {
+        "name": "The Readable Fill Rule",
+        "body": "White text and glyphs sit on the azure, red, violet, orange and pink fills. On the bright emerald, mint and amber fills, text and glyphs use `ink-on-bright` (#021226); white cannot be read there. Triage yellow takes `triage-yellow-text`.",
+        "section": "colors"
+      },
+      {
+        "name": "The Mint Means Live Rule",
+        "body": "Pulse Mint appears only where something is live or online.",
+        "section": "colors"
+      },
+      {
+        "name": "The Tabular Figures Rule",
+        "body": "Every live number, time and count uses tabular numerals so a ticking value never shifts its row.",
+        "section": "typography"
+      },
+      {
+        "name": "The Sentence Case Rule",
+        "body": "Titles, buttons and badges are in sentence or title case as written. The only letter-spaced capitals are the LIVE marker.",
+        "section": "typography"
+      },
+      {
+        "name": "The Real Data Only Rule",
+        "body": "No invented figures, names, IDs or trends. A panel the backend cannot fill is left out, or shows an honest empty line. A card hugs its real rows; a short queue leaves no empty frame.",
+        "section": "layout"
+      },
+      {
+        "name": "The Glow Is Information Rule",
+        "body": "Only hue tiles, the active selection, the primary action and live markers glow. Plain cards never do.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "**Do** take every agent colour from its `--agent-*` token through `--accent`, and the icon and title from `agentVisuals.ts`.",
+      "**Do** put white text on azure, red, violet, orange and pink fills, and `ink-on-bright` (#021226) on the mint, emerald and amber fills.",
+      "**Do** show not-built or not-yet items in `text-muted` at full opacity.",
+      "**Do** build each agent page on the template: head, (tabs), stat cards, three-column main row, bottom row of log, metrics and AI insights.",
+      "**Do** lay out a card's insides with container queries, and fold the right column under the page at ≤1366px.",
+      "**Do** cap long lists below 900px with \"Show all N\".",
+      "**Do** give every animation a `prefers-reduced-motion` path; routine motion stays under 300ms.",
+      "**Do** return printouts to ink on white through the `@media print` token reset."
+    ],
+    "donts": [
+      "**Don't** show a figure, trend, name or ID the backend did not supply; leave the panel out instead.",
+      "**Don't** dim not-built items or their text with `opacity`.",
+      "**Don't** put white text on the mint, emerald or amber fills.",
+      "**Don't** use Pulse Mint for anything that is not live or online.",
+      "**Don't** restyle the patient-facing kiosk, waiting-room display and phone track pages with this world; they keep their own look.",
+      "**Don't** copy the mockups' numbers, patient IDs, staff names or percentages.",
+      "**Don't** hard-code page grid columns in inline styles."
+    ]
+  }
+}
