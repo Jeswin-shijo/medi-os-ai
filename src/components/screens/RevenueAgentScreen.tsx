@@ -1,24 +1,28 @@
-import React, { useEffect, useId, useRef, useState } from 'react';
+import React, { useEffect, useId, useState } from 'react';
+import { CircleDollarSign, Coins, FileText, PiggyBank, ReceiptText, Undo2 } from 'lucide-react';
 import { useApp } from '../../context/appContextCore';
 import { useRevenue } from '../../hooks/useRevenue';
 import { REVENUE_BILL_KEY, REVENUE_TAB_KEY, canReadRevenue } from '../../utils/revenue';
-import { ScreenHeader } from '../common/ScreenHeader';
+import { formatRupees } from '../../utils/money';
+import { AgentHeader } from '../agents/AgentHeader';
+import { AgentTabs, type AgentTab } from '../agents/AgentTabs';
+import { KpiTile } from '../agents/KpiTile';
 import { LivePill } from '../beds/LivePill';
 import { RevenueApprovals } from '../revenue/RevenueApprovals';
 import { RevenueBills } from '../revenue/RevenueBills';
 import { RevenueEstimates } from '../revenue/RevenueEstimates';
-import { RevenueOverview } from '../revenue/RevenueOverview';
+import { RevenueOverview, type RevenueTab } from '../revenue/RevenueOverview';
 import { RevenuePayments } from '../revenue/RevenuePayments';
 import { RevenuePriceList } from '../revenue/RevenuePriceList';
 
-type Tab = 'overview' | 'bills' | 'estimates' | 'payments' | 'prices' | 'approvals';
+type Tab = RevenueTab;
 
-const TABS: { id: Tab; label: string }[] = [
+const TABS: AgentTab<Tab>[] = [
   { id: 'overview', label: 'Overview' },
-  { id: 'bills', label: 'Running bills' },
+  { id: 'bills', label: 'Patient Billing' },
   { id: 'estimates', label: 'Estimates' },
-  { id: 'payments', label: 'Payments' },
-  { id: 'prices', label: 'Price list' },
+  { id: 'payments', label: 'Receivables & Payments' },
+  { id: 'prices', label: 'Price List' },
   { id: 'approvals', label: 'Approvals' }
 ];
 
@@ -60,7 +64,6 @@ const RevenueAgentPage: React.FC = () => {
   const [tab, setTabState] = useState<Tab>(readTab);
   const [openBill, setOpenBill] = useState<string | null>(readBill);
   const tabsId = useId();
-  const tabRefs = useRef<Partial<Record<Tab, HTMLButtonElement | null>>>({});
 
   useEffect(() => {
     try {
@@ -78,47 +81,44 @@ const RevenueAgentPage: React.FC = () => {
       // Not remembered; the tabs still work.
     }
   };
-  const onTabKey = (e: React.KeyboardEvent, index: number) => {
-    const step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
-    const to = e.key === 'Home' ? 0 : e.key === 'End' ? TABS.length - 1 : step ? (index + step + TABS.length) % TABS.length : -1;
-    if (to < 0) return;
-    e.preventDefault();
-    setTab(TABS[to].id);
-    tabRefs.current[TABS[to].id]?.focus();
-  };
+  const cards = revenue.overview?.cards;
+  const needs = revenue.overview?.needsAction ?? [];
+  const tabs = TABS.map((t) => (t.id === 'bills' ? { ...t, count: needs.length } : t));
 
   return (
-    <div className="page-scroll-body bagent lab-screen">
-      <ScreenHeader
+    <div className="page-scroll-body bagent lab-screen" style={{ '--accent': 'var(--agent-revenue)', '--accent-ink': 'var(--ink-on-bright)' } as React.CSSProperties}>
+      <AgentHeader
         title="Revenue Agent"
+        icon={Coins}
+        accent="var(--agent-revenue)"
         badge={<LivePill live={revenue.live} />}
         subtitle="Keeps each patient's running bill, asks for deposits, drafts estimates, takes payments, prepares the final bill and refunds what is owed."
+        aside={
+          cards && (
+            <div className="kpi-row">
+              <KpiTile icon={CircleDollarSign} tone="var(--green-emerald)" value={formatRupees(cards.collectedToday.value ?? 0)} label="Collected today" />
+              <KpiTile icon={ReceiptText} tone="var(--flow-blue)" value={cards.openBills.value ?? 0} label="Open bills" />
+              <KpiTile icon={PiggyBank} tone="var(--orange-amber)" value={cards.depositsDue.value ?? 0} label="Deposits due" />
+              <KpiTile icon={FileText} tone="var(--agent-lab)" value={cards.finalWaiting.value ?? 0} label="Final bills waiting" />
+              <KpiTile icon={Undo2} tone="var(--red-rose)" value={cards.refundsDue.value ?? 0} label="Refunds due" />
+            </div>
+          )
+        }
       />
 
-      <div className="page-tabs" role="tablist" aria-label="Revenue Agent views">
-        {TABS.map((t, i) => (
-          <button
-            key={t.id}
-            ref={(el) => {
-              tabRefs.current[t.id] = el;
-            }}
-            id={`${tabsId}-${t.id}`}
-            role="tab"
-            aria-selected={tab === t.id}
-            aria-controls={`${tabsId}-panel`}
-            tabIndex={tab === t.id ? 0 : -1}
-            className={`page-tab-btn${tab === t.id ? ' active' : ''}`}
-            onClick={() => setTab(t.id)}
-            onKeyDown={(e) => onTabKey(e, i)}
-          >
-            {t.label}
-          </button>
-        ))}
-      </div>
+      <AgentTabs<Tab> tabs={tabs} value={tab} onChange={(t) => setTab(t)} label="Revenue Agent views" idBase={tabsId} />
 
       <div id={`${tabsId}-panel`} role="tabpanel" aria-labelledby={`${tabsId}-${tab}`} className="bagent-panel">
         {tab === 'overview' ? (
-          <RevenueOverview overview={revenue.overview} error={revenue.error} lastEvent={revenue.lastEvent} onRetry={revenue.reload} />
+          <RevenueOverview
+            overview={revenue.overview}
+            error={revenue.error}
+            live={revenue.live}
+            lastEvent={revenue.lastEvent}
+            version={revenue.version}
+            onRetry={revenue.reload}
+            onTab={setTab}
+          />
         ) : tab === 'bills' ? (
           <RevenueBills key={openBill ?? 'none'} version={revenue.version} onChanged={revenue.reload} initialBillId={openBill} />
         ) : tab === 'estimates' ? (

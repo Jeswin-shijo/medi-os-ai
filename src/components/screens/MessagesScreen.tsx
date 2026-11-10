@@ -81,17 +81,17 @@ const PdfIcon: React.FC<{ size?: number }> = ({ size = 20 }) => (
 type Category = MessageThread['category'];
 
 const CHIP_STYLE: Record<Category, React.CSSProperties> = {
-  Patient: { backgroundColor: '#ece4fd', color: 'var(--purple-dark)' },
-  Lab: { backgroundColor: '#dae7fd', color: 'var(--blue-text)' },
+  Patient: { backgroundColor: 'var(--purple-light)', color: 'var(--purple-dark)' },
+  Lab: { backgroundColor: 'var(--blue-light)', color: 'var(--blue-text)' },
   Pharmacy: { backgroundColor: 'var(--orange-light)', color: 'var(--orange-dark)' },
-  Imaging: { backgroundColor: '#ece4fd', color: 'var(--purple-dark)' },
+  Imaging: { backgroundColor: 'var(--purple-light)', color: 'var(--purple-dark)' },
   Nursing: { backgroundColor: 'var(--green-light)', color: 'var(--green-dark)' },
   Department: { backgroundColor: 'var(--blue-light)', color: 'var(--blue-text)' },
   Admin: { backgroundColor: 'var(--gray-pill-bg)', color: 'var(--gray-pill-text)' },
 };
 
-const BLUE_TILE = '#eef2fa';
-const RED_TILE = '#fdeef0';
+const BLUE_TILE = 'var(--blue-light)';
+const RED_TILE = 'var(--red-light)';
 
 /** Icon tile shown instead of a photo for department / staff threads. */
 const THREAD_TILES: Record<string, { bg: string; render: (size: number) => React.ReactNode }> = {
@@ -99,7 +99,7 @@ const THREAD_TILES: Record<string, { bg: string; render: (size: number) => React
   Pharmacy: { bg: RED_TILE, render: s => <CapsuleIcon size={s + 4} /> },
   Radiology: { bg: BLUE_TILE, render: s => <ImageIcon size={s} color="var(--blue-text)" strokeWidth={2.2} /> },
   'Nursing Station': { bg: BLUE_TILE, render: s => <NurseIcon size={s} color="var(--blue-text)" strokeWidth={2.2} /> },
-  'Cardiology Dept.': { bg: RED_TILE, render: s => <HeartPulse size={s} color="#e0213a" strokeWidth={2.4} /> },
+  'Cardiology Dept.': { bg: RED_TILE, render: s => <HeartPulse size={s} color="var(--red-rose)" strokeWidth={2.4} /> },
   'Hospital Admin': { bg: BLUE_TILE, render: s => <Hospital size={s} color="var(--blue-text)" strokeWidth={2.2} /> },
 };
 
@@ -479,12 +479,12 @@ export const MessagesScreen: React.FC = () => {
                       maxWidth: '80%',
                       border: '1px solid var(--border-color)',
                       borderRadius: 8,
-                      backgroundColor: '#ffffff',
+                      backgroundColor: 'var(--bg-card-raised)',
                       padding: '12px 14px 8px 14px',
                     }}
                   >
                     <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
-                      <span style={{ width: 34, height: 34, borderRadius: 6, backgroundColor: '#dce8fd', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                      <span style={{ width: 34, height: 34, borderRadius: 6, backgroundColor: 'var(--blue-light)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
                         {msg.attachment.type === 'pdf' ? <PdfIcon size={20} /> : <ImageIcon size={20} color="var(--blue-text)" strokeWidth={2.2} />}
                       </span>
                       <div style={{ flex: 1, minWidth: 0 }}>
@@ -508,7 +508,7 @@ export const MessagesScreen: React.FC = () => {
                     alignSelf: isDoctor ? 'flex-end' : 'flex-start',
                     maxWidth: isDoctor ? 'min(418px, 84%)' : 'min(440px, 86%)',
                     minWidth: inline || !isDoctor ? undefined : 'min(385px, 84%)',
-                    backgroundColor: isDoctor ? '#dcecfd' : '#f2f5fa',
+                    backgroundColor: isDoctor ? 'var(--blue-light)' : 'var(--bg-subtle)',
                     borderRadius: 8,
                     padding: inline ? '9px 14px' : isDoctor ? '9px 14px 7px 14px' : '9px 17px 7px 14px',
                     display: inline ? 'flex' : 'block',
@@ -619,7 +619,7 @@ export const MessagesScreen: React.FC = () => {
                 onClick={() => showToast(`Opening ${f.name}`)}
                 style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '7px 0', cursor: 'pointer', borderTop: i ? '1px solid var(--border-subtle)' : undefined }}
               >
-                <span style={{ width: 34, height: 34, borderRadius: 6, backgroundColor: f.kind === 'pdf' ? RED_TILE : '#dce8fd', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                <span style={{ width: 34, height: 34, borderRadius: 6, backgroundColor: f.kind === 'pdf' ? RED_TILE : 'var(--blue-light)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
                   {f.kind === 'pdf' ? <PdfIcon size={20} /> : <ImageIcon size={20} color="var(--blue-text)" strokeWidth={2.2} />}
                 </span>
                 <div style={{ flex: 1, minWidth: 0 }}>

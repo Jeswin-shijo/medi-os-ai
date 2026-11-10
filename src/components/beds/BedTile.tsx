@@ -11,9 +11,9 @@ interface BedTileProps {
 }
 
 /**
- * One bed: its number on the state colour, with an icon for cleaning, held and blocked so colour is never the only
- * signal. An occupied bed whose patient has a discharge order shows a leaving marker in the free icon corner (green once
- * Ready to leave), and its tip and label say so with the planned time.
+ * One bed as a neon tile: its state's icon (a bed when free, a person when occupied, sparkles, a clock or a stop sign)
+ * over its number, in the state's colour, so colour is never the only signal. An occupied bed whose patient has a
+ * discharge order shows a leaving marker in the corner (green once Ready to leave); its tip and label say so too.
  */
 export const BedTile: React.FC<BedTileProps> = ({ bed, selected, onSelect }) => {
   const meta = BED_STATE_META[bed.state];
@@ -37,11 +37,11 @@ export const BedTile: React.FC<BedTileProps> = ({ bed, selected, onSelect }) => 
       aria-label={text + leavingText}
       aria-pressed={selected}
       data-tip={tip}
-      style={{ backgroundColor: meta.fill, borderColor: meta.border, color: meta.text }}
+      style={{ '--bed': meta.border, backgroundColor: meta.fill, borderColor: meta.border, color: meta.text } as React.CSSProperties}
       onClick={() => onSelect(bed.id)}
     >
+      {Icon && <Icon size={14} strokeWidth={2} aria-hidden="true" className="bed-tile-glyph" />}
       <span className="bed-tile-num">{bed.number}</span>
-      {Icon && <Icon size={10} strokeWidth={2.25} aria-hidden="true" className="bed-tile-icon" />}
       {leaving && <LogOut size={10} strokeWidth={2.5} aria-hidden="true" className={`bed-tile-icon bed-tile-leaving${leaving.ready ? ' is-ready' : ''}`} />}
     </button>
   );

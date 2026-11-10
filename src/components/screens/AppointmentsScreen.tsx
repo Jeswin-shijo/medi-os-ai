@@ -89,7 +89,7 @@ const STATUS_META: Record<Appointment['status'], { pill: string; dot: string }> 
   'Checked In': { pill: 'checked-in', dot: 'var(--green-emerald)' },
   Waiting: { pill: 'waiting', dot: 'var(--orange-amber)' },
   'In Consultation': { pill: 'in-consultation', dot: 'var(--blue-primary)' },
-  Scheduled: { pill: 'scheduled', dot: '#a3adbf' },
+  Scheduled: { pill: 'scheduled', dot: 'var(--text-muted)' },
   Completed: { pill: 'completed', dot: 'var(--green-emerald)' },
   Canceled: { pill: 'red', dot: 'var(--red-rose)' },
   'No Show': { pill: 'red', dot: 'var(--orange-amber)' }
@@ -142,7 +142,7 @@ const PopMenu: React.FC<{ items: MenuItem[]; up?: boolean; onClose: () => void }
       right: 0,
       ...(up ? { bottom: 'calc(100% + 6px)' } : { top: 'calc(100% + 6px)' }),
       minWidth: 180,
-      background: '#ffffff',
+      background: 'var(--bg-card-raised)',
       border: '1px solid var(--border-color)',
       borderRadius: 'var(--radius-md)',
       boxShadow: 'var(--shadow-lg)',
@@ -324,10 +324,10 @@ export const AppointmentsScreen: React.FC = () => {
   const count = (s: Appointment['status']) => dayAppointments.filter((a) => a.status === s).length;
   const isToday = selectedDate === TODAY;
   const kpis = [
-    { label: 'Checked In', value: count('Checked In'), color: 'var(--green-dark)', bg: '#eefaf5', border: 'var(--green-border)', filter: 'Checked In' },
-    { label: 'Waiting', value: count('Waiting'), color: 'var(--orange-dark)', bg: '#fef5e8', border: 'var(--orange-border)', filter: 'Waiting' },
-    { label: 'In Consultation', value: count('In Consultation'), color: 'var(--blue-text)', bg: '#edf3fe', border: 'var(--blue-border)', filter: 'In Consultation' },
-    { label: 'Completed', value: count('Completed'), color: 'var(--purple-dark)', bg: '#f6f2fe', border: 'var(--purple-border)', filter: 'Completed' }
+    { label: 'Checked In', value: count('Checked In'), color: 'var(--green-dark)', bg: 'var(--green-light)', border: 'var(--green-border)', filter: 'Checked In' },
+    { label: 'Waiting', value: count('Waiting'), color: 'var(--orange-dark)', bg: 'var(--orange-light)', border: 'var(--orange-border)', filter: 'Waiting' },
+    { label: 'In Consultation', value: count('In Consultation'), color: 'var(--blue-text)', bg: 'var(--blue-light)', border: 'var(--blue-border)', filter: 'In Consultation' },
+    { label: 'Completed', value: count('Completed'), color: 'var(--purple-dark)', bg: 'var(--purple-light)', border: 'var(--purple-border)', filter: 'Completed' }
   ];
 
   const replaceAppointment = (updated: Appointment) => setAppointments((prev) => prev.map((a) => (a.id === updated.id ? updated : a)));
@@ -488,7 +488,7 @@ export const AppointmentsScreen: React.FC = () => {
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexShrink: 0, marginLeft: 'auto' }}>
-          <div style={{ display: 'flex', alignItems: 'center', height: 40, border: '1px solid var(--border-color)', borderRadius: 'var(--radius-sm)', background: '#ffffff' }}>
+          <div style={{ display: 'flex', alignItems: 'center', height: 40, border: '1px solid var(--border-color)', borderRadius: 'var(--radius-sm)', background: 'var(--bg-card-raised)' }}>
             <button onClick={() => selectDate(shiftIso(selectedDate, -1))} style={{ width: 32, height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center' }} aria-label="Previous day">
               <ChevronLeft size={15} />
             </button>
@@ -553,7 +553,7 @@ export const AppointmentsScreen: React.FC = () => {
                         fontSize: 12,
                         fontWeight: selected ? 600 : 400,
                         background: selected ? 'var(--blue-primary)' : 'transparent',
-                        color: selected ? '#ffffff' : c.inMonth ? 'var(--text-primary)' : '#b3bccb'
+                        color: selected ? '#ffffff' : c.inMonth ? 'var(--text-primary)' : 'var(--text-muted)'
                       }}
                     >
                       {c.day}
@@ -608,7 +608,7 @@ export const AppointmentsScreen: React.FC = () => {
             <SelectBox label="Doctor" value={doctorFilter} options={doctorOptions} onChange={(v) => { setDoctorFilter(v); setPage(1); }} />
             <SelectBox label="Patient Status" value={statusFilter} options={['All', 'Checked In', 'Waiting', 'In Consultation', 'Scheduled', 'Completed', 'Canceled', 'No Show']} onChange={(v) => { setStatusFilter(v); setPage(1); }} />
             <SelectBox label="Time Slot" value={slotFilter} options={['All', 'Morning (09:00 - 13:00)', 'Afternoon (13:00 - 17:00)']} onChange={(v) => { setSlotFilter(v); setPage(1); }} />
-            <div style={{ display: 'flex', height: 38, border: '1px solid var(--border-color)', borderRadius: 'var(--radius-sm)', background: '#ffffff', marginTop: 6 }}>
+            <div style={{ display: 'flex', height: 38, border: '1px solid var(--border-color)', borderRadius: 'var(--radius-sm)', background: 'var(--bg-input)', marginTop: 6 }}>
               <input
                 type="text"
                 value={search}
@@ -690,8 +690,8 @@ export const AppointmentsScreen: React.FC = () => {
               pageRows.map((apt, i) => {
                 const isSelected = selectedApt?.id === apt.id;
                 const meta = STATUS_META[apt.status];
-                const prevColor = i === 0 ? '#d5dce7' : STATUS_META[pageRows[i - 1].status].dot;
-                const lineColor = (c: string) => (c === '#a3adbf' ? '#d5dce7' : c);
+                const prevColor = i === 0 ? 'var(--border-strong)' : STATUS_META[pageRows[i - 1].status].dot;
+                const lineColor = (c: string) => (c === 'var(--text-muted)' ? 'var(--border-strong)' : c);
                 return (
                   <div
                     key={apt.id}
@@ -699,13 +699,13 @@ export const AppointmentsScreen: React.FC = () => {
                       setSelectedAptId(apt.id);
                       setEditingNote(false);
                     }}
-                    style={{ display: 'flex', alignItems: 'center', minHeight: 67, cursor: 'pointer', position: 'relative', background: isSelected ? '#f5f8fe' : 'transparent', borderRadius: 'var(--radius-sm)' }}
+                    style={{ display: 'flex', alignItems: 'center', minHeight: 67, cursor: 'pointer', position: 'relative', background: isSelected ? 'var(--bg-hover)' : 'transparent', borderRadius: 'var(--radius-sm)' }}
                   >
                     {/* timeline gutter */}
                     <div style={{ width: 16, alignSelf: 'stretch', position: 'relative', flexShrink: 0 }}>
                       <span style={{ position: 'absolute', left: 7, top: 0, height: '50%', width: 1.5, background: lineColor(prevColor) }} />
                       {i < pageRows.length - 1 && <span style={{ position: 'absolute', left: 7, top: '50%', bottom: 0, width: 1.5, background: lineColor(meta.dot) }} />}
-                      <span style={{ position: 'absolute', left: 3, top: 'calc(50% - 5px)', width: 10, height: 10, borderRadius: '50%', background: meta.dot, boxShadow: '0 0 0 2px #ffffff' }} />
+                      <span style={{ position: 'absolute', left: 3, top: 'calc(50% - 5px)', width: 10, height: 10, borderRadius: '50%', background: meta.dot, boxShadow: '0 0 0 2px var(--bg-card)' }} />
                     </div>
                     <span style={{ width: 63, paddingLeft: 7, fontSize: 12, color: 'var(--text-primary)', flexShrink: 0, whiteSpace: 'nowrap' }}>{apt.time}</span>
 
@@ -823,14 +823,14 @@ export const AppointmentsScreen: React.FC = () => {
                     borderRadius: 'var(--radius-sm)',
                     fontSize: 12.5,
                     border: `1px solid ${n === currentPage ? 'var(--blue-border)' : 'var(--border-color)'}`,
-                    background: n === currentPage ? 'var(--blue-light)' : '#ffffff',
+                    background: n === currentPage ? 'var(--blue-light)' : 'var(--bg-card-raised)',
                     color: n === currentPage ? 'var(--blue-text)' : 'var(--blue-text)'
                   }}
                 >
                   {n}
                 </button>
               ))}
-              <button onClick={() => setPage(Math.min(pageCount, currentPage + 1))} disabled={currentPage === pageCount} style={{ width: 28, height: 30, border: '1px solid var(--border-color)', borderRadius: 'var(--radius-sm)', background: '#ffffff', display: 'flex', alignItems: 'center', justifyContent: 'center' }} aria-label="Next page">
+              <button onClick={() => setPage(Math.min(pageCount, currentPage + 1))} disabled={currentPage === pageCount} style={{ width: 28, height: 30, border: '1px solid var(--border-color)', borderRadius: 'var(--radius-sm)', background: 'var(--bg-card-raised)', display: 'flex', alignItems: 'center', justifyContent: 'center' }} aria-label="Next page">
                 <ChevronRight size={15} />
               </button>
             </div>
@@ -1033,7 +1033,7 @@ export const AppointmentsScreen: React.FC = () => {
                   </div>
                   {previousVisits.map((p, i) => (
                     <div key={p.id ?? p.visitDate} style={{ display: 'grid', gridTemplateColumns: '18px 92px 94px 1fr', alignItems: 'center', height: 27, fontSize: 11.5, color: 'var(--text-secondary)', borderBottom: i < previousVisits.length - 1 ? '1px solid var(--border-subtle)' : 'none' }}>
-                      <span style={{ width: 7, height: 7, borderRadius: '50%', background: i === 0 ? '#5f7896' : 'var(--green-emerald)', boxShadow: `0 0 0 3px ${i === 0 ? '#e3e9f2' : 'var(--green-light)'}` }} />
+                      <span style={{ width: 7, height: 7, borderRadius: '50%', background: i === 0 ? 'var(--text-muted)' : 'var(--green-emerald)', boxShadow: `0 0 0 3px ${i === 0 ? 'var(--gray-pill-bg)' : 'var(--green-light)'}` }} />
                       <span>{p.visitDate}</span>
                       <span style={{ color: 'var(--text-primary)' }}>{p.visitType}</span>
                       <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.reason}</span>

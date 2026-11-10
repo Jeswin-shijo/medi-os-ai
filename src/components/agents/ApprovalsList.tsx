@@ -1,13 +1,19 @@
 import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { X } from 'lucide-react';
+import { TriangleAlert, X } from 'lucide-react';
+import { agentVisual } from '../../utils/agentVisuals';
+import { AgentTile } from './AgentTile';
+import { useMediaQuery } from '../../hooks/useMediaQuery';
+
+/** Phones and narrow tablets show this many rows first; the rest open with "Show all". */
+const SHORT_LIST = 6;
 import { useApp } from '../../context/appContextCore';
 import { coordinatorService, taskService } from '../../services';
 import { errorMessage } from '../../services/api';
 import { useCoordinatorList } from '../../hooks/useCoordinator';
 import { useEscalationAck } from '../../hooks/useEscalationAck';
 import type { Approval, DutyTitle, TaskAlertItem } from '../../types';
-import { ago, agentName } from '../../utils/coordinator';
+import { ago, agentName, keyAgent, refAgent, splitEscalation } from '../../utils/coordinator';
 
 const ROLE_TARGETS = [
   { key: 'admin', label: 'Admin' },
@@ -176,7 +182,7 @@ const fetchEscalations = async (): Promise<TaskAlertItem[]> =>
  * approve or reject in place, open at the source, or hand to someone else.
  */
 export const ApprovalsList: React.FC<ApprovalsListProps> = ({ version, onOpenCase }) => {
-  const { user, showToast, openBedRequest } = useApp();
+  const { user, showToast, openBedRequest, setActiveScreen } = useApp();
   const role = user?.role ?? '';
   const fetchOpen = useCallback(() => coordinatorService.approvals('open'), []);
   const { items, loading, error, reload } = useCoordinatorList(fetchOpen, version);
@@ -206,16 +212,19 @@ export const ApprovalsList: React.FC<ApprovalsListProps> = ({ version, onOpenCas
     }
   };
   const close = useCallback(() => setReassigning(null), []);
+  const narrow = useMediaQuery('(max-width: 900px)');
+  const [all, setAll] = useState(false);
+  const limit = narrow && !all ? SHORT_LIST : Infinity;
+  const escShown = escalations.items.slice(0, limit);
+  const apprShown = items.slice(0, Math.max(0, limit - escShown.length));
 
   return (
-    <section className="medios-card bagent-card co-card" aria-label="Escalations and approvals">
+    <section className="medios-card bagent-card co-card co-approvalcard" aria-label="Escalations and approvals">
       <div className="card-header-row">
-        <div className="bagent-title-group">
-          <h3 className="card-title">Escalations and approvals</h3>
-          <span className="bagent-hint">
-            {waiting ? [escalations.items.length && `${escalations.items.length} escalated`, items.length && `${items.length} waiting`].filter(Boolean).join(' · ') : 'None waiting'}
-          </span>
-        </div>
+        <h3 className="card-title">Escalations & Approvals ({waiting})</h3>
+        <span className="bagent-hint">
+          {waiting ? [escalations.items.length && `${escalations.items.length} escalated`, items.length && `${items.length} waiting`].filter(Boolean).join(' · ') : 'None waiting'}
+        </span>
       </div>
       {loading || escalations.loading ? (
         <p className="data-empty" role={listError ? 'alert' : undefined}>
@@ -234,14 +243,21 @@ export const ApprovalsList: React.FC<ApprovalsListProps> = ({ version, onOpenCas
               </p>
             </li>
           )}
-          {escalations.items.map((t) => {
+          {escShown.map((t) => {
             const esc = t.escalation!;
+            const e = splitEscalation(t.title);
+            const who = keyAgent(esc.ladder) ?? refAgent(e.ref) ?? 'coordinator';
             return (
               <li key={t.id} className="co-item co-esc">
                 <div className="co-approval">
+                  <AgentTile agent={who} size={30} />
                   <div className="co-approval-what">
-                    <span className="co-summary">{t.title}</span>
+                    <span className="co-approval-head" data-tip={e.detail ? `${e.headline}${e.ref ? ` · ${e.ref}` : ''}: ${e.detail}` : undefined}>
+                      <span className="co-summary">{e.headline}</span>
+                    </span>
                     <span className="co-approval-meta">
+                      <TriangleAlert size={12} strokeWidth={2.2} className="co-esc-mark" aria-hidden="true" />
+                      {e.ref && <span className="co-approval-ref">{e.ref} · </span>}
                       Step {esc.step + 1}: {esc.titleLabel} · {esc.holderNames.join(', ') || 'No one on duty'}
                       {t.createdAt ? ` · ${ago(t.createdAt, now)}` : ''}
                     </span>
@@ -251,6 +267,9 @@ export const ApprovalsList: React.FC<ApprovalsListProps> = ({ version, onOpenCas
                       </span>
                     )}
                   </div>
+                  <span className="co-agent-tag" style={{ '--accent': agentVisual(who).accent } as React.CSSProperties}>
+                    {agentName(who)}
+                  </span>
                   <div className="co-approval-actions">
                     <button type="button" className="btn-primary btn-sm" disabled={acking === t.id} onClick={() => void acknowledge(t)}>
                       {acking === t.id ? 'Acknowledging…' : 'Acknowledge'}
@@ -260,7 +279,7 @@ export const ApprovalsList: React.FC<ApprovalsListProps> = ({ version, onOpenCas
               </li>
             );
           })}
-          {items.map((a) => {
+          {apprShown.map((a) => {
             const mayDecide = a.roles.includes(role);
             const mayReassign = mayDecide || role === 'admin';
             const busy = busyId === a.id;
@@ -268,6 +287,7 @@ export const ApprovalsList: React.FC<ApprovalsListProps> = ({ version, onOpenCas
             return (
               <li key={a.id} className="co-item">
                 <div className="co-approval">
+                  <AgentTile agent={a.agent} size={30} />
                   <div className="co-approval-what">
                     {a.case ? (
                       <button type="button" className="co-approval-link co-summary" onClick={() => onOpenCase(a.case as string)}>
@@ -277,11 +297,15 @@ export const ApprovalsList: React.FC<ApprovalsListProps> = ({ version, onOpenCas
                       <span className="co-summary">{a.summary}</span>
                     )}
                     <span className="co-approval-meta">
+                      <span className="co-meta-dot" style={{ '--accent': agentVisual(a.agent).accent } as React.CSSProperties} aria-hidden="true" />
                       {agentName(a.agent)}
                       {a.createdAt ? ` · ${ago(a.createdAt, now)}` : ''}
                       {a.assignedTo ? ` · with ${a.assignedTo.label}` : ''}
                     </span>
                   </div>
+                  <span className="co-agent-tag" style={{ '--accent': agentVisual(a.agent).accent } as React.CSSProperties}>
+                    {agentName(a.agent)}
+                  </span>
                   <div className="co-approval-actions">
                     {a.primary.kind === 'approve' && mayDecide && (
                       <>
@@ -309,6 +333,18 @@ export const ApprovalsList: React.FC<ApprovalsListProps> = ({ version, onOpenCas
             );
           })}
         </ul>
+      )}
+      {waiting > 0 && (
+        <div className="co-card-foot">
+          {narrow && waiting > SHORT_LIST && (
+            <button type="button" className="text-link" aria-expanded={all} onClick={() => setAll((v) => !v)}>
+              {all ? 'Show fewer' : `Show all ${waiting} here`}
+            </button>
+          )}
+          <button type="button" className="text-link" onClick={() => setActiveScreen('tasks-alerts')}>
+            View all ({waiting}) in Tasks & Alerts
+          </button>
+        </div>
       )}
       {reassigning && <ReassignDialog approval={reassigning} onClose={close} onDone={() => { showToast('Reassigned', 'success'); reload(); }} />}
     </section>

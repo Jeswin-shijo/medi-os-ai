@@ -11,6 +11,8 @@ interface OccupancyRingProps {
   segments: RingSegment[];
   centerValue: string;
   centerLabel: string;
+  /** How a segment's value reads in the legend and for screen readers; plain numbers when left out. */
+  format?: (value: number) => string;
 }
 
 const RADIUS = 15.9155; // circumference 100, so a segment's length is its percentage
@@ -19,7 +21,7 @@ const RADIUS = 15.9155; // circumference 100, so a segment's length is its perce
  * A donut of how the beds are split, with the legend beside it (inline SVG). It sweeps in once (600 ms);
  * later changes slide (300 ms); neither moves under reduced-motion.
  */
-export const OccupancyRing: React.FC<OccupancyRingProps> = ({ segments, centerValue, centerLabel }) => {
+export const OccupancyRing: React.FC<OccupancyRingProps> = ({ segments, centerValue, centerLabel, format = String }) => {
   const total = segments.reduce((sum, s) => sum + s.value, 0);
   const arcs = segments
     .filter((s) => s.value > 0)
@@ -27,7 +29,7 @@ export const OccupancyRing: React.FC<OccupancyRingProps> = ({ segments, centerVa
       const prev = list[list.length - 1];
       return [...list, { ...s, len: (s.value / total) * 100, at: prev ? prev.at + prev.len : 0 }];
     }, []);
-  const spoken = segments.map((s) => `${s.value} ${s.label.toLowerCase()}`).join(', ');
+  const spoken = segments.map((s) => `${format(s.value)} ${s.label.toLowerCase()}`).join(', ');
 
   return (
     <div className="ring">
@@ -59,7 +61,7 @@ export const OccupancyRing: React.FC<OccupancyRingProps> = ({ segments, centerVa
           <li key={s.label} className="ring-legend-item">
             <span className="ring-key" style={{ backgroundColor: s.color }} aria-hidden="true" />
             <span className="ring-label">{s.label}</span>
-            <span className="ring-count">{s.value}</span>
+            <span className="ring-count">{format(s.value)}</span>
             <span className="ring-pct">{total > 0 ? Math.round((s.value / total) * 100) : 0}%</span>
           </li>
         ))}

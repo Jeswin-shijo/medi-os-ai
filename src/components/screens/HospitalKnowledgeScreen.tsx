@@ -55,17 +55,17 @@ const TOPIC_TYPE: Record<string, string> = {
 
 const FEATURED_ICONS: { icon: LucideIcon; color: string; bg: string }[] = [
   { icon: Stethoscope, color: 'var(--blue-primary)', bg: 'var(--blue-light)' },
-  { icon: Tablets, color: '#d9366f', bg: '#fdecf3' },
-  { icon: TriangleAlert, color: '#e8710a', bg: '#fef1e4' },
-  { icon: Syringe, color: 'var(--purple-ai)', bg: '#eee8fd' }
+  { icon: Tablets, color: 'var(--pink-accent)', bg: 'color-mix(in srgb, var(--pink-accent) 15%, var(--bg-card))' },
+  { icon: TriangleAlert, color: 'var(--orange-amber)', bg: 'var(--orange-light)' },
+  { icon: Syringe, color: 'var(--purple-ai)', bg: 'var(--purple-light)' }
 ];
 
 const TYPE_PILL: Record<string, string> = { Guideline: 'blue', Protocol: 'green', Reference: 'purple', SOP: 'orange' };
 
 const RECENT_ICONS: Record<string, { icon: LucideIcon; color: string; bg: string }> = {
   guideline: { icon: Stethoscope, color: 'var(--blue-primary)', bg: 'var(--blue-light)' },
-  lab: { icon: FlaskConical, color: '#b0643a', bg: '#fff1e8' },
-  protocol: { icon: Siren, color: '#e8710a', bg: 'var(--orange-light)' },
+  lab: { icon: FlaskConical, color: '#b0643a', bg: 'var(--orange-light)' },
+  protocol: { icon: Siren, color: 'var(--orange-amber)', bg: 'var(--orange-light)' },
   alert: { icon: Siren, color: 'var(--red-rose)', bg: 'var(--red-light)' }
 };
 
@@ -176,7 +176,7 @@ export const HospitalKnowledgeScreen: React.FC = () => {
               style={{
                 height: 98,
                 background: isSelected ? 'var(--blue-light)' : 'var(--bg-card)',
-                border: `1px solid ${isSelected ? '#9dbdfb' : 'var(--border-color)'}`,
+                border: `1px solid ${isSelected ? 'var(--blue-border)' : 'var(--border-color)'}`,
                 borderRadius: 'var(--radius-md)',
                 boxShadow: 'var(--shadow-card)',
                 display: 'flex',
@@ -219,8 +219,8 @@ export const HospitalKnowledgeScreen: React.FC = () => {
                     height: 30,
                     padding: '0 6px 0 10px',
                     borderRadius: 'var(--radius-sm)',
-                    background: isSelected ? '#e4ecfb' : 'transparent',
-                    boxShadow: isSelected ? 'inset 2px 0 0 #7fa2e8' : 'none',
+                    background: isSelected ? 'var(--blue-light)' : 'transparent',
+                    boxShadow: isSelected ? 'inset 2px 0 0 var(--blue-primary)' : 'none',
                     fontSize: 12.5,
                     color: 'var(--text-primary)',
                     textAlign: 'left'
@@ -273,7 +273,7 @@ export const HospitalKnowledgeScreen: React.FC = () => {
                         <button
                           aria-label={isSaved ? 'Remove bookmark' : 'Bookmark'}
                           onClick={(e) => { e.stopPropagation(); toggleBookmark(item.id, item.title); }}
-                          style={{ color: isSaved ? 'var(--blue-text)' : '#aab3cf', display: 'flex', padding: 1 }}
+                          style={{ color: isSaved ? 'var(--blue-text)' : 'var(--text-muted)', display: 'flex', padding: 1 }}
                         >
                           <Bookmark size={16} strokeWidth={1.9} />
                         </button>

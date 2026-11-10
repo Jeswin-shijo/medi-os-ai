@@ -52,11 +52,11 @@ const ROOM_KEY = 'medios.queue.room';
 const OPERATORS = ['admin', 'doctor', 'nurse', 'staff'];
 
 const TINT = {
-  blue: { tile: '#dadffc', icon: '#1f4fe0' },
-  green: { tile: '#d2f2e6', icon: '#139a63' },
-  purple: { tile: '#ecd9fd', icon: '#a12fd6' },
-  orange: { tile: '#fde6cc', icon: '#e8590c' },
-  sky: { tile: '#d2e3fc', icon: '#1a5ce6' }
+  blue: { tile: 'var(--blue-light)', icon: 'var(--blue-text)' },
+  green: { tile: 'var(--green-light)', icon: 'var(--green-dark)' },
+  purple: { tile: 'var(--purple-light)', icon: 'var(--purple-dark)' },
+  orange: { tile: 'var(--orange-light)', icon: 'var(--orange-dark)' },
+  sky: { tile: 'var(--cyan-light)', icon: 'var(--chart-sky)' }
 } as const;
 
 const readRoom = () => {

@@ -277,7 +277,7 @@ export const ClinicalGuidelinesScreen: React.FC = () => {
               <span>Feedback</span>
             </button>
             <button className="btn-secondary" style={{ height: 30, padding: '0 14px', fontSize: 11, gap: 10 }} onClick={() => showToast('3 guideline updates available for review')}>
-              <CircleCheck size={14} color="#ffffff" fill="var(--green-emerald)" strokeWidth={2.4} />
+              <CircleCheck size={14} color="var(--ink-on-bright)" fill="var(--green-emerald)" strokeWidth={2.4} />
               <span>Guideline Updates</span>
             </button>
             <button className="btn-primary" style={{ height: 30, padding: '0 22px', fontSize: 11, gap: 10 }} onClick={() => showToast('New guideline proposal drafted')}>
@@ -374,7 +374,7 @@ export const ClinicalGuidelinesScreen: React.FC = () => {
                     padding: '0 8px 0 12px',
                     borderRadius: isSelected ? 'var(--radius-sm)' : 0,
                     background: isSelected ? 'var(--blue-light)' : 'transparent',
-                    boxShadow: isSelected ? 'inset 2px 0 0 #7fa2e8' : 'none',
+                    boxShadow: isSelected ? 'inset 2px 0 0 var(--blue-primary)' : 'none',
                     borderBottom: isSelected ? 'none' : '1px solid var(--border-subtle)',
                     fontSize: 11.5,
                     fontWeight: isSelected ? 500 : 400,
@@ -583,7 +583,7 @@ export const ClinicalGuidelinesScreen: React.FC = () => {
                 </div>
 
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                  <div style={{ background: '#eaf4fb', border: '1px solid #dcebf6', borderRadius: 'var(--radius-sm)', padding: '7px 10px 8px' }}>
+                  <div style={{ background: 'var(--blue-light)', border: '1px solid var(--blue-border)', borderRadius: 'var(--radius-sm)', padding: '7px 10px 8px' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 7, fontSize: 10.5, fontWeight: 600 }}>
                       <Pill size={14} color="var(--green-emerald)" strokeWidth={2.2} />
                       Applicable To
@@ -597,7 +597,7 @@ export const ClinicalGuidelinesScreen: React.FC = () => {
                       ))}
                     </ul>
                   </div>
-                  <div style={{ background: '#fdeef0', border: '1px solid #f9dde1', borderRadius: 'var(--radius-sm)', padding: '7px 10px 8px' }}>
+                  <div style={{ background: 'var(--red-light)', border: '1px solid var(--red-border)', borderRadius: 'var(--radius-sm)', padding: '7px 10px 8px' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 7, fontSize: 10.5, fontWeight: 600 }}>
                       <OctagonX size={14} color="var(--red-rose)" strokeWidth={2.2} />
                       Not Applicable To
@@ -661,9 +661,9 @@ export const ClinicalGuidelinesScreen: React.FC = () => {
           </div>
 
           {aiTab === 'Ask Question' && (
-            <div style={{ marginTop: 10, background: '#eff9f3', border: '1px solid var(--green-border)', borderRadius: 'var(--radius-md)', padding: '8px 5px 7px 10px' }}>
+            <div style={{ marginTop: 10, background: 'var(--green-light)', border: '1px solid var(--green-border)', borderRadius: 'var(--radius-md)', padding: '8px 5px 7px 10px' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 7, color: 'var(--green-dark)', fontWeight: 600, fontSize: 11.5 }}>
-                <CircleCheck size={14} color="#ffffff" fill="var(--green-emerald)" strokeWidth={2.4} />
+                <CircleCheck size={14} color="var(--ink-on-bright)" fill="var(--green-emerald)" strokeWidth={2.4} />
                 <span>Answer (from {answerGuideline.source} Guideline)</span>
               </div>
               <p style={{ fontSize: 12.2, lineHeight: 1.4, marginTop: 5 }}>{answerIntro}</p>
@@ -766,7 +766,7 @@ export const ClinicalGuidelinesScreen: React.FC = () => {
           {/* Disclaimer */}
           <div style={{ marginTop: 'auto', paddingTop: 10 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 9, background: 'var(--orange-light)', border: '1px solid var(--orange-border)', borderRadius: 'var(--radius-sm)', padding: '8px 10px 8px 7px' }}>
-              <TriangleAlert size={24} color="#ffffff" fill="#ea7317" strokeWidth={2} style={{ flexShrink: 0 }} />
+              <TriangleAlert size={24} color="var(--ink-on-bright)" fill="var(--orange-amber)" strokeWidth={2} style={{ flexShrink: 0 }} />
               <span style={{ flex: 1, fontSize: 11.7, color: 'var(--orange-dark)', lineHeight: 1.4 }}>
                 Clinical decision support — final decision remains with treating clinician.
               </span>

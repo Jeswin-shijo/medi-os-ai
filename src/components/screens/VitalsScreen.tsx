@@ -133,7 +133,7 @@ const TrendChart: React.FC<{
           />
           {s.values.map((v, i) => (
             <g key={i}>
-              <circle cx={x(i)} cy={y(v)} r="4" stroke="#ffffff" strokeWidth="2" style={{ fill: s.color }} />
+              <circle cx={x(i)} cy={y(v)} r="4" stroke="var(--bg-card)" strokeWidth="2" style={{ fill: s.color }} />
               <text
                 x={x(i)}
                 y={s.labelBelow ? y(v) + 17 : y(v) - 9}
@@ -638,7 +638,7 @@ export const VitalsScreen: React.FC = () => {
               {observations.map((o) => (
                 <div key={o.text} style={{ display: 'flex', alignItems: 'flex-start', gap: '8px', fontSize: 'var(--fs-sm)' }}>
                   {o.ok ? (
-                    <CircleCheck size={14} color="#ffffff" fill="var(--green-emerald)" style={{ flexShrink: 0, marginTop: '1px' }} />
+                    <CircleCheck size={14} color="var(--ink-on-bright)" fill="var(--green-emerald)" style={{ flexShrink: 0, marginTop: '1px' }} />
                   ) : (
                     <CircleAlert size={14} color="#ffffff" fill="var(--red-rose)" style={{ flexShrink: 0, marginTop: '1px' }} />
                   )}

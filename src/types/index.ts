@@ -1,5 +1,6 @@
 export type ScreenId =
   | 'dashboard'
+  | 'agent-swarm'
   | 'patients'
   | 'appointments'
   | 'queue'

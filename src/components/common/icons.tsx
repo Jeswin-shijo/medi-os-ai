@@ -32,7 +32,7 @@ export const HypertensionIcon: React.FC<{ size?: number }> = ({ size = 14 }) => 
       width: size,
       height: size,
       borderRadius: 3,
-      backgroundColor: '#dc2626',
+      backgroundColor: 'var(--red-rose)',
       display: 'inline-flex',
       alignItems: 'center',
       justifyContent: 'center',
@@ -45,7 +45,7 @@ export const HypertensionIcon: React.FC<{ size?: number }> = ({ size = 14 }) => 
 
 /** Solid warning triangle — "Allergy" badge icon. */
 export const AllergyIcon: React.FC<{ size?: number }> = ({ size = 14 }) => (
-  <TriangleAlert size={size} color="#ffffff" fill="#dc2626" strokeWidth={2.2} />
+  <TriangleAlert size={size} color="#ffffff" fill="var(--red-rose)" strokeWidth={2.2} />
 );
 
 /** The violet four-diamond cluster that marks every AI (GPT-6 Astro) panel. */

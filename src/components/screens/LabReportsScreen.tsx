@@ -84,7 +84,7 @@ const RangeGauge: React.FC<{ param: LabParameter }> = ({ param }) => {
   const pos = Math.min(94, Math.max(6, param.relativePosition ?? 50));
   const abnormal = isAbnormal(param);
   return (
-    <div style={{ position: 'relative', width: 88, height: 6, borderRadius: 3, background: '#e9eef7' }}>
+    <div style={{ position: 'relative', width: 88, height: 6, borderRadius: 3, background: 'var(--border-color)' }}>
       {abnormal && (
         <div
           style={{
@@ -92,12 +92,12 @@ const RangeGauge: React.FC<{ param: LabParameter }> = ({ param }) => {
             top: 0,
             bottom: 0,
             borderRadius: 3,
-            background: 'rgba(224, 45, 60, 0.16)',
+            background: 'color-mix(in srgb, var(--red-rose) 30%, transparent)',
             ...(pos < 50 ? { left: 0, width: '30%' } : { right: 0, width: '30%' })
           }}
         />
       )}
-      <div style={{ position: 'absolute', left: '32%', width: '36%', top: 0, bottom: 0, background: '#d7e0ef' }} />
+      <div style={{ position: 'absolute', left: '32%', width: '36%', top: 0, bottom: 0, background: 'var(--border-strong)' }} />
       <div
         style={{
           position: 'absolute',
@@ -108,7 +108,7 @@ const RangeGauge: React.FC<{ param: LabParameter }> = ({ param }) => {
           borderRadius: '50%',
           transform: 'translate(-50%, -50%)',
           background: abnormal ? 'var(--red-rose)' : 'var(--green-emerald)',
-          boxShadow: '0 0 0 1.5px #ffffff'
+          boxShadow: '0 0 0 1.5px var(--bg-card)'
         }}
       />
     </div>
@@ -130,8 +130,8 @@ const TrendChart: React.FC<{ series: TrendSeries; count: number; height?: number
     <svg width="100%" viewBox={`0 0 ${W} ${H}`} style={{ display: 'block' }} role="img" aria-label="Trend chart">
       <defs>
         <linearGradient id="labTrendFill" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="#e02d3c" stopOpacity="0.16" />
-          <stop offset="100%" stopColor="#e02d3c" stopOpacity="0.02" />
+          <stop offset="0%" stopColor="var(--red-rose)" stopOpacity="0.16" />
+          <stop offset="100%" stopColor="var(--red-rose)" stopOpacity="0.02" />
         </linearGradient>
       </defs>
       {Array.from({ length: ticks }, (_, i) => {
@@ -277,7 +277,7 @@ export const LabReportsScreen: React.FC = () => {
           </div>
 
           {/* Search */}
-          <div style={{ position: 'relative', display: 'flex', alignItems: 'center', marginTop: 10, height: 32, border: '1px solid var(--border-color)', borderRadius: 6, background: '#ffffff' }}>
+          <div style={{ position: 'relative', display: 'flex', alignItems: 'center', marginTop: 10, height: 32, border: '1px solid var(--border-color)', borderRadius: 6, background: 'var(--bg-input)' }}>
             <Search size={14} color="var(--text-secondary)" style={{ marginLeft: 10, flexShrink: 0 }} />
             <input
               type="text"
@@ -312,7 +312,7 @@ export const LabReportsScreen: React.FC = () => {
                     padding: '8px 12px 8px 14px',
                     cursor: 'pointer',
                     borderRadius: isSelected ? 6 : 0,
-                    background: isSelected ? '#e6effd' : 'transparent',
+                    background: isSelected ? 'var(--blue-light)' : 'transparent',
                     boxShadow: isSelected ? 'inset 2px 0 0 var(--blue-primary)' : 'none',
                     borderBottom: isSelected ? '1px solid transparent' : '1px solid var(--border-subtle)'
                   }}

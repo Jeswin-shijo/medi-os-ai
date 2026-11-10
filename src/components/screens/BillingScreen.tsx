@@ -63,10 +63,10 @@ const billMeta = (b: BillInvoice): { label: string; dot: Dot } => ({
 });
 
 const CATEGORY_CHIP: Record<string, { bg: string; fg: string }> = {
-  Consultation: { bg: '#e3effd', fg: 'var(--blue-text)' },
-  Lab: { bg: '#e2f6ec', fg: 'var(--green-dark)' },
-  Radiology: { bg: '#efe6fe', fg: 'var(--purple-dark)' },
-  Others: { bg: '#fdece2', fg: '#c2410c' },
+  Consultation: { bg: 'var(--blue-light)', fg: 'var(--blue-text)' },
+  Lab: { bg: 'var(--green-light)', fg: 'var(--green-dark)' },
+  Radiology: { bg: 'var(--purple-light)', fg: 'var(--purple-dark)' },
+  Others: { bg: 'var(--orange-light)', fg: 'var(--orange-dark)' },
   Administrative: { bg: 'var(--gray-pill-bg)', fg: 'var(--text-primary)' }
 };
 
@@ -85,7 +85,7 @@ const StatusDot: React.FC<{ dot: Dot | 'selected' }> = ({ dot }) => {
       : dot === 'check-green' ? 'var(--green-emerald)'
         : dot === 'check-red' || dot === 'ring-red' ? 'var(--red-rose)'
           : dot === 'ring-orange' ? 'var(--orange-amber)'
-            : '#8a93a6';
+            : 'var(--text-muted)';
   const filled = dot === 'selected' || dot.startsWith('check');
   return (
     <span
@@ -97,7 +97,7 @@ const StatusDot: React.FC<{ dot: Dot | 'selected' }> = ({ dot }) => {
         display: 'inline-flex',
         alignItems: 'center',
         justifyContent: 'center',
-        background: filled ? color : '#ffffff',
+        background: filled ? color : 'var(--bg-card)',
         border: filled ? 'none' : `3px solid ${color}`,
         marginTop: 4
       }}
@@ -112,7 +112,7 @@ const menuStyle: React.CSSProperties = {
   right: 0,
   top: 'calc(100% + 4px)',
   zIndex: 21,
-  background: '#ffffff',
+  background: 'var(--bg-card-raised)',
   border: '1px solid var(--border-color)',
   borderRadius: 8,
   boxShadow: 'var(--shadow-md)',
@@ -321,7 +321,7 @@ const BillingDesk: React.FC = () => {
                     padding: '9px 10px 9px 12px',
                     minHeight: 72,
                     borderRadius: isSelected ? 6 : 0,
-                    background: isSelected ? '#e9f1fd' : 'transparent',
+                    background: isSelected ? 'var(--blue-light)' : 'transparent',
                     boxShadow: isSelected ? 'inset 2px 0 0 var(--blue-primary)' : 'none',
                     position: 'relative',
                     whiteSpace: 'nowrap'
@@ -366,7 +366,7 @@ const BillingDesk: React.FC = () => {
             <div style={{ display: 'flex', alignItems: 'center', gap: 20 }}>
               <h3 style={{ fontSize: 19, fontWeight: 700 }}>Bill Details</h3>
               <span className={`status-pill ${paid ? 'paid' : partial ? 'partially-paid' : 'red'}`} style={{ height: 25, fontSize: 11.5, padding: '0 9px' }}>
-                {paid ? <CircleCheck size={13} fill="currentColor" color="#ffffff" strokeWidth={2.4} /> : <Clock size={12} />}
+                {paid ? <CircleCheck size={13} fill="currentColor" color="var(--green-light)" strokeWidth={2.4} /> : <Clock size={12} />}
                 <span>{currentBill.status}</span>
               </span>
             </div>
@@ -619,7 +619,7 @@ const BillingDesk: React.FC = () => {
               <span>Coverage Type</span>
               <span>{insurance.coverageType}</span>
               <span>Claim Status</span>
-              <span style={{ color: insurance.claimStatus === 'Not Claimed' ? '#e8590c' : 'var(--blue-text)' }}>{insurance.claimStatus}</span>
+              <span style={{ color: insurance.claimStatus === 'Not Claimed' ? 'var(--orange-dark)' : 'var(--blue-text)' }}>{insurance.claimStatus}</span>
             </div>
             ) : (
               <p style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 6 }}>No insurance on record for this patient (self-pay).</p>

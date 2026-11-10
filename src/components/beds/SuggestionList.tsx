@@ -11,38 +11,41 @@ interface SuggestionListProps {
 }
 
 const TONE = {
-  warn: { icon: TriangleAlert, cls: 'is-warn' },
-  info: { icon: Info, cls: 'is-info' },
-  ok: { icon: CircleCheck, cls: 'is-ok' }
+  warn: { icon: TriangleAlert, tone: 'var(--orange-amber)' },
+  info: { icon: Info, tone: 'var(--flow-blue)' },
+  ok: { icon: CircleCheck, tone: 'var(--green-emerald)' }
 } as const;
 
-/** What the Bed Agent's rules notice in the live figures, each with a button to the right place. Rule-based, not AI. */
+/**
+ * The mockups' "AI Insights & Recommendations": what the Bed Agent's fixed rules notice in the live figures, each with
+ * a button to the right place. Rule-based, so the badge says "Rules", not "AI".
+ */
 export const SuggestionList: React.FC<SuggestionListProps> = ({ suggestions, onAction }) => (
-  <section className="medios-card bagent-card">
+  <section className="medios-card bagent-card er-card sugg-card">
     <div className="card-header-row">
-      <h3 className="card-title">Suggestions</h3>
-      <span className="bagent-hint">From the live bed figures</span>
+      <h3 className="card-title">Agent Insights & Recommendations</h3>
+      <span className="er-rules-tag" data-tip="Worked out by the Bed Agent's fixed rules from the live bed figures; no AI is involved">
+        Rules
+      </span>
     </div>
     {suggestions.length === 0 ? (
       <p className="data-empty">Nothing to suggest right now.</p>
     ) : (
-      <ul className="sugg-list">
+      <ul className="er-ins">
         {suggestions.map((s) => {
-          const { icon: Icon, cls } = TONE[s.tone];
+          const { icon: Icon, tone } = TONE[s.tone];
           return (
-            <li key={s.id} className={`sugg-item ${cls}`}>
-              <span className="sugg-icon" aria-hidden="true">
-                <Icon size={17} strokeWidth={2} />
+            <li key={s.id} className="er-ins-row" style={{ '--kpi': tone } as React.CSSProperties}>
+              <span className="er-ins-icon" aria-hidden="true">
+                <Icon size={18} strokeWidth={2} />
               </span>
-              <div className="sugg-body">
-                <div className="sugg-text">
-                  <p className="sugg-title">{s.title}</p>
-                  <p className="sugg-detail">{s.detail}</p>
-                </div>
-                <button type="button" className="btn-outline-blue btn-sm sugg-btn" onClick={() => onAction(s.action.target)}>
-                  {s.action.label}
-                </button>
-              </div>
+              <span className="er-ins-text">
+                <span className="er-ins-title">{s.title}</span>
+                <span className="er-ins-sub">{s.detail}</span>
+              </span>
+              <button type="button" className="btn-primary btn-sm er-ins-btn" onClick={() => onAction(s.action.target)} aria-label={`${s.action.label}: ${s.title}`}>
+                {s.action.label}
+              </button>
             </li>
           );
         })}

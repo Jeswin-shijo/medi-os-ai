@@ -49,12 +49,12 @@ const SIMULATED_RESPONSES: { value: SimulatedResponse; label: string }[] = [
 ];
 
 const TINT = {
-  blue: { tile: '#dadffc', icon: '#1f4fe0' },
-  green: { tile: '#d2f2e6', icon: '#139a63' },
-  purple: { tile: '#ecd9fd', icon: '#a12fd6' },
-  orange: { tile: '#fde6cc', icon: '#e8590c' },
-  red: { tile: '#fcdce3', icon: '#dc2238' },
-  sky: { tile: '#d2e3fc', icon: '#1a5ce6' }
+  blue: { tile: 'var(--blue-light)', icon: 'var(--blue-text)' },
+  green: { tile: 'var(--green-light)', icon: 'var(--green-dark)' },
+  purple: { tile: 'var(--purple-light)', icon: 'var(--purple-dark)' },
+  orange: { tile: 'var(--orange-light)', icon: 'var(--orange-dark)' },
+  red: { tile: 'var(--red-light)', icon: 'var(--red-dark)' },
+  sky: { tile: 'var(--cyan-light)', icon: 'var(--chart-sky)' }
 } as const;
 
 const PROVIDER_LABEL: Record<CallAgentConfig['provider'], string> = {
@@ -717,7 +717,7 @@ const AutomationPanel: React.FC<{
                     minWidth: 46,
                     borderRadius: 'var(--radius-sm)',
                     border: `1px solid ${closed ? 'var(--red-border)' : 'var(--border-color)'}`,
-                    backgroundColor: closed ? 'var(--red-light)' : '#ffffff',
+                    backgroundColor: closed ? 'var(--red-light)' : 'var(--bg-card-raised)',
                     color: closed ? 'var(--red-dark)' : 'var(--text-secondary)',
                     fontSize: 'var(--fs-sm)',
                     fontWeight: closed ? 600 : 400

@@ -128,16 +128,16 @@ const isDischargeLink = (t: TaskAlertItem) => !!t.link?.startsWith('discharge-')
 const plainEscalation = (t: TaskAlertItem) => !!t.escalation && !isLabLine(t) && !isPharmacyLine(t) && !isSchedulingConsult(t) && !isRevenueLink(t) && !isDischargeLink(t);
 
 const KPIS = [
-  { tab: 'My Tasks', tint: 'sky', tile: '#d4e6fe', icon: ClipboardList, iconColor: 'var(--blue-text)', label: 'Pending Tasks', subColor: 'var(--text-secondary)' },
-  { tab: 'Critical', tint: 'red', tile: '#fedde6', icon: TriangleAlert, iconColor: 'var(--red-rose)', valueColor: 'var(--red-dark)', label: 'Critical Alerts', labelWeight: 600, subColor: 'var(--red-dark)' },
-  { tab: 'Follow-ups', tint: 'orange', tile: '#fdeadb', icon: Clock, iconColor: '#e8680d', label: 'Follow-ups Due', subColor: 'var(--orange-dark)' },
-  { tab: 'Lab Alerts', tint: 'green', tile: '#d6f3e9', icon: FlaskConical, iconColor: 'var(--green-emerald)', label: 'Lab Results Pending', subColor: 'var(--green-dark)' },
-  { tab: 'Imaging Alerts', tint: 'purple', tile: '#e9dcfe', icon: ImageIcon, iconColor: '#7c2fe0', label: 'Imaging Results', subColor: 'var(--purple-dark)' }
+  { tab: 'My Tasks', tint: 'sky', tile: 'var(--blue-light)', icon: ClipboardList, iconColor: 'var(--blue-text)', label: 'Pending Tasks', subColor: 'var(--text-secondary)' },
+  { tab: 'Critical', tint: 'red', tile: 'var(--red-light)', icon: TriangleAlert, iconColor: 'var(--red-rose)', valueColor: 'var(--red-dark)', label: 'Critical Alerts', labelWeight: 600, subColor: 'var(--red-dark)' },
+  { tab: 'Follow-ups', tint: 'orange', tile: 'var(--orange-light)', icon: Clock, iconColor: 'var(--orange-amber)', label: 'Follow-ups Due', subColor: 'var(--orange-dark)' },
+  { tab: 'Lab Alerts', tint: 'green', tile: 'var(--green-light)', icon: FlaskConical, iconColor: 'var(--green-emerald)', label: 'Lab Results Pending', subColor: 'var(--green-dark)' },
+  { tab: 'Imaging Alerts', tint: 'purple', tile: 'var(--purple-light)', icon: ImageIcon, iconColor: 'var(--purple-ai)', label: 'Imaging Results', subColor: 'var(--purple-dark)' }
 ] as const;
 
 const CRITICAL_META: Record<string, { icon: LucideIcon | React.FC<{ size?: number }>; fill?: boolean; badgeBg: string; badgeColor: string }> = {
-  Lab: { icon: TriangleAlert, badgeBg: '#fbdde6', badgeColor: 'var(--red-dark)' },
-  Imaging: { icon: XRayAlertIcon, badgeBg: '#fbdcec', badgeColor: '#c0267a' },
+  Lab: { icon: TriangleAlert, badgeBg: 'var(--red-light)', badgeColor: 'var(--red-dark)' },
+  Imaging: { icon: XRayAlertIcon, badgeBg: 'color-mix(in srgb, var(--pink-accent) 15%, var(--bg-card))', badgeColor: 'var(--pink-accent)' },
   Medication: { icon: TriangleAlert, badgeBg: 'var(--orange-light)', badgeColor: 'var(--orange-dark)' },
   Vitals: { icon: Heart, fill: true, badgeBg: 'var(--blue-light)', badgeColor: 'var(--blue-text)' }
 };
@@ -177,7 +177,7 @@ const cell: React.CSSProperties = { padding: '0 4px', borderBottom: '1px solid v
 const headCell: React.CSSProperties = { padding: '0 4px', height: 30, fontSize: 12, fontWeight: 600, color: 'var(--text-primary)', textAlign: 'left', whiteSpace: 'nowrap', background: 'var(--bg-body)', borderBottom: 'none' };
 const line1: React.CSSProperties = { fontSize: 12, fontWeight: 500, color: 'var(--text-primary)', lineHeight: 1.4 };
 const line2: React.CSSProperties = { fontSize: 11.5, color: 'var(--text-secondary)', lineHeight: 1.4, whiteSpace: 'nowrap' };
-const pill: React.CSSProperties = { fontSize: 11, height: 22, padding: '0 8px', border: '1px solid rgba(15, 26, 61, 0.06)' };
+const pill: React.CSSProperties = { fontSize: 11, height: 22, padding: '0 8px', border: '1px solid var(--border-subtle)' };
 const checkbox: React.CSSProperties = { width: 15, height: 15, accentColor: 'var(--blue-primary)', cursor: 'pointer', verticalAlign: 'middle' };
 const ctrlBtn: React.CSSProperties = { height: 33, padding: '0 16px', fontWeight: 400 };
 
@@ -561,7 +561,7 @@ export const TasksAlertsScreen: React.FC = () => {
       />
 
       {/* Tabs + view controls */}
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '6px 12px', marginTop: -6, borderBottom: '1px solid var(--border-color)', background: 'rgba(255,255,255,0.45)', borderRadius: '8px 8px 0 0' }}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '6px 12px', marginTop: -6, borderBottom: '1px solid var(--border-color)', background: 'color-mix(in srgb, var(--bg-card) 45%, transparent)', borderRadius: '8px 8px 0 0' }}>
         <div style={{ display: 'flex', alignItems: 'stretch', overflowX: 'auto', scrollbarWidth: 'none', flex: '1 1 340px', minWidth: 0 }}>
           {TABS.map((tab) => {
             const active = activeTab === tab;
@@ -925,7 +925,7 @@ export const TasksAlertsScreen: React.FC = () => {
           </div>
 
           {/* Critical Alerts */}
-          <div className="medios-card" style={{ padding: '12px 12px 10px 12px', backgroundColor: '#fef4f7', borderColor: '#f8d7df' }}>
+          <div className="medios-card" style={{ padding: '12px 12px 10px 12px', backgroundColor: 'var(--red-light)', borderColor: 'var(--red-border)' }}>
             <div className="card-header-row" style={{ marginBottom: 6 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 9, color: 'var(--red-dark)', fontWeight: 700, fontSize: 15.5 }}>
                 <TriangleAlert size={22} fill="var(--red-rose)" color="#ffffff" strokeWidth={2.2} />

@@ -33,6 +33,7 @@ import { TasksAlertsScreen } from './components/screens/TasksAlertsScreen';
 import { MessagesScreen } from './components/screens/MessagesScreen';
 import { SettingsScreen } from './components/screens/SettingsScreen';
 import { CoordinatorScreen } from './components/screens/CoordinatorScreen';
+import { AgentSwarmScreen } from './components/screens/AgentSwarmScreen';
 import { ErAgentScreen } from './components/screens/ErAgentScreen';
 import { LabAgentScreen } from './components/screens/LabAgentScreen';
 import { PharmacyAgentScreen } from './components/screens/PharmacyAgentScreen';
@@ -61,6 +62,8 @@ const MainLayout: React.FC = () => {
         return <BedsScreen />;
       case 'bed-agent':
         return <BedAgentScreen />;
+      case 'agent-swarm':
+        return <AgentSwarmScreen />;
       case 'coordinator':
         return <CoordinatorScreen />;
       case 'er-agent':

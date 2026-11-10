@@ -60,6 +60,7 @@ const MODULES: ModuleItem[] = [
   { id: 'appointments', label: 'Appointments', hint: 'Schedule & queue', icon: CalendarCheck },
   { id: 'queue', label: 'Token Queue', hint: 'Check-in tokens & waiting-room display', icon: Ticket },
   { id: 'beds', label: 'Beds & Rooms', hint: 'Live bed board', icon: BedDouble },
+  { id: 'agent-swarm', label: 'Agent Swarm OS', hint: 'Every agent, the live network and the Ask box', icon: Bot },
   { id: 'coordinator', label: 'Coordinator Agent', hint: 'Cases, clocks & approvals', icon: Network },
   { id: 'er-agent', label: 'ER Agent', hint: 'Triage, bays & pathways', icon: Siren },
   { id: 'bed-agent', label: 'Bed Agent', hint: 'Bed requests & allocation', icon: Bot },
@@ -90,7 +91,7 @@ const MODULES: ModuleItem[] = [
 ];
 
 /** Pharmacists and lab staff have no access to the bed pages, the AI Call Agent or most AI Agents (Lab and Pharmacy use their own read checks) (as the sidebar and the API). */
-const AGENT_SCREENS: ScreenId[] = ['beds', 'bed-agent', 'coordinator', 'er-agent', 'lab-agent', 'pharmacy-agent', 'discharge-agent', 'scheduling-agent', 'revenue-agent', 'patient-support-agent'];
+const AGENT_SCREENS: ScreenId[] = ['beds', 'bed-agent', 'agent-swarm', 'coordinator', 'er-agent', 'lab-agent', 'pharmacy-agent', 'discharge-agent', 'scheduling-agent', 'revenue-agent', 'patient-support-agent'];
 const hiddenFor = (id: ScreenId, role?: string) =>
   id === 'billing' ? !canReadRevenue(role ?? '') : id === 'lab-agent' ? !canReadLab(role ?? '') : id === 'pharmacy-agent' ? !canReadPharmacy(role ?? '') : id === 'scheduling-agent' ? !canReadScheduling(role ?? '') : id === 'revenue-agent' ? !canReadRevenue(role ?? '') : id === 'discharge-agent' ? !canReadDischarge(role ?? '') : (AGENT_SCREENS.includes(id) && (role === 'pharmacist' || role === 'lab')) || (id === 'call-agent' && !canUseCallAgent(role));
 
@@ -107,7 +108,7 @@ const kbd: React.CSSProperties = {
   height: '20px',
   padding: '0 5px',
   borderRadius: 'var(--radius-xs)',
-  backgroundColor: '#ffffff',
+  backgroundColor: 'var(--bg-card-raised)',
   border: '1px solid var(--border-color)',
   fontSize: 'var(--fs-2xs)',
   fontWeight: 500,
@@ -247,7 +248,7 @@ export const CommandPaletteModal: React.FC = () => {
                   width: '32px',
                   height: '32px',
                   borderRadius: 'var(--radius-md)',
-                  backgroundColor: '#ffffff',
+                  backgroundColor: 'var(--bg-card)',
                   border: '1px solid var(--purple-border)',
                   display: 'inline-flex',
                   alignItems: 'center',

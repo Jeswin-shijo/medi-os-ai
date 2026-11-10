@@ -1,4 +1,4 @@
-import { Ban, Clock, Sparkles, type LucideIcon } from 'lucide-react';
+import { Ban, BedSingle, Clock, Sparkles, UserRound, type LucideIcon } from 'lucide-react';
 import type { BedBoard, BedRequest, BedRequestEvent, BedRequestPriority, BedRequestState, BedState, BoardBed, BoardWard, Need, RoomClass } from '../types';
 import { bedRequestService } from '../services';
 import { clinicNow, displayTime, isoDay } from './clinicDate';
@@ -15,11 +15,11 @@ export interface BedStateMeta {
 }
 
 export const BED_STATE_META: Record<BedState, BedStateMeta> = {
-  free: { label: 'Free', fill: 'var(--green-dark)', border: 'var(--green-dark)', text: '#ffffff' },
-  occupied: { label: 'Occupied', fill: 'var(--gray-pill-bg)', border: 'var(--gray-pill-border)', text: 'var(--text-secondary)' },
-  cleaning: { label: 'Cleaning', fill: 'var(--orange-amber)', border: 'var(--orange-amber)', text: 'var(--text-primary)', icon: Sparkles },
+  free: { label: 'Free', fill: 'color-mix(in srgb, var(--green-emerald) 16%, var(--bg-card))', border: 'var(--green-emerald)', text: 'var(--green-dark)', icon: BedSingle },
+  occupied: { label: 'Occupied', fill: 'color-mix(in srgb, var(--bed-occupied) 20%, var(--bg-card))', border: 'var(--bed-occupied)', text: 'var(--bed-occupied-ink)', icon: UserRound },
+  cleaning: { label: 'Cleaning', fill: 'color-mix(in srgb, var(--orange-amber) 16%, var(--bg-card))', border: 'var(--orange-amber)', text: 'var(--orange-dark)', icon: Sparkles },
   held: { label: 'Held', fill: 'var(--blue-primary)', border: 'var(--blue-primary)', text: '#ffffff', icon: Clock },
-  blocked: { label: 'Blocked', fill: 'var(--red-light)', border: 'var(--red-rose)', text: 'var(--red-dark)', icon: Ban }
+  blocked: { label: 'Blocked', fill: 'color-mix(in srgb, var(--bed-blocked) 18%, var(--bg-card))', border: 'var(--bed-blocked)', text: 'var(--bed-blocked-ink)', icon: Ban }
 };
 
 export const NEED_OPTIONS: { need: Need; label: string }[] = [
