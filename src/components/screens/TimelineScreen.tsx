@@ -309,7 +309,7 @@ export const TimelineScreen: React.FC = () => {
                           alignItems: 'center',
                           justifyContent: 'center',
                           flexShrink: 0,
-                          boxShadow: '0 0 0 4px #ffffff'
+                          boxShadow: '0 0 0 4px var(--bg-card)'
                         }}
                       >
                         <Icon size={17} strokeWidth={1.9} />
@@ -325,7 +325,7 @@ export const TimelineScreen: React.FC = () => {
                         borderRadius: 'var(--radius-md)',
                         padding: '10px 12px',
                         marginBottom: isLast ? 0 : '12px',
-                        backgroundColor: '#ffffff'
+                        backgroundColor: 'var(--bg-card)'
                       }}
                     >
                       <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '12px' }}>
@@ -456,9 +456,9 @@ export const TimelineScreen: React.FC = () => {
                 {keyEvents.map((item) => (
                   <div key={item.id} style={{ display: 'flex', alignItems: 'flex-start', gap: '8px', fontSize: 'var(--fs-sm)', color: 'var(--text-primary)' }}>
                     {item.done ? (
-                      <CircleCheck size={14} color="#ffffff" fill="var(--green-emerald)" style={{ flexShrink: 0, marginTop: '1px' }} />
+                      <CircleCheck size={14} color="var(--ink-on-bright)" fill="var(--green-emerald)" style={{ flexShrink: 0, marginTop: '1px' }} />
                     ) : (
-                      <CircleAlert size={14} color="#ffffff" fill="var(--orange-amber)" style={{ flexShrink: 0, marginTop: '1px' }} />
+                      <CircleAlert size={14} color="var(--ink-on-bright)" fill="var(--orange-amber)" style={{ flexShrink: 0, marginTop: '1px' }} />
                     )}
                     <span>{item.text}</span>
                   </div>

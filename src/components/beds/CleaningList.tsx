@@ -14,10 +14,14 @@ interface CleaningListProps {
   role: string;
   /** A row opens that bed on the bed map. */
   onOpen(bedId: string): void;
+  title?: string;
+  /** Show only the first this many (longest wait first); "View all" then opens the full list. */
+  limit?: number;
+  onViewAll?: () => void;
 }
 
 /** Beds waiting to be cleaned, longest wait first. Minutes come from the board's own clock, so they match the tiles. */
-export const CleaningList: React.FC<CleaningListProps> = ({ board, role, onOpen }) => {
+export const CleaningList: React.FC<CleaningListProps> = ({ board, role, onOpen, title = 'Cleaning', limit, onViewAll }) => {
   const { showToast } = useApp();
   const [busy, setBusy] = useState<string | null>(null);
   const canClean = HOUSEKEEPING_ROLES.includes(role);
@@ -30,6 +34,7 @@ export const CleaningList: React.FC<CleaningListProps> = ({ board, role, onOpen 
       minutes: Math.max(0, Math.floor((now - new Date(b.since).getTime()) / 60_000)) || 0
     }))
     .sort((a, b) => b.minutes - a.minutes);
+  const shown = limit ? rows.slice(0, limit) : rows;
 
   const clean = async (bedId: string) => {
     setBusy(bedId);
@@ -47,15 +52,20 @@ export const CleaningList: React.FC<CleaningListProps> = ({ board, role, onOpen 
     <section className="medios-card bagent-card">
       <div className="card-header-row">
         <div className="bagent-title-group">
-          <h3 className="card-title">Cleaning</h3>
+          <h3 className="card-title">{title}</h3>
           <span className="bagent-hint">{rows.length ? `${rows.length} waiting` : 'None waiting'}</span>
         </div>
+        {onViewAll && shown.length < rows.length && (
+          <button type="button" className="text-link bagent-link" onClick={onViewAll}>
+            View all
+          </button>
+        )}
       </div>
       {rows.length === 0 ? (
         <p className="data-empty">Every bed is clean.</p>
       ) : (
         <ul className="clean-list">
-          {rows.map(({ bed, ward, minutes }) => {
+          {shown.map(({ bed, ward, minutes }) => {
             const late = minutes > CLEANING_LATE_MIN;
             return (
               <li key={bed.id} className="clean-row">

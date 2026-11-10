@@ -1,26 +1,32 @@
-import React, { useId, useRef, useState } from 'react';
+import React, { useId, useState } from 'react';
+import { CalendarCheck, CalendarDays, ListRestart, Scissors, TriangleAlert } from 'lucide-react';
 import { useApp } from '../../context/appContextCore';
 import { useScheduling } from '../../hooks/useScheduling';
 import { SCHEDULING_TAB_KEY, canReadScheduling } from '../../utils/scheduling';
-import { ScreenHeader } from '../common/ScreenHeader';
+import type { StatCardData } from '../../types';
+import { AgentHeader } from '../agents/AgentHeader';
+import { AgentTabs, type AgentTab } from '../agents/AgentTabs';
+import { KpiTile } from '../agents/KpiTile';
 import { LivePill } from '../beds/LivePill';
 import { SchedulingAppointments } from '../scheduling/SchedulingAppointments';
 import { SchedulingConsults } from '../scheduling/SchedulingConsults';
-import { SchedulingOverview } from '../scheduling/SchedulingOverview';
+import { SchedulingOverview, type SchedulingTab } from '../scheduling/SchedulingOverview';
 import { SchedulingProcedures } from '../scheduling/SchedulingProcedures';
 import { SchedulingRosterPanel } from '../scheduling/SchedulingRoster';
 import { SchedulingWaitlist } from '../scheduling/SchedulingWaitlist';
 
-type Tab = 'overview' | 'appointments' | 'procedures' | 'consults' | 'roster' | 'waitlist';
+type Tab = SchedulingTab;
 
-const TABS: { id: Tab; label: string }[] = [
+const TABS: AgentTab<Tab>[] = [
   { id: 'overview', label: 'Overview' },
   { id: 'appointments', label: 'Appointments' },
-  { id: 'procedures', label: 'Procedures & OT' },
+  { id: 'procedures', label: 'OT & Procedures' },
   { id: 'consults', label: 'Consults' },
-  { id: 'roster', label: 'Roster' },
-  { id: 'waitlist', label: 'Waitlist' }
+  { id: 'roster', label: 'Staff Scheduling' },
+  { id: 'waitlist', label: 'Waitlist & Reschedule' }
 ];
+
+const fig = (c: StatCardData | undefined) => (c ? c.value : '—');
 
 const readTab = (): Tab => {
   try {
@@ -50,7 +56,6 @@ const SchedulingAgentPage: React.FC = () => {
   const scheduling = useScheduling();
   const [tab, setTabState] = useState<Tab>(readTab);
   const tabsId = useId();
-  const tabRefs = useRef<Partial<Record<Tab, HTMLButtonElement | null>>>({});
 
   const setTab = (next: Tab) => {
     setTabState(next);
@@ -60,47 +65,43 @@ const SchedulingAgentPage: React.FC = () => {
       // Not remembered; the tabs still work.
     }
   };
-  const onTabKey = (e: React.KeyboardEvent, index: number) => {
-    const step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
-    const to = e.key === 'Home' ? 0 : e.key === 'End' ? TABS.length - 1 : step ? (index + step + TABS.length) % TABS.length : -1;
-    if (to < 0) return;
-    e.preventDefault();
-    setTab(TABS[to].id);
-    tabRefs.current[TABS[to].id]?.focus();
-  };
+  const cards = scheduling.overview?.cards;
+  const tabs = TABS.map((t) =>
+    t.id === 'consults' ? { ...t, count: cards?.openConsults.value ?? 0 } : t.id === 'waitlist' ? { ...t, count: cards?.waitlist.value ?? 0 } : t
+  );
 
   return (
-    <div className="page-scroll-body bagent lab-screen">
-      <ScreenHeader
+    <div className="page-scroll-body bagent lab-screen" style={{ '--accent': 'var(--agent-scheduling)' } as React.CSSProperties}>
+      <AgentHeader
         title="Scheduling Agent"
+        icon={CalendarDays}
+        accent="var(--agent-scheduling)"
         badge={<LivePill live={scheduling.live} />}
         subtitle="Books appointments by doctor, procedures by room and team, pages consults, keeps the duty roster and offers new times when a booking has to move."
+        aside={
+          cards && (
+            <div className="kpi-row">
+              <KpiTile icon={CalendarCheck} tone="var(--flow-blue)" value={fig(cards.appointmentsToday)} label="Appointments today" />
+              <KpiTile icon={Scissors} tone="var(--green-emerald)" value={fig(cards.proceduresToday)} label="Procedures today" />
+              <KpiTile icon={ListRestart} tone="var(--orange-amber)" value={fig(cards.waitlist)} label="Waitlist" />
+              <KpiTile icon={TriangleAlert} tone="var(--red-rose)" value={fig(cards.conflicts)} label="Conflicts" />
+            </div>
+          )
+        }
       />
 
-      <div className="page-tabs" role="tablist" aria-label="Scheduling Agent views">
-        {TABS.map((t, i) => (
-          <button
-            key={t.id}
-            ref={(el) => {
-              tabRefs.current[t.id] = el;
-            }}
-            id={`${tabsId}-${t.id}`}
-            role="tab"
-            aria-selected={tab === t.id}
-            aria-controls={`${tabsId}-panel`}
-            tabIndex={tab === t.id ? 0 : -1}
-            className={`page-tab-btn${tab === t.id ? ' active' : ''}`}
-            onClick={() => setTab(t.id)}
-            onKeyDown={(e) => onTabKey(e, i)}
-          >
-            {t.label}
-          </button>
-        ))}
-      </div>
+      <AgentTabs<Tab> tabs={tabs} value={tab} onChange={(t) => setTab(t)} label="Scheduling Agent views" idBase={tabsId} />
 
       <div id={`${tabsId}-panel`} role="tabpanel" aria-labelledby={`${tabsId}-${tab}`} className="bagent-panel">
         {tab === 'overview' ? (
-          <SchedulingOverview overview={scheduling.overview} error={scheduling.error} lastEvent={scheduling.lastEvent} onRetry={scheduling.reload} />
+          <SchedulingOverview
+            overview={scheduling.overview}
+            error={scheduling.error}
+            lastEvent={scheduling.lastEvent}
+            version={scheduling.version}
+            onRetry={scheduling.reload}
+            onTab={setTab}
+          />
         ) : tab === 'appointments' ? (
           <SchedulingAppointments version={scheduling.version} onChanged={scheduling.reload} />
         ) : tab === 'procedures' ? (

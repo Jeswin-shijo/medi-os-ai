@@ -99,7 +99,7 @@ export const PatientBanner: React.FC<PatientBannerProps> = ({
           <div className="patient-info-meta">
             <h3>
               <span>{activePatient.name}</span>
-              <GenderIcon size={18} strokeWidth={2.25} color={activePatient.gender === 'Female' ? '#db2777' : '#1a4fd6'} />
+              <GenderIcon size={18} strokeWidth={2.25} color={activePatient.gender === 'Female' ? 'var(--pink-accent)' : 'var(--blue-text)'} />
             </h3>
             <div className="patient-meta-sub">
               <span>{activePatient.age} years</span>

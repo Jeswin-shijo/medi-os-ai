@@ -367,7 +367,7 @@ export const DocumentsScreen: React.FC = () => {
               </div>
               {pendingDocs.length === 0 ? (
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: 'var(--fs-sm)' }}>
-                  <CircleCheck size={14} color="#ffffff" fill="var(--green-emerald)" />
+                  <CircleCheck size={14} color="var(--ink-on-bright)" fill="var(--green-emerald)" />
                   <span>All documents are digitally signed.</span>
                 </div>
               ) : (

@@ -1,4 +1,5 @@
 import type { BedRequestPriority, ErDispositionKind, ErMode, ErVisit, TriageColour } from '../types';
+import { toClinicClock } from './clinicDate';
 
 export const ER_ROLES = ['admin', 'doctor', 'nurse', 'staff'];
 
@@ -64,3 +65,39 @@ export function indianMobile(raw: string): string | null {
   const digits = raw.replace(/[\s\-().]/g, '').replace(/^(\+91|91|0)(?=\d{10}$)/, '');
   return /^[6-9]\d{9}$/.test(digits) ? digits : null;
 }
+
+/** Short status names for tight rows (the queue badges). */
+export const STATUS_SHORT: Record<ErVisit['status'], string> = {
+  'waiting-triage': 'Waiting triage',
+  'waiting-doctor': 'Waiting doctor',
+  'in-treatment': 'In treatment',
+  'waiting-bed': 'Waiting bed',
+  left: 'Left'
+};
+/** The status badge's colour: triage still to do is amber, a handed-over bed wait is green. */
+export const STATUS_TONE: Record<ErVisit['status'], string> = {
+  'waiting-triage': 'orange',
+  'waiting-doctor': 'gray',
+  'in-treatment': 'blue',
+  'waiting-bed': 'green',
+  left: 'gray'
+};
+
+/** What each triage colour means, as on the mockup's cards: "Critical (Red)". */
+export const COLOUR_MEANING: Record<TriageColour, string> = { red: 'Critical', orange: 'Urgent', yellow: 'Stable', green: 'Non-urgent' };
+
+/** "10 min", "2 hours", "1.5 hours". */
+export const targetText = (min: number): string => (min < 60 ? `${min} min` : `${Number((min / 60).toFixed(1))} ${min === 60 ? 'hour' : 'hours'}`);
+
+/**
+ * Whole minutes from a clinic-clock time (arrival, triage, doctor seen, the decision: all on the pinned demo date)
+ * to `now` (real time, moved onto the clinic's calendar). Never negative.
+ */
+export const minutesSince = (clinicIso: string, now: number): number =>
+  Math.max(0, Math.floor((new Date(toClinicClock(new Date(now).toISOString())).getTime() - new Date(clinicIso).getTime()) / MIN_MS));
+
+/** "45 min", "2 h 05 min". */
+export const durationText = (min: number): string => (min < 60 ? `${min} min` : `${Math.floor(min / 60)} h ${String(min % 60).padStart(2, '0')} min`);
+
+/** A deadline in hours and minutes: "12 min left", "9 h 18 min late". */
+export const dueText = (minutes: number): string => (minutes < 0 ? `${durationText(-minutes)} late` : `${durationText(minutes)} left`);

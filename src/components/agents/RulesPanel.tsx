@@ -4,6 +4,7 @@ import { coordinatorService } from '../../services';
 import { errorMessage } from '../../services/api';
 import { useCoordinatorList } from '../../hooks/useCoordinator';
 import { agentName } from '../../utils/coordinator';
+import { AgentTile } from './AgentTile';
 import type { RuleView } from '../../types';
 
 /** The Coordinator's standing rules. Admins switch the ones that can change; everyone else reads them. */
@@ -45,7 +46,8 @@ export const RulesPanel: React.FC<{ version: number }> = ({ version }) => {
   return (
     <section className="medios-card bagent-card co-card" aria-label="Coordination rules">
       <div className="card-header-row">
-        <h3 className="card-title">Coordination rules</h3>
+        <h3 className="card-title">Coordination Rules</h3>
+        {!loading && items.length > 4 && <span className="bagent-hint">{items.length} rules · scroll for more</span>}
       </div>
       {loading ? (
         <p className="data-empty" role={error ? 'alert' : undefined}>
@@ -61,6 +63,7 @@ export const RulesPanel: React.FC<{ version: number }> = ({ version }) => {
               const canSwitch = isAdmin && !r.locked && !coming;
               return (
                 <li key={r.key} className={`co-item co-rule${coming ? ' is-dim' : ''}`}>
+                  <AgentTile agent={r.comingWith ?? r.agent} size={30} />
                   <span className="co-rule-text">
                     <span className="co-rule-label">{r.label}</span>
                     <span className="co-rule-desc">{r.description}</span>

@@ -43,7 +43,7 @@ const Stomach = createLucideIcon('stomach', [
   ['path', { d: 'M11 2v4a2 2 0 0 0 2 2h1.5A5.5 5.5 0 0 1 20 13.5 7.5 7.5 0 0 1 12.5 21H10a5 5 0 0 1-5-5v-.5A2.5 2.5 0 0 1 7.5 13 2.5 2.5 0 0 1 10 15.5a1.5 1.5 0 0 0 1.5 1.5h1a3.5 3.5 0 0 0 3.5-3.5A1.5 1.5 0 0 0 14.5 12H13a4 4 0 0 1-4-4V2', key: 's' }],
 ]);
 
-const ORANGE = '#e8710a';
+const ORANGE = 'var(--orange-amber)';
 const BROWN = '#b0643a';
 
 /** Icon + colour for every specialty / knowledge category row (Hospital Knowledge + Clinical Guidelines). */

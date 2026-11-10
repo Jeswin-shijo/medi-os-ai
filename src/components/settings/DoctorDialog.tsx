@@ -159,8 +159,8 @@ export const DoctorDialog: React.FC<Props> = ({ doctor, departments, defaultDepa
                             style={{
                               width: 34, height: 28, fontSize: 11.5, fontWeight: 600, cursor: 'pointer',
                               borderRadius: 'var(--radius-sm)',
-                              border: `1px solid ${on ? 'var(--blue-text)' : 'var(--border-color)'}`,
-                              background: on ? 'var(--blue-text)' : 'var(--bg-card)',
+                              border: `1px solid ${on ? 'var(--blue-primary)' : 'var(--border-color)'}`,
+                              background: on ? 'var(--blue-primary)' : 'var(--bg-card)',
                               color: on ? '#fff' : 'var(--text-secondary)'
                             }}
                           >{d}</button>

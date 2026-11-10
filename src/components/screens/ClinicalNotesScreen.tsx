@@ -94,9 +94,9 @@ const softBlueBtn: React.CSSProperties = {
   flexShrink: 0
 };
 const aiBlock: React.CSSProperties = {
-  border: '1px solid #ebe5fb',
+  border: '1px solid var(--purple-border)',
   borderRadius: 'var(--radius-md)',
-  background: '#ffffff',
+  background: 'var(--bg-card)',
   overflow: 'hidden',
   flexShrink: 0
 };
@@ -106,7 +106,7 @@ const aiBlockHead: React.CSSProperties = {
   gap: 7,
   height: 24,
   padding: '0 10px',
-  background: 'linear-gradient(90deg, #f3eefe 0%, #f8f5ff 100%)',
+  background: 'linear-gradient(90deg, var(--purple-light) 0%, var(--bg-card) 100%)',
   color: 'var(--purple-dark)',
   fontSize: 11,
   fontWeight: 500
@@ -117,10 +117,10 @@ const fieldLabel: React.CSSProperties = { display: 'block', fontSize: 10.5, line
 const fieldBox: React.CSSProperties = { height: 26, fontSize: 10.5, padding: '0 9px', borderRadius: 5 };
 
 const SOAP_META: Record<SoapKey, { letter: string; title: string; hint: string; tileBg: string; tileFg: string }> = {
-  subjective: { letter: 'S', title: 'Subjective', hint: 'Patient’s complaints, history and symptoms', tileBg: '#dcecfd', tileFg: 'var(--blue-text)' },
+  subjective: { letter: 'S', title: 'Subjective', hint: 'Patient’s complaints, history and symptoms', tileBg: 'var(--blue-light)', tileFg: 'var(--blue-text)' },
   objective: { letter: 'O', title: 'Objective', hint: 'Examination findings, vitals, systemic examination', tileBg: 'var(--green-light)', tileFg: 'var(--green-dark)' },
-  assessment: { letter: 'A', title: 'Assessment', hint: 'Clinical impression / differential diagnosis', tileBg: 'var(--orange-light)', tileFg: '#d4570b' },
-  plan: { letter: 'P', title: 'Plan', hint: 'Investigations, treatment, advice, follow-up', tileBg: '#efe7fe', tileFg: 'var(--purple-dark)' }
+  assessment: { letter: 'A', title: 'Assessment', hint: 'Clinical impression / differential diagnosis', tileBg: 'var(--orange-light)', tileFg: 'var(--orange-dark)' },
+  plan: { letter: 'P', title: 'Plan', hint: 'Investigations, treatment, advice, follow-up', tileBg: 'var(--purple-light)', tileFg: 'var(--purple-dark)' }
 };
 
 const NOTE_TEMPLATES = ['General Consultation', 'Follow-up Visit', 'Hypertension Review', 'Diabetes Review'];
@@ -138,7 +138,7 @@ const visitColor = (v: SoapNote) =>
         ? 'var(--orange-amber)'
         : v.visitType === 'Follow-up'
           ? 'var(--green-emerald)'
-          : '#9aa3b5';
+          : 'var(--text-muted)';
 
 /** Starting text for Free Text mode when a note has none of its own. */
 const composeFreeText = (patient: Patient | null, note: SoapNote) => {
@@ -358,7 +358,7 @@ export const ClinicalNotesScreen: React.FC = () => {
         >
           {meta.letter}
         </div>
-        <div style={{ flex: 1, minWidth: 0, border: '1px solid var(--border-color)', borderRadius: 'var(--radius-md)', background: '#fbfcfe', padding: '2px 7px 4px 8px' }}>
+        <div style={{ flex: 1, minWidth: 0, border: '1px solid var(--border-color)', borderRadius: 'var(--radius-md)', background: 'var(--bg-subtle)', padding: '2px 7px 4px 8px' }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, minHeight: 20 }}>
             <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden' }}>
               <span style={{ fontSize: 10.5, fontWeight: 600 }}>{meta.title}</span>
@@ -366,7 +366,7 @@ export const ClinicalNotesScreen: React.FC = () => {
             </div>
             {renderSectionAction(key)}
           </div>
-          <div style={{ marginTop: 2, border: '1px solid var(--border-subtle)', borderRadius: 5, background: '#ffffff', padding: isSubjective ? '0 8px 2px' : '2px 8px' }}>
+          <div style={{ marginTop: 2, border: '1px solid var(--border-subtle)', borderRadius: 5, background: 'var(--bg-input)', padding: isSubjective ? '0 8px 2px' : '2px 8px' }}>
             {isSubjective && (
               <div style={{ display: 'flex', alignItems: 'center', gap: 3, height: 16, marginLeft: -3, borderBottom: '1px solid var(--border-subtle)', marginBottom: 2 }}>
                 {toolbar.map(({ icon: Icon, label, onClick, sep }) => (
@@ -475,7 +475,7 @@ export const ClinicalNotesScreen: React.FC = () => {
                     textAlign: 'left',
                     padding: '9px 4px 8px 0',
                     borderRadius: 6,
-                    background: isSelected ? '#e8f0fd' : 'transparent',
+                    background: isSelected ? 'var(--blue-light)' : 'transparent',
                     borderTop: i && !isSelected && (!selectedVisit || visitKey(selectedVisit) !== visitKey(visits[i - 1])) ? '1px solid var(--border-subtle)' : '1px solid transparent',
                     marginLeft: 0
                   }}
@@ -486,7 +486,7 @@ export const ClinicalNotesScreen: React.FC = () => {
                       height: 9,
                       borderRadius: '50%',
                       background: visitColor(visit),
-                      boxShadow: `0 0 0 2.5px ${isSelected ? '#cfe0fb' : '#eef1f6'}`,
+                      boxShadow: `0 0 0 2.5px ${isSelected ? 'var(--blue-border)' : 'var(--border-color)'}`,
                       marginTop: 5,
                       marginLeft: 4,
                       position: 'relative'
@@ -582,7 +582,7 @@ export const ClinicalNotesScreen: React.FC = () => {
                   top: 28,
                   right: 0,
                   zIndex: 10,
-                  background: '#ffffff',
+                  background: 'var(--bg-card-raised)',
                   border: '1px solid var(--border-color)',
                   borderRadius: 6,
                   boxShadow: 'var(--shadow-md)',
@@ -613,7 +613,7 @@ export const ClinicalNotesScreen: React.FC = () => {
           {selectedVisit && noteType === 'SOAP' && (['subjective', 'objective', 'assessment', 'plan'] as const).map(renderSoapSection)}
 
           {selectedVisit && noteType === 'Free Text' && (
-            <div style={{ border: '1px solid var(--border-color)', borderRadius: 8, padding: '6px 9px', background: '#fbfcfe' }}>
+            <div style={{ border: '1px solid var(--border-color)', borderRadius: 8, padding: '6px 9px', background: 'var(--bg-subtle)' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
                 <span style={{ fontSize: 11, fontWeight: 600 }}>Unstructured Clinical Free Text Note</span>
                 <button style={softBlueBtn} onClick={() => showToast('AI Clinical text auto-formatted')}>
@@ -621,7 +621,7 @@ export const ClinicalNotesScreen: React.FC = () => {
                   AI Auto-Format
                 </button>
               </div>
-              <div style={{ border: '1px solid var(--border-subtle)', borderRadius: 5, background: '#ffffff', padding: '5px 8px' }}>
+              <div style={{ border: '1px solid var(--border-subtle)', borderRadius: 5, background: 'var(--bg-input)', padding: '5px 8px' }}>
                 <AutoTextarea label="Free text note" value={freeTextNote} onChange={setFreeTextNote} style={{ fontSize: 10.5, lineHeight: '14px', fontFamily: 'var(--font-mono)' }} />
               </div>
             </div>
@@ -636,7 +636,7 @@ export const ClinicalNotesScreen: React.FC = () => {
                   { key: 'impression', label: 'Provisional Clinical Impression' }
                 ] as const
               ).map((f) => (
-                <div key={f.key} style={{ border: '1px solid var(--border-color)', borderRadius: 8, padding: '6px 9px', background: '#fbfcfe' }}>
+                <div key={f.key} style={{ border: '1px solid var(--border-color)', borderRadius: 8, padding: '6px 9px', background: 'var(--bg-subtle)' }}>
                   <label style={{ ...fieldLabel, fontWeight: 600 }}>{f.label}</label>
                   <input
                     className="input-field"
@@ -659,9 +659,9 @@ export const ClinicalNotesScreen: React.FC = () => {
             <div className="cols-3" style={{ ...cols('minmax(0, 1.6fr) minmax(0, 1.18fr) minmax(0, 0.97fr)'), gap: 8 }}>
               <div>
                 <label style={fieldLabel}>Diagnosis (ICD-10)</label>
-                <div style={{ display: 'flex', alignItems: 'center', height: 26, border: '1px solid var(--border-color)', borderRadius: 5, padding: '0 8px', gap: 12, background: '#ffffff' }}>
-                  <input aria-label="ICD-10 code" value={icdCode} onChange={(e) => setIcdCode(e.target.value)} style={{ width: 36, border: 'none', outline: 'none', fontSize: 10.5, fontWeight: 500 }} />
-                  <input aria-label="Diagnosis" value={icdDesc} onChange={(e) => setIcdDesc(e.target.value)} style={{ flex: 1, minWidth: 0, border: 'none', outline: 'none', fontSize: 10.5 }} />
+                <div style={{ display: 'flex', alignItems: 'center', height: 26, border: '1px solid var(--border-color)', borderRadius: 5, padding: '0 8px', gap: 12, background: 'var(--bg-input)' }}>
+                  <input aria-label="ICD-10 code" value={icdCode} onChange={(e) => setIcdCode(e.target.value)} style={{ width: 36, border: 'none', outline: 'none', background: 'transparent', fontSize: 10.5, fontWeight: 500 }} />
+                  <input aria-label="Diagnosis" value={icdDesc} onChange={(e) => setIcdDesc(e.target.value)} style={{ flex: 1, minWidth: 0, border: 'none', outline: 'none', background: 'transparent', fontSize: 10.5 }} />
                   <button aria-label="Search ICD-10" onClick={() => showToast('ICD-10 suggestions: J06.9, J00, J02.9, R50.9', 'info')} style={{ display: 'flex', color: 'var(--text-primary)' }}>
                     <Search size={13} />
                   </button>
@@ -711,7 +711,7 @@ export const ClinicalNotesScreen: React.FC = () => {
         </div>
 
         {/* Right: AI Clinical Assistant */}
-        <div style={{ ...card, padding: '7px 10px 9px', gap: 7, background: '#fbfcfe' }}>
+        <div style={{ ...card, padding: '7px 10px 9px', gap: 7, background: 'var(--bg-subtle)' }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', height: 26 }}>
             <span style={{ display: 'flex', alignItems: 'center', gap: 9, fontSize: 15, fontWeight: 600, whiteSpace: 'nowrap' }}>
               <AiSparkle size={19} />
@@ -878,7 +878,7 @@ export const ClinicalNotesScreen: React.FC = () => {
           )}
 
           <div style={{ marginTop: 'auto', display: 'flex', alignItems: 'center', gap: 6 }}>
-            <div style={{ flex: 1, display: 'flex', alignItems: 'center', height: 38, border: '1px solid var(--border-color)', borderRadius: 7, background: '#ffffff', overflow: 'hidden' }}>
+            <div style={{ flex: 1, display: 'flex', alignItems: 'center', height: 38, border: '1px solid var(--border-color)', borderRadius: 7, background: 'var(--bg-input)', overflow: 'hidden' }}>
               <button aria-label="Attach file" onClick={() => showToast('Attach a report for AI analysis', 'info')} style={{ width: 32, height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', borderRight: '1px solid var(--border-subtle)', color: 'var(--text-secondary)' }}>
                 <Paperclip size={14} />
               </button>
@@ -888,7 +888,7 @@ export const ClinicalNotesScreen: React.FC = () => {
                 value={aiQuery}
                 onChange={(e) => setAiQuery(e.target.value)}
                 onKeyDown={(e) => e.key === 'Enter' && handleAsk()}
-                style={{ flex: 1, minWidth: 0, height: '100%', border: 'none', outline: 'none', padding: '0 10px', fontSize: 10.5 }}
+                style={{ flex: 1, minWidth: 0, height: '100%', border: 'none', outline: 'none', background: 'transparent', padding: '0 10px', fontSize: 10.5 }}
               />
             </div>
             <button aria-label="Send" onClick={handleAsk} style={{ width: 40, height: 38, borderRadius: 7, background: 'var(--blue-primary)', color: '#ffffff', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>

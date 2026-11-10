@@ -45,12 +45,12 @@ const RxIcon = createLucideIcon('rx', [
 
 // Tints sampled from the design (tile background / icon colour per KPI).
 const TINTS = {
-  blue: { tile: '#dadffc', icon: '#1f4fe0' },
-  green: { tile: '#d2f2e6', icon: '#139a63' },
-  red: { tile: '#fcdce3', icon: '#dc2238' },
-  sky: { tile: '#d2e3fc', icon: '#1a5ce6' },
-  orange: { tile: '#fde6cc', icon: '#e8590c' },
-  purple: { tile: '#ecd9fd', icon: '#a12fd6' }
+  blue: { tile: 'var(--blue-light)', icon: 'var(--blue-text)' },
+  green: { tile: 'var(--green-light)', icon: 'var(--green-dark)' },
+  red: { tile: 'var(--red-light)', icon: 'var(--red-dark)' },
+  sky: { tile: 'var(--cyan-light)', icon: 'var(--chart-sky)' },
+  orange: { tile: 'var(--orange-light)', icon: 'var(--orange-dark)' },
+  purple: { tile: 'var(--purple-light)', icon: 'var(--purple-dark)' }
 } as const;
 
 type Tint = keyof typeof TINTS;

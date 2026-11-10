@@ -59,7 +59,7 @@ const SOAP_CHIPS: Record<SoapKey, { letter: string; title: string; color: string
   subjective: { letter: 'S', title: 'Subjective', color: 'var(--blue-primary)' },
   objective: { letter: 'O', title: 'Objective', color: 'var(--green-emerald)' },
   assessment: { letter: 'A', title: 'Assessment', color: 'var(--orange-amber)' },
-  plan: { letter: 'P', title: 'Plan', color: '#7c3aed' }
+  plan: { letter: 'P', title: 'Plan', color: 'var(--purple-ai)' }
 };
 
 const MODES = ['Consultation Mode', 'Dictation Mode', 'Procedure Mode'];
@@ -192,7 +192,7 @@ export const VoiceToNotesScreen: React.FC = () => {
         actions={
           <>
             <div style={{ position: 'relative' }}>
-              <button className="btn-outline-blue" style={{ background: '#f1f6fe', gap: 12 }} onClick={() => setShowModeMenu((v) => !v)}>
+              <button className="btn-outline-blue" style={{ background: 'var(--blue-light)', gap: 12 }} onClick={() => setShowModeMenu((v) => !v)}>
                 <Mic size={17} />
                 <span>{mode}</span>
                 <ChevronDown size={15} />
@@ -207,7 +207,7 @@ export const VoiceToNotesScreen: React.FC = () => {
                     left: 0,
                     right: 0,
                     zIndex: 20,
-                    background: '#ffffff',
+                    background: 'var(--bg-card-raised)',
                     border: '1px solid var(--border-color)',
                     borderRadius: 8,
                     boxShadow: 'var(--shadow-md)',
@@ -267,16 +267,16 @@ export const VoiceToNotesScreen: React.FC = () => {
                 fontSize: 11.5
               }}
             >
-              <span style={{ width: 9, height: 9, borderRadius: '50%', border: `2.5px solid ${isRecording ? 'var(--green-emerald)' : '#9aa3b5'}` }} />
+              <span style={{ width: 9, height: 9, borderRadius: '50%', border: `2.5px solid ${isRecording ? 'var(--green-emerald)' : 'var(--text-muted)'}` }} />
               {isRecording ? 'Online' : 'Paused'}
             </span>
           </div>
 
           {/* Big mic button with pulsing halo */}
           <div style={{ position: 'relative', width: 128, height: 128, margin: '8px auto 0', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-            <span style={{ position: 'absolute', inset: 0, borderRadius: '50%', background: 'radial-gradient(circle, #fde4e7 55%, #fef1f3 100%)' }} />
+            <span style={{ position: 'absolute', inset: 0, borderRadius: '50%', background: 'radial-gradient(circle, var(--red-light) 55%, color-mix(in srgb, var(--red-light) 50%, transparent) 100%)' }} />
             {isRecording && (
-              <span style={{ position: 'absolute', inset: 6, borderRadius: '50%', background: 'rgba(224, 45, 60, 0.18)', animation: 'vtnPing 1.6s cubic-bezier(0, 0, 0.2, 1) infinite' }} />
+              <span style={{ position: 'absolute', inset: 6, borderRadius: '50%', background: 'color-mix(in srgb, var(--red-rose) 18%, transparent)', animation: 'vtnPing 1.6s cubic-bezier(0, 0, 0.2, 1) infinite' }} />
             )}
             <button
               aria-label={isRecording ? 'Pause recording' : 'Resume recording'}
@@ -427,7 +427,7 @@ export const VoiceToNotesScreen: React.FC = () => {
                         alignItems: 'start',
                         padding: '9px 10px',
                         borderRadius: 6,
-                        background: '#f9fafd',
+                        background: 'var(--bg-subtle)',
                         border: '1px solid var(--border-subtle)'
                       }}
                     >
@@ -438,7 +438,7 @@ export const VoiceToNotesScreen: React.FC = () => {
                           height: 22,
                           borderRadius: '50%',
                           background: isDoctor ? 'var(--blue-primary)' : 'var(--green-emerald)',
-                          color: '#ffffff',
+                          color: isDoctor ? '#ffffff' : 'var(--ink-on-bright)',
                           display: 'flex',
                           alignItems: 'center',
                           justifyContent: 'center'
@@ -455,7 +455,7 @@ export const VoiceToNotesScreen: React.FC = () => {
             )}
 
             {centerTab === 'AI Clinical Note' && (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: '10px 12px', background: '#f9fafd', borderRadius: 8, border: '1px solid var(--border-subtle)', fontSize: 12, lineHeight: '18px' }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: '10px 12px', background: 'var(--bg-subtle)', borderRadius: 8, border: '1px solid var(--border-subtle)', fontSize: 12, lineHeight: '18px' }}>
                 <div style={{ fontWeight: 700 }}>AI Extracted SOAP Draft</div>
                 <div>
                   <strong>Subjective:</strong> Feeling better on medication, occasional headache. No giddiness, cough or swelling.
@@ -483,7 +483,7 @@ export const VoiceToNotesScreen: React.FC = () => {
             )}
 
             {centerTab === 'Action Items' && (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: '10px 12px', background: '#f9fafd', borderRadius: 8, border: '1px solid var(--border-subtle)', fontSize: 12 }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: '10px 12px', background: 'var(--bg-subtle)', borderRadius: 8, border: '1px solid var(--border-subtle)', fontSize: 12 }}>
                 {['Continue Amlodipine 5 mg OD and Metformin 500 mg BD', 'Order HbA1c, CBC, RFT, LFT for next month', 'Schedule follow-up review in 4 weeks', 'Share home BP monitoring advice with patient'].map((item) => (
                   <label key={item} style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer' }}>
                     <input type="checkbox" defaultChecked style={{ accentColor: 'var(--blue-primary)' }} />
@@ -542,7 +542,7 @@ export const VoiceToNotesScreen: React.FC = () => {
                         height: 23,
                         borderRadius: 5,
                         background: chip.color,
-                        color: '#ffffff',
+                        color: /emerald|amber/.test(chip.color) ? 'var(--ink-on-bright)' : '#ffffff',
                         fontSize: 12.5,
                         fontWeight: 600,
                         display: 'flex',
@@ -555,7 +555,7 @@ export const VoiceToNotesScreen: React.FC = () => {
                     <span style={{ fontSize: 14, fontWeight: 700 }}>{chip.title}</span>
                   </div>
                   {isEditing ? (
-                    <div style={{ border: '1px solid var(--blue-border)', borderRadius: 6, padding: '4px 8px', background: '#ffffff' }}>
+                    <div style={{ border: '1px solid var(--blue-border)', borderRadius: 6, padding: '4px 8px', background: 'var(--bg-input)' }}>
                       <AutoTextarea label={chip.title} value={note[key]} onChange={(v) => setNote((n) => ({ ...n, [key]: v }))} style={{ fontSize: 12.5, lineHeight: '19px' }} />
                     </div>
                   ) : key === 'subjective' ? (
@@ -619,7 +619,7 @@ export const VoiceToNotesScreen: React.FC = () => {
                   height: 48,
                   padding: '0 12px',
                   textAlign: 'left',
-                  background: active ? '#eef4fe' : '#ffffff',
+                  background: active ? 'var(--blue-light)' : 'var(--bg-card-raised)',
                   borderColor: active ? 'var(--blue-border)' : 'var(--border-color)',
                   borderRadius: 7
                 }}

@@ -1,24 +1,31 @@
-import React, { useMemo, useState } from 'react';
-import { CircleDollarSign, FileText, PiggyBank, ReceiptText, Sparkles, Undo2 } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { CircleDollarSign, FileText, PiggyBank, ReceiptText, Sparkles, TriangleAlert, Undo2, UserRound, type LucideIcon } from 'lucide-react';
 import { revenueService } from '../../services';
 import { errorMessage } from '../../services/api';
-import type { CoordinatorEvent, RevenueOverview as OverviewData, RevenueText } from '../../types';
+import type { CoordinatorEvent, RevenueBill, RevenueOverview as OverviewData, RevenueText } from '../../types';
 import { displayDay, displayTime } from '../../utils/clinicDate';
-import { tableMin } from '../../utils/layout';
 import { formatRupees } from '../../utils/money';
 import { BILL_KIND_LABEL, NEED_LABEL, NEED_TONE, PAY_MODE_LABEL, balanceText } from '../../utils/revenue';
 import { StatCard } from '../beds/StatCard';
-import { MeterBar } from '../beds/charts/MeterBar';
-import { RevenueWorkflowDiagram } from './RevenueWorkflowDiagram';
+import { RevenueFlowCard } from './RevenueFlowCard';
+import { OccupancyRing } from '../beds/charts/OccupancyRing';
+import { LivePill } from '../beds/LivePill';
 
 const NEEDS_ROWS = 10;
+const MODE_TONE: Record<string, string> = { cash: 'var(--green-emerald)', upi: 'var(--flow-blue)', card: 'var(--agent-lab)', kiosk: 'var(--orange-amber)' };
 const RECENT_ROWS = 8;
+
+export type RevenueTab = 'overview' | 'bills' | 'estimates' | 'payments' | 'prices' | 'approvals';
 
 interface RevenueOverviewProps {
   overview: OverviewData | null;
   error: string | null;
+  live: boolean;
   lastEvent: CoordinatorEvent | null;
+  /** Bumps with every Revenue change: the bill list refetches. */
+  version: number;
   onRetry(): void;
+  onTab(tab: RevenueTab): void;
 }
 
 const Failed: React.FC<{ error: string; onRetry(): void }> = ({ error, onRetry }) => (
@@ -36,43 +43,49 @@ const waited = (iso: string): string => {
   return min < 60 ? `${min} min` : min < 1440 ? `${Math.round(min / 60)} h` : `${Math.round(min / 1440)} d`;
 };
 
-/** The Overview tab: the cards, bills needing action, collections by mode, lines without a price, the workflow and the AI box. */
-export const RevenueOverview: React.FC<RevenueOverviewProps> = ({ overview, error, lastEvent, onRetry }) => (
-  <div className="bagent-overview rev-body">
-    {error && overview && (
-      <p className="bagent-banner" role="alert">
-        Showing the last figures loaded. {error}
-      </p>
-    )}
-    {overview ? (
-      <Cards cards={overview.cards} />
-    ) : error ? (
-      <div className="medios-card">
-        <Failed error={error} onRetry={onRetry} />
-      </div>
-    ) : (
-      <div className="medios-card data-empty">Loading the bills…</div>
-    )}
-
-    <NeedsActionCard overview={overview} />
-
-    <div className="cols-2 bagent-grid er-lower">
-      <ByModeCard overview={overview} />
-      <NeedsPriceCard overview={overview} />
-    </div>
-    <RecentCard overview={overview} />
-
-    <div className="cols-2 bagent-grid er-lower">
-      <section className="medios-card bagent-card er-side" aria-label="Workflow">
-        <div className="card-header-row">
-          <h3 className="card-title">Revenue workflow</h3>
+/** Mockup 10: five figures, then revenue by bill type, the workflow and recent payments, then bills needing action, what is outstanding, collections, prices and insights. */
+export const RevenueOverview: React.FC<RevenueOverviewProps> = ({ overview, error, live, lastEvent, version, onRetry, onTab }) => {
+  const [bills, setBills] = useState<RevenueBill[] | null>(null);
+  useEffect(() => {
+    let alive = true;
+    revenueService
+      .bills()
+      .then((b) => alive && setBills(b))
+      .catch(() => alive && setBills((v) => v ?? []));
+    return () => {
+      alive = false;
+    };
+  }, [version]);
+  return (
+    <div className="bagent-overview rev-body">
+      {error && overview && (
+        <p className="bagent-banner" role="alert">
+          Showing the last figures loaded. {error}
+        </p>
+      )}
+      {overview ? (
+        <Cards cards={overview.cards} />
+      ) : error ? (
+        <div className="medios-card">
+          <Failed error={error} onRetry={onRetry} />
         </div>
-        <RevenueWorkflowDiagram lastEvent={lastEvent} />
-      </section>
-      <AiCard overview={overview} />
+      ) : (
+        <div className="medios-card data-empty">Loading the bills…</div>
+      )}
+
+      <div className="revov-grid">
+        <ByKindCard bills={bills} onSeeAll={() => onTab('bills')} />
+        <RevenueFlowCard overview={overview} lastEvent={lastEvent} />
+        <RecentCard overview={overview} live={live} onSeeAll={() => onTab('payments')} />
+        <NeedsActionCard overview={overview} onSeeAll={() => onTab('bills')} />
+        <OutstandingCard bills={bills} />
+        <ByModeCard overview={overview} />
+        <NeedsPriceCard overview={overview} />
+        <InsightsCard overview={overview} onTab={onTab} />
+      </div>
     </div>
-  </div>
-);
+  );
+};
 
 const Cards: React.FC<{ cards: OverviewData['cards'] }> = ({ cards }) => (
   <div className="cols-5 bagent-grid">
@@ -84,70 +97,77 @@ const Cards: React.FC<{ cards: OverviewData['cards'] }> = ({ cards }) => (
   </div>
 );
 
-const NeedsActionCard: React.FC<{ overview: OverviewData | null }> = ({ overview }) => {
-  const [showAll, setShowAll] = useState(false);
+const NeedsActionCard: React.FC<{ overview: OverviewData | null; onSeeAll(): void }> = ({ overview, onSeeAll }) => {
   const rows = useMemo(() => overview?.needsAction ?? [], [overview]);
-  const shown = showAll ? rows : rows.slice(0, NEEDS_ROWS);
   return (
-    <section className="medios-card bagent-card" aria-label="Bills needing action">
+    <section className="medios-card bagent-card lab-card revov-needs" aria-label="Bills needing action">
       <div className="card-header-row">
         <div className="bagent-title-group">
-          <h3 className="card-title">Bills needing action</h3>
+          <h3 className="card-title">Bills Needing Action{overview ? ` (${rows.length})` : ''}</h3>
           <span className="bagent-hint">Deposits, top-ups, final bills and refunds, oldest first</span>
         </div>
-        {overview && <span className={`status-pill sm ${rows.length ? 'orange' : 'green'}`}>{rows.length ? `${rows.length} waiting` : 'All clear'}</span>}
+        <button type="button" className="text-link" onClick={onSeeAll}>
+          View all
+        </button>
       </div>
       {!overview ? (
         <p className="data-empty">Loading…</p>
       ) : rows.length === 0 ? (
         <p className="data-empty">Nothing is waiting. No deposit, final bill or refund needs the desk.</p>
       ) : (
-        <>
-          <div className="table-scroll" style={tableMin(640)}>
-            <table className="data-table lab-table">
-              <thead>
-                <tr>
-                  <th scope="col">Needs</th>
-                  <th scope="col">Patient</th>
-                  <th scope="col">Bill</th>
-                  <th scope="col" className="rev-money">
-                    Balance
-                  </th>
-                  <th scope="col">Waiting</th>
-                </tr>
-              </thead>
-              <tbody>
-                {shown.map((r) => (
+        <div className="labov-scroll">
+          <table className="labov-table revov-ntable">
+            <thead>
+              <tr>
+                <th scope="col">Needs</th>
+                <th scope="col">Patient</th>
+                <th scope="col" className="labov-area">
+                  Bill
+                </th>
+                <th scope="col" className="rev-money">
+                  Amount
+                </th>
+                <th scope="col">Waiting</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.slice(0, NEEDS_ROWS).map((r) => {
+                const asked =
+                  r.need === 'refund'
+                    ? r.amount != null
+                      ? formatRupees(r.amount)
+                      : null
+                    : r.need === 'deposit' || r.need === 'topup'
+                      ? askedIn(r.title)
+                      : null;
+                const bal = balanceText(r.balance, r.need === 'final' || r.need === 'refund' ? 'final' : 'open');
+                return (
                   <tr key={`${r.billId}:${r.need}`}>
                     <td>
                       <span className={`status-pill sm ${NEED_TONE[r.need]}`}>{NEED_LABEL[r.need]}</span>
-                      {r.need === 'refund' && r.amount != null && <span className="er-sub lab-block">{formatRupees(r.amount)} to pay</span>}
-                      {(r.need === 'deposit' || r.need === 'topup') && askedIn(r.title) && <span className="er-sub lab-block">{askedIn(r.title)} to collect</span>}
                     </td>
                     <td>
-                      <span className="er-name">{r.patientName}</span>
-                      <span className="er-sub lab-block">{r.patientUhid}</span>
+                      <span className="labov-who" data-tip={`${r.patientName} · ${r.patientUhid}`}>
+                        <UserRound size={14} strokeWidth={2} aria-hidden="true" />
+                        <span>{r.patientName}</span>
+                      </span>
                     </td>
-                    <td className="lab-num">
+                    <td className="labov-area labov-time" data-tip={BILL_KIND_LABEL[r.kind] ?? r.kind}>
                       {r.number}
-                      <span className="er-sub lab-block">{BILL_KIND_LABEL[r.kind] ?? r.kind}</span>
                     </td>
-                    <td className="rev-money lab-num">{balanceText(r.balance, r.need === 'final' || r.need === 'refund' ? 'final' : 'open').text}</td>
-                    <td className="lab-time">{waited(r.since)}</td>
+                    <td
+                      className="rev-money labov-time"
+                      data-tip={asked ? `${bal.text} · ${asked} ${r.need === 'refund' ? 'to pay' : 'to collect'}` : bal.text}
+                    >
+                      {asked ?? bal.text}
+                    </td>
+                    <td className="labov-time">{waited(r.since)}</td>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          {rows.length > NEEDS_ROWS && (
-            <p className="er-hint lab-more">
-              {showAll ? `Showing all ${rows.length}.` : `Showing ${NEEDS_ROWS} of ${rows.length}.`}{' '}
-              <button type="button" className="btn-secondary btn-sm" onClick={() => setShowAll((v) => !v)}>
-                {showAll ? 'Show fewer' : 'Show all'}
-              </button>
-            </p>
-          )}
-        </>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
       )}
     </section>
   );
@@ -168,10 +188,14 @@ const ByModeCard: React.FC<{ overview: OverviewData | null }> = ({ overview }) =
     .filter((m) => m.mode !== 'kiosk' || m.amount > 0);
   const total = modes.reduce((t, m) => t + m.amount, 0);
   return (
-    <section className="medios-card bagent-card er-side" aria-label="Collections by mode">
+    <section className="medios-card bagent-card lab-card revov-mode" aria-label="Collections by mode">
       <div className="card-header-row">
-        <h3 className="card-title">Collections by mode</h3>
-        {overview && <span className="bagent-hint">{displayDay(overview.day)} · {formatRupees(total)}</span>}
+        <h3 className="card-title">Collections by Mode (Today)</h3>
+        {overview && (
+          <span className="bagent-hint">
+            {displayDay(overview.day)} · {formatRupees(total)}
+          </span>
+        )}
       </div>
       {!overview ? (
         <p className="data-empty">Loading…</p>
@@ -187,7 +211,9 @@ const ByModeCard: React.FC<{ overview: OverviewData | null }> = ({ overview }) =
                 <span className="sch-room-qty">
                   {formatRupees(m.amount)} · {pct}%
                 </span>
-                <MeterBar value={m.amount} max={total} label={`${PAY_MODE_LABEL[m.mode]}: ${pct}% of today's collections`} />
+                <span className="revov-bar revov-mode-bar" role="img" aria-label={`${PAY_MODE_LABEL[m.mode]}: ${pct}% of today's collections`}>
+                  <span style={{ width: `${pct}%`, background: MODE_TONE[m.mode] }} />
+                </span>
               </li>
             );
           })}
@@ -200,13 +226,17 @@ const ByModeCard: React.FC<{ overview: OverviewData | null }> = ({ overview }) =
 const NeedsPriceCard: React.FC<{ overview: OverviewData | null }> = ({ overview }) => {
   const rows = overview?.needsPrice ?? [];
   return (
-    <section className="medios-card bagent-card er-side" aria-label="Lines that need a price">
+    <section className="medios-card bagent-card lab-card revov-price" aria-label="Lines that need a price">
       <div className="card-header-row">
         <div className="bagent-title-group">
-          <h3 className="card-title">Needs price</h3>
+          <h3 className="card-title">Needs Price</h3>
           <span className="bagent-hint">Charged without a price. On the bill, use Correct → Change price; ₹0 confirms the line is free</span>
         </div>
-        {overview && <span className={`status-pill sm ${rows.length ? 'orange' : 'green'}`}>{rows.length ? `${rows.length} line${rows.length === 1 ? '' : 's'}` : 'None'}</span>}
+        {overview && (
+          <span className={`status-pill sm ${rows.length ? 'orange' : 'green'}`}>
+            {rows.length ? `${rows.length} line${rows.length === 1 ? '' : 's'}` : 'None'}
+          </span>
+        )}
       </div>
       {!overview ? (
         <p className="data-empty">Loading…</p>
@@ -229,54 +259,271 @@ const NeedsPriceCard: React.FC<{ overview: OverviewData | null }> = ({ overview 
   );
 };
 
-const RecentCard: React.FC<{ overview: OverviewData | null }> = ({ overview }) => {
+const RecentCard: React.FC<{ overview: OverviewData | null; live: boolean; onSeeAll(): void }> = ({ overview, live, onSeeAll }) => {
   const rows = (overview?.recent ?? []).slice(0, RECENT_ROWS);
   return (
-    <section className="medios-card bagent-card" aria-label="Recent payments">
+    <section className="medios-card bagent-card lab-card revov-recent" aria-label="Recent payments">
       <div className="card-header-row">
-        <h3 className="card-title">Recent payments</h3>
+        <div className="bagent-title-group co-title-live">
+          <h3 className="card-title">Recent Payments</h3>
+          <LivePill live={live} />
+        </div>
+        <button type="button" className="text-link" onClick={onSeeAll}>
+          View all
+        </button>
       </div>
       {!overview ? (
         <p className="data-empty">Loading…</p>
       ) : rows.length === 0 ? (
         <p className="data-empty">No payment has been taken yet.</p>
       ) : (
-        <div className="table-scroll" style={tableMin(640)}>
-          <table className="data-table lab-table">
+        <div className="labov-scroll">
+          <table className="labov-table revov-rtable">
             <thead>
               <tr>
-                <th scope="col">Receipt</th>
+                <th scope="col">Time</th>
                 <th scope="col">Patient</th>
-                <th scope="col">Mode</th>
+                <th scope="col" className="labov-area">
+                  Bill
+                </th>
                 <th scope="col" className="rev-money">
                   Amount
                 </th>
-                <th scope="col">Time</th>
+                <th scope="col">Mode</th>
               </tr>
             </thead>
             <tbody>
               {rows.map((p) => (
                 <tr key={p.receiptNumber} className={p.cancelled ? 'rev-cancelled' : undefined}>
-                  <td className="lab-num">
-                    {p.receiptNumber}
-                    <span className="er-sub lab-block">{p.billNumber}</span>
-                  </td>
+                  <td className="labov-time">{displayTime(new Date(p.at))}</td>
                   <td>
-                    <span className="er-name">{p.patientName}</span>
-                    <span className="er-sub lab-block">{p.patientUhid}</span>
+                    <span className="labov-who" data-tip={`${p.patientName} · ${p.patientUhid} · ${p.receiptNumber}`}>
+                      <UserRound size={14} strokeWidth={2} aria-hidden="true" />
+                      <span>{p.patientName}</span>
+                    </span>
                   </td>
+                  <td className="labov-area labov-time" data-tip={BILL_KIND_LABEL[p.kind] ?? p.kind}>
+                    {p.billNumber}
+                  </td>
+                  <td className="rev-money labov-time">{formatRupees(p.amount)}</td>
                   <td>
-                    {PAY_MODE_LABEL[p.mode] ?? p.mode}
-                    {p.cancelled && <span className="status-pill sm gray rev-tag">Cancelled</span>}
+                    {p.cancelled ? (
+                      <span className="status-pill sm gray">Cancelled</span>
+                    ) : (
+                      <span className="status-pill sm green">{PAY_MODE_LABEL[p.mode] ?? p.mode}</span>
+                    )}
                   </td>
-                  <td className="rev-money lab-num">{formatRupees(p.amount)}</td>
-                  <td className="lab-time">{displayTime(new Date(p.at))}</td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
       )}
+    </section>
+  );
+};
+
+const KIND_ORDER = ['opd', 'er', 'admission', 'walk-in'] as const;
+const KIND_TONE: Record<string, string> = { opd: 'var(--flow-blue)', er: 'var(--agent-er)', admission: 'var(--agent-lab)', 'walk-in': 'var(--green-emerald)' };
+
+/** The mockup's "Revenue by Department": charges, payments and bills by the bill's kind, across the bills on record. */
+const ByKindCard: React.FC<{ bills: RevenueBill[] | null; onSeeAll(): void }> = ({ bills, onSeeAll }) => {
+  const rows = KIND_ORDER.map((k) => {
+    const list = (bills ?? []).filter((b) => b.kind === k);
+    return {
+      kind: k,
+      count: list.length,
+      charges: list.reduce((t, b) => t + b.totals.charges, 0),
+      paid: list.reduce((t, b) => t + b.totals.payments, 0),
+      open: list.filter((b) => b.state !== 'settled').length
+    };
+  });
+  const top = Math.max(1, ...rows.map((r) => r.charges));
+  return (
+    <section className="medios-card bagent-card lab-card revov-kind" aria-label="Revenue by bill type">
+      <div className="card-header-row">
+        <div className="bagent-title-group">
+          <h3 className="card-title">Revenue by Bill Type</h3>
+          <span className="bagent-hint">Every bill on record</span>
+        </div>
+        <button type="button" className="text-link" onClick={onSeeAll}>
+          View all
+        </button>
+      </div>
+      {!bills ? (
+        <p className="data-empty">Loading…</p>
+      ) : (
+        <div className="labov-scroll">
+          <table className="labov-table revov-ktable">
+            <thead>
+              <tr>
+                <th scope="col">Type</th>
+                <th scope="col" className="rev-money">
+                  Charged
+                </th>
+                <th scope="col" className="rev-money">
+                  Paid
+                </th>
+                <th scope="col">Bills</th>
+                <th scope="col" aria-label="Share of charges" />
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((r) => (
+                <tr key={r.kind}>
+                  <td>
+                    <span className="labov-who">
+                      <span className="revov-dot" style={{ background: KIND_TONE[r.kind] }} aria-hidden="true" />
+                      <span>{BILL_KIND_LABEL[r.kind]}</span>
+                    </span>
+                  </td>
+                  <td className="rev-money labov-time">{formatRupees(r.charges)}</td>
+                  <td className="rev-money labov-time revov-paid">{formatRupees(r.paid)}</td>
+                  <td className="labov-time" data-tip={`${r.open} open or awaiting settlement`}>
+                    {r.count}
+                  </td>
+                  <td>
+                    <span className="revov-bar" aria-hidden="true">
+                      <span style={{ width: `${(r.charges / top) * 100}%`, background: KIND_TONE[r.kind] }} />
+                    </span>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
+  );
+};
+
+/** The mockup's "Outstanding Receivables": what is still due on open and final bills, by the bill's kind. */
+const OutstandingCard: React.FC<{ bills: RevenueBill[] | null }> = ({ bills }) => {
+  const due = (bills ?? []).filter((b) => b.state !== 'settled' && b.totals.balance > 0);
+  const total = due.reduce((t, b) => t + b.totals.balance, 0);
+  const segments = KIND_ORDER.map((k) => ({
+    label: BILL_KIND_LABEL[k],
+    value: due.filter((b) => b.kind === k).reduce((t, b) => t + b.totals.balance, 0),
+    color: KIND_TONE[k]
+  }));
+  const oldest = [...due].sort((a, b) => a.openedAt.localeCompare(b.openedAt))[0];
+  return (
+    <section className="medios-card bagent-card lab-card revov-out" aria-label="Outstanding receivables">
+      <div className="card-header-row">
+        <h3 className="card-title">Outstanding Receivables</h3>
+        {bills && <span className="bagent-hint">{due.length} bills with a balance</span>}
+      </div>
+      {!bills ? (
+        <p className="data-empty">Loading…</p>
+      ) : total === 0 ? (
+        <p className="data-empty">Nothing is outstanding on any bill.</p>
+      ) : (
+        <>
+          <div className="revov-ring">
+            <OccupancyRing segments={segments} centerValue={formatRupees(total)} centerLabel="outstanding" format={formatRupees} />
+          </div>
+          {oldest && (
+            <p className="er-hint revov-oldest">
+              Oldest: {oldest.number} · {oldest.patientName} · {formatRupees(oldest.totals.balance)}
+            </p>
+          )}
+        </>
+      )}
+    </section>
+  );
+};
+
+interface Insight {
+  key: string;
+  icon: LucideIcon;
+  tone: string;
+  title: string;
+  sub: string;
+  action: string;
+  tab: RevenueTab;
+}
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+/** The mockup's insights: fixed rules over the desk's lists (no AI), with the AI's explain-and-summarise box (SAMPLE) under them. */
+const InsightsCard: React.FC<{ overview: OverviewData | null; onTab(tab: RevenueTab): void }> = ({ overview, onTab }) => {
+  const all: Insight[] = [];
+  const needs = overview?.needsAction ?? [];
+  const finals = needs.filter((r) => r.need === 'final');
+  if (finals.length)
+    all.push({
+      key: 'final',
+      icon: FileText,
+      tone: 'var(--agent-lab)',
+      title: `${plural(finals.length, 'final bill waits', 'final bills wait')} to be prepared`,
+      sub: `${finals[0].number} · ${finals[0].patientName}`,
+      action: 'Prepare',
+      tab: 'bills'
+    });
+  const refunds = needs.filter((r) => r.need === 'refund');
+  if (refunds.length)
+    all.push({
+      key: 'refund',
+      icon: Undo2,
+      tone: 'var(--red-rose)',
+      title: `${plural(refunds.length, 'refund is', 'refunds are')} due`,
+      sub: `${refunds[0].number}${refunds[0].amount != null ? ` · ${formatRupees(refunds[0].amount)}` : ''}`,
+      action: 'Pay',
+      tab: 'bills'
+    });
+  const deposits = needs.filter((r) => r.need === 'deposit' || r.need === 'topup');
+  if (deposits.length)
+    all.push({
+      key: 'deposit',
+      icon: PiggyBank,
+      tone: 'var(--flow-blue)',
+      title: `${plural(deposits.length, 'deposit or top-up', 'deposits or top-ups')} to collect`,
+      sub: 'Reminders only: care is never held up',
+      action: 'Collect',
+      tab: 'bills'
+    });
+  const price = overview?.needsPrice.length ?? 0;
+  if (price)
+    all.push({
+      key: 'price',
+      icon: TriangleAlert,
+      tone: 'var(--orange-amber)',
+      title: `${plural(price, 'line needs', 'lines need')} a price`,
+      sub: 'Correct → Change price on the bill',
+      action: 'Price',
+      tab: 'prices'
+    });
+  const shown = all.slice(0, 4);
+  return (
+    <section className="medios-card bagent-card er-card er-inscard revov-ins" aria-label="Agent insights and recommendations">
+      <div className="card-header-row">
+        <h3 className="card-title">Agent Insights & Recommendations</h3>
+        <span className="er-rules-tag" data-tip="Worked out by fixed rules from the desk's lists; the AI box below writes from totals only">
+          Rules
+        </span>
+      </div>
+      {!overview ? (
+        <p className="data-empty">Loading…</p>
+      ) : shown.length === 0 ? (
+        <p className="data-empty">All clear: no final bill, refund, deposit or missing price waits for the desk.</p>
+      ) : (
+        <ul className="er-ins">
+          {shown.map((i) => (
+            <li key={i.key} className="er-ins-row" style={{ '--kpi': i.tone } as React.CSSProperties}>
+              <span className="er-ins-icon" aria-hidden="true">
+                <i.icon size={18} strokeWidth={2} />
+              </span>
+              <span className="er-ins-text">
+                <span className="er-ins-title">{i.title}</span>
+                <span className="er-ins-sub">{i.sub}</span>
+              </span>
+              <button type="button" className="btn-primary btn-sm er-ins-btn" onClick={() => onTab(i.tab)} aria-label={`${i.action}: ${i.title}`}>
+                {i.action}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <AiCard overview={overview} />
     </section>
   );
 };
@@ -306,16 +553,13 @@ const AiCard: React.FC<{ overview: OverviewData | null }> = ({ overview }) => {
     }
   };
   return (
-    <section className="medios-card bagent-card er-side" aria-label="Explain and summarise">
-      <div className="card-header-row">
-        <h3 className="card-title">Explain and summarise</h3>
-      </div>
+    <div className="disov-summary revov-ai" aria-label="Explain and summarise">
       {result ? (
         <p className="sch-summary" aria-live="polite">
           <strong>{result.what}.</strong> {result.text} {result.sample && <span className="status-pill sm purple">SAMPLE</span>}
         </p>
       ) : (
-        <p className="data-empty">Summarise today, or explain a bill in plain words. The AI sees totals and counts only; no names or bill numbers.</p>
+        <p className="er-hint">Summarise today, or explain a bill in plain words. The AI sees totals and counts only: no names or bill numbers.</p>
       )}
       {error && (
         <p className="er-error" role="alert">
@@ -323,7 +567,7 @@ const AiCard: React.FC<{ overview: OverviewData | null }> = ({ overview }) => {
         </p>
       )}
       <div className="sch-summary-actions">
-        <button type="button" className="btn-secondary" disabled={busy} onClick={() => void run('summary')}>
+        <button type="button" className="btn-secondary btn-sm" disabled={busy} onClick={() => void run('summary')}>
           <Sparkles size={15} aria-hidden="true" />
           {busy ? 'Working…' : 'Summarise today'}
         </button>
@@ -337,12 +581,12 @@ const AiCard: React.FC<{ overview: OverviewData | null }> = ({ overview }) => {
                 </option>
               ))}
             </select>
-            <button type="button" className="btn-secondary" disabled={busy || !chosen} onClick={() => void run('explain')}>
+            <button type="button" className="btn-secondary btn-sm" disabled={busy || !chosen} onClick={() => void run('explain')}>
               Explain this bill
             </button>
           </>
         )}
       </div>
-    </section>
+    </div>
   );
 };

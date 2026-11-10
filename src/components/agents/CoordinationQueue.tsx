@@ -1,7 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ChevronDown } from 'lucide-react';
-import type { AgentMessage, Priority, RequestType } from '../../types';
-import { ago, agentName, PRIORITY_LABELS, PRIORITY_PILLS } from '../../utils/coordinator';
+import { ChevronDown, Plus } from 'lucide-react';
+import type { AgentKey, AgentMessage, Priority, RequestType } from '../../types';
+import { ago, agentName, PRIORITY_LABELS, PRIORITY_PILLS, typeLabel } from '../../utils/coordinator';
+import { RowTime } from './RowTime';
+import { AgentTile } from './AgentTile';
 
 type Filter = 'all' | Priority;
 const FILTERS: { id: Filter; label: string }[] = [
@@ -22,6 +24,15 @@ interface CoordinationQueueProps {
   /** Request types the person may raise; empty hides the button. */
   requestTypes: RequestType[];
   onNewRequest(type: RequestType): void;
+}
+
+/** "MHK202500198: admission bed requested (high)" → the patient's number in its own column and the request as words. */
+function splitSummary(summary: string): { who: string | null; what: string } {
+  const m = /^([A-Z]{2,5}\d{5,}):\s*(.+)$/.exec(summary);
+  if (!m) return { who: null, what: summary };
+  // The priority already shows as a badge, so a trailing "(high)" is dropped from the words.
+  const words = m[2].replace(/\s*\((critical|high|medium|low)\)$/i, '');
+  return { who: m[1], what: words.charAt(0).toUpperCase() + words.slice(1) };
 }
 
 /** Open work waiting on an agent or a person: priority, summary, which agent, how long ago. */
@@ -49,18 +60,20 @@ export const CoordinationQueue: React.FC<CoordinationQueueProps> = ({ messages, 
   }, [menu]);
 
   const shown = filter === 'all' ? messages : messages.filter((m) => m.priority === filter);
+  const byAgent = [...messages.reduce((acc, m) => acc.set(m.from, (acc.get(m.from) ?? 0) + 1), new Map<AgentKey, number>())].sort((a, b) => b[1] - a[1]);
+  const count = (f: Filter) => (f === 'all' ? messages.length : messages.filter((m) => m.priority === f).length);
+  // Critical shows only while something is critical, as the mockup's chips; the others always show.
+  const filters = FILTERS.filter((f) => f.id !== 'critical' || count('critical') > 0 || filter === 'critical');
 
   return (
-    <section className="medios-card bagent-card co-card" aria-label="Coordination queue">
+    <section className="medios-card bagent-card co-card co-queue" aria-label="Coordination queue">
       <div className="card-header-row">
-        <div className="bagent-title-group">
-          <h3 className="card-title">Coordination queue</h3>
-          <span className="bagent-hint">{messages.length ? `${messages.length} open` : 'None open'}</span>
-        </div>
+        <h3 className="card-title">Coordination Queue ({messages.length})</h3>
         {requestTypes.length > 0 && (
           <div className="co-newwrap" ref={menuRef}>
-            <button type="button" className="btn-secondary btn-sm" aria-haspopup="menu" aria-expanded={menu} onClick={() => setMenu((v) => !v)}>
-              + New request
+            <button type="button" className="btn-outline-blue btn-sm" aria-haspopup="menu" aria-expanded={menu} onClick={() => setMenu((v) => !v)}>
+              <Plus size={14} strokeWidth={2.2} aria-hidden="true" />
+              New Request
               <ChevronDown size={13} aria-hidden="true" />
             </button>
             {menu && (
@@ -83,11 +96,10 @@ export const CoordinationQueue: React.FC<CoordinationQueueProps> = ({ messages, 
           </div>
         )}
       </div>
-      <p className="bagent-hint co-sub-hint">Open work waiting on an agent or a person</p>
-      <div className="bagent-filters" role="group" aria-label="Filter by priority">
-        {FILTERS.map((f) => (
+      <div className="bagent-filters co-chips" role="group" aria-label="Filter by priority">
+        {filters.map((f) => (
           <button key={f.id} type="button" className={`chip-btn${filter === f.id ? ' active' : ''}`} aria-pressed={filter === f.id} onClick={() => setFilter(f.id)}>
-            {f.label}
+            {f.label} ({count(f.id)})
           </button>
         ))}
       </div>
@@ -100,31 +112,45 @@ export const CoordinationQueue: React.FC<CoordinationQueueProps> = ({ messages, 
       ) : (
         <ul className="co-list">
           {shown.map((m) => {
+            const { who, what } = splitSummary(m.summary);
             const body = (
               <>
-                <span className="co-main">
-                  <span className={`status-pill sm ${PRIORITY_PILLS[m.priority]}`}>{PRIORITY_LABELS[m.priority]}</span>
-                  <span className="co-summary">{m.summary}</span>
+                <RowTime iso={m.createdAt} className="co-q-time" tip={ago(m.createdAt, now)} />
+                <span className="co-q-tile" data-tip={`${agentName(m.from)} Agent`}>
+                  <AgentTile agent={m.from} size={24} />
                 </span>
-                <span className="co-meta">
-                  <span>{agentName(m.from)}</span>
-                  <span>{ago(m.createdAt, now)}</span>
+                <span className="co-q-what">
+                  <span className="co-summary">{what}</span>
+                  <span className="co-q-type">{who ?? typeLabel(m.type)}</span>
                 </span>
+                <span className="co-q-agent">{agentName(m.from)}</span>
+                <span className={`status-pill sm co-q-pri ${PRIORITY_PILLS[m.priority]}`}>{PRIORITY_LABELS[m.priority]}</span>
               </>
             );
             return (
               <li key={m.id} className="co-item">
                 {m.case ? (
-                  <button type="button" className="co-row" aria-current={m.case === selectedCaseId ? 'true' : undefined} onClick={() => onOpenCase(m.case as string)}>
+                  <button type="button" className="co-row co-qrow" aria-current={m.case === selectedCaseId ? 'true' : undefined} onClick={() => onOpenCase(m.case as string)}>
                     {body}
                   </button>
                 ) : (
-                  <div className="co-row is-static">{body}</div>
+                  <div className="co-row co-qrow is-static">{body}</div>
                 )}
               </li>
             );
           })}
         </ul>
+      )}
+      {loaded && messages.length > 0 && (
+        <div className="co-card-foot co-q-foot" aria-label="Open work by agent">
+          <span className="bagent-hint">Open by agent</span>
+          {byAgent.map(([agent, n]) => (
+            <span key={agent} className="co-q-count">
+              <AgentTile agent={agent} size={18} />
+              {agentName(agent)} {n}
+            </span>
+          ))}
+        </div>
       )}
     </section>
   );

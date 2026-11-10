@@ -1,22 +1,26 @@
 import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { DoorOpen, FilePenLine, ListChecks, TimerReset } from 'lucide-react';
 import { useApp } from '../../context/appContextCore';
 import { useDischarge } from '../../hooks/useDischarge';
 import { dischargeService } from '../../services';
 import { DISCHARGE_ORDER_KEY, DISCHARGE_PLAN_KEY, DISCHARGE_TAB_KEY, canReadDischarge } from '../../utils/discharge';
-import { ScreenHeader } from '../common/ScreenHeader';
+import type { DischargeLeftRow, DischargeSummaryRow } from '../../types';
+import { AgentHeader } from '../agents/AgentHeader';
+import { AgentTabs, type AgentTab } from '../agents/AgentTabs';
+import { KpiTile } from '../agents/KpiTile';
 import { LivePill } from '../beds/LivePill';
-import { DischargeOverview } from '../discharge/DischargeOverview';
+import { DischargeOverview, type DischargeTab } from '../discharge/DischargeOverview';
 import { DischargeQueueTab } from '../discharge/DischargeQueueTab';
 import { LeftToday } from '../discharge/LeftToday';
 import { SummariesToSign } from '../discharge/SummariesToSign';
 
-type Tab = 'overview' | 'queue' | 'summaries' | 'left';
+type Tab = DischargeTab;
 
-const TABS: { id: Tab; label: string }[] = [
+const TABS: AgentTab<Tab>[] = [
   { id: 'overview', label: 'Overview' },
-  { id: 'queue', label: 'Queue' },
-  { id: 'summaries', label: 'Summaries to sign' },
-  { id: 'left', label: 'Left today' }
+  { id: 'queue', label: 'Discharge Queue' },
+  { id: 'summaries', label: 'Discharge Summaries' },
+  { id: 'left', label: "Today's Discharges" }
 ];
 
 const readTab = (): Tab => {
@@ -66,7 +70,6 @@ const DischargeAgentPage: React.FC<{ role: string }> = ({ role }) => {
   /** Bumps when a plan is chosen (or arrives from another screen), to bring its panel into view and focus it. */
   const [focusTick, setFocusTick] = useState(() => (selectedPlanId ? 1 : 0));
   const tabsId = useId();
-  const tabRefs = useRef<Partial<Record<Tab, HTMLButtonElement | null>>>({});
   const panelRef = useRef<HTMLElement>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
 
@@ -126,49 +129,56 @@ const DischargeAgentPage: React.FC<{ role: string }> = ({ role }) => {
       // Not remembered; the tabs still work.
     }
   };
-  const onTabKey = (e: React.KeyboardEvent, index: number) => {
-    const step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
-    const to = e.key === 'Home' ? 0 : e.key === 'End' ? TABS.length - 1 : step ? (index + step + TABS.length) % TABS.length : -1;
-    if (to < 0) return;
-    e.preventDefault();
-    setTab(TABS[to].id);
-    tabRefs.current[TABS[to].id]?.focus();
-  };
+  // Unsigned summaries and today's leavers: for the head figures, the tab counts and the overview's cards.
+  const [toSign, setToSign] = useState<DischargeSummaryRow[] | null>(null);
+  const [left, setLeft] = useState<DischargeLeftRow[] | null>(null);
+  useEffect(() => {
+    let alive = true;
+    dischargeService
+      .toSign()
+      .then((r) => alive && setToSign(r))
+      .catch(() => alive && setToSign((v) => v));
+    dischargeService
+      .leftToday()
+      .then((r) => alive && setLeft(r))
+      .catch(() => alive && setLeft((v) => v));
+    return () => {
+      alive = false;
+    };
+  }, [discharge.version]);
+  const cards = discharge.overview?.cards;
+  const tabs = TABS.map((t) => (t.id === 'summaries' ? { ...t, count: toSign?.length ?? 0 } : t.id === 'left' ? { ...t, count: left?.length ?? 0 } : t));
 
   return (
-    <div className="page-scroll-body bagent lab-screen">
-      <ScreenHeader
+    <div className="page-scroll-body bagent lab-screen" style={{ '--accent': 'var(--agent-discharge)' } as React.CSSProperties}>
+      <AgentHeader
         title="Discharge Agent"
+        icon={DoorOpen}
+        accent="var(--agent-discharge)"
         badge={<LivePill live={discharge.live} />}
         subtitle="Plans each discharge from the day of admission, runs the checklist after the doctor's order, drafts the summary for the doctor to sign and prints the gate pass."
+        aside={
+          cards && (
+            <div className="kpi-row">
+              <KpiTile icon={DoorOpen} tone="var(--green-emerald)" value={cards.ready.value ?? 0} label="Ready to leave" />
+              <KpiTile icon={ListChecks} tone="var(--flow-blue)" value={cards.clearing.value ?? 0} label="Clearing" tip="Ordered, with checklist lines still to do" />
+              <KpiTile icon={FilePenLine} tone="var(--orange-amber)" value={toSign ? toSign.length : '—'} label="Summaries to sign" />
+              <KpiTile icon={TimerReset} tone="var(--agent-lab)" value={cards.orderToLeaving.value ?? '—'} unit="min" label="Avg order to leaving" />
+            </div>
+          )
+        }
       />
 
-      <div className="page-tabs" role="tablist" aria-label="Discharge Agent views">
-        {TABS.map((t, i) => (
-          <button
-            key={t.id}
-            ref={(el) => {
-              tabRefs.current[t.id] = el;
-            }}
-            id={`${tabsId}-${t.id}`}
-            role="tab"
-            aria-selected={tab === t.id}
-            aria-controls={`${tabsId}-panel`}
-            tabIndex={tab === t.id ? 0 : -1}
-            className={`page-tab-btn${tab === t.id ? ' active' : ''}`}
-            onClick={() => setTab(t.id)}
-            onKeyDown={(e) => onTabKey(e, i)}
-          >
-            {t.label}
-          </button>
-        ))}
-      </div>
+      <AgentTabs<Tab> tabs={tabs} value={tab} onChange={(t) => setTab(t)} label="Discharge Agent views" idBase={tabsId} />
 
       <div id={`${tabsId}-panel`} role="tabpanel" aria-labelledby={`${tabsId}-${tab}`} className="bagent-panel">
         {tab === 'overview' ? (
           <DischargeOverview
             overview={discharge.overview}
+            toSign={toSign}
+            left={left}
             error={discharge.error}
+            live={discharge.live}
             lastEvent={discharge.lastEvent}
             version={discharge.eventVersion}
             role={role}
@@ -176,6 +186,7 @@ const DischargeAgentPage: React.FC<{ role: string }> = ({ role }) => {
             onChanged={discharge.reload}
             selectedPlanId={selectedPlanId}
             onSelect={select}
+            onTab={setTab}
             panelRef={panelRef}
             headingRef={headingRef}
           />

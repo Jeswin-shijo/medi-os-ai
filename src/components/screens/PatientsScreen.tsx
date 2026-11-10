@@ -112,7 +112,7 @@ const PopMenu: React.FC<{ items: MenuItem[]; align?: 'left' | 'right'; up?: bool
       [align]: 0,
       ...(up ? { bottom: 'calc(100% + 6px)' } : { top: 'calc(100% + 6px)' }),
       minWidth: 190,
-      background: '#ffffff',
+      background: 'var(--bg-card-raised)',
       border: '1px solid var(--border-color)',
       borderRadius: 'var(--radius-md)',
       boxShadow: 'var(--shadow-lg)',
@@ -149,7 +149,7 @@ const FilterBox: React.FC<{ label: string; value: string; options: string[]; onC
       padding: '5px 10px 0',
       border: '1px solid var(--border-color)',
       borderRadius: 'var(--radius-sm)',
-      background: '#ffffff',
+      background: 'var(--bg-input)',
       display: 'flex',
       flexDirection: 'column',
       cursor: 'pointer',
@@ -189,7 +189,7 @@ const cellLine: React.CSSProperties = { fontSize: 12.5, lineHeight: '19px', colo
 const miniCard: React.CSSProperties = {
   border: '1px solid var(--border-color)',
   borderRadius: 'var(--radius-md)',
-  background: '#ffffff'
+  background: 'var(--bg-card)'
 };
 
 const sectionTitle: React.CSSProperties = { fontSize: 12.5, fontWeight: 600, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: 8 };
@@ -462,7 +462,7 @@ export const PatientsScreen: React.FC = () => {
         <div className="medios-card" style={{ padding: '14px 10px 10px', minWidth: 0, display: 'flex', flexDirection: 'column' }}>
           {/* Filter row */}
           <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 8, padding: '0 0 0 2px' }}>
-            <div style={{ position: 'relative', width: 222, flexShrink: 0, height: 40, display: 'flex', border: '1px solid var(--border-color)', borderRadius: 'var(--radius-sm)', background: '#ffffff' }}>
+            <div style={{ position: 'relative', width: 222, flexShrink: 0, height: 40, display: 'flex', border: '1px solid var(--border-color)', borderRadius: 'var(--radius-sm)', background: 'var(--bg-input)' }}>
               <input
                 type="text"
                 placeholder="Search by name, UHID, phone..."
@@ -493,7 +493,7 @@ export const PatientsScreen: React.FC = () => {
             <FilterBox label="Risk" value={riskFilter} options={['All', 'High', 'Medium', 'Low']} width={56} onChange={(val) => { setRiskFilter(val); setPage(1); }} />
             <button
               onClick={() => showToast('Advanced filters: blood group, insurance, age band — coming soon', 'info')}
-              style={{ width: 80, height: 46, flexShrink: 0, border: '1px solid var(--border-color)', borderRadius: 'var(--radius-sm)', background: '#ffffff', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 2, fontSize: 'var(--fs-xs)', color: 'var(--text-primary)' }}
+              style={{ width: 80, height: 46, flexShrink: 0, border: '1px solid var(--border-color)', borderRadius: 'var(--radius-sm)', background: 'var(--bg-card-raised)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 2, fontSize: 'var(--fs-xs)', color: 'var(--text-primary)' }}
             >
               <Funnel size={13} />
               <span>More Filters</span>
@@ -777,7 +777,7 @@ export const PatientsScreen: React.FC = () => {
                 {/* AI summary + vitals */}
                 <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 170px', gap: 8 }}>
                   <div style={{ ...miniCard, overflow: 'hidden' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '5px 8px 5px 8px', background: 'linear-gradient(90deg, var(--purple-light), #eef3fe)' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '5px 8px 5px 8px', background: 'linear-gradient(90deg, var(--purple-light), var(--blue-light))' }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 7, color: 'var(--purple-dark)', fontWeight: 600, fontSize: 12.5 }}>
                         <AiSparkle size={16} />
                         <span>AI Patient Summary</span>
@@ -844,7 +844,7 @@ export const PatientsScreen: React.FC = () => {
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
                     {activeMeds.slice(0, 3).map((m) => (
                       <div key={m.id} style={{ display: 'flex', alignItems: 'center', gap: 12, height: 26, padding: '0 12px 0 8px', border: '1px solid var(--border-subtle)', borderRadius: 'var(--radius-sm)' }}>
-                        <CircleCheck size={15} color="#ffffff" fill="var(--green-emerald)" strokeWidth={2.4} />
+                        <CircleCheck size={15} color="var(--ink-on-bright)" fill="var(--green-emerald)" strokeWidth={2.4} />
                         <span style={{ flex: 1, fontSize: 12.5, color: 'var(--text-primary)' }}>{m.medicine}</span>
                         <span style={{ fontSize: 'var(--fs-xs)', color: 'var(--text-muted)' }}>{m.frequency}</span>
                       </div>
