@@ -207,7 +207,11 @@ const Recorded: React.FC<{ c: CheckupDetail }> = ({ c }) => {
       <h4 className="er-section-title">Answers</h4>
       {c.emergency.length > 0 && (
         <p className="sup-emergency" role="note">
-          <Siren size={14} aria-hidden="true" /> Emergency answer: {c.emergency.join('; ')}. The patient was told to come to the ER.
+          <Siren size={14} aria-hidden="true" />{' '}
+          <span>
+            Emergency answer to: {c.emergency.map((k) => c.questions.find((q) => q.key === k)?.en ?? k).join(' / ')}
+            <span className="er-hint lab-block">The patient was told to come to the ER.</span>
+          </span>
         </p>
       )}
       <ul className="sup-answers">
@@ -314,7 +318,8 @@ const CallForm: React.FC<{ c: CheckupDetail; onResult(next: CheckupDetail): void
   const emergency = stop !== -1;
   const worrying = shown.map((q) => chosen(q)).filter((x): x is CheckupChoiceView => x?.level === 'worrying');
   const asks = answers.question === 'yes' && shown.some((q) => q.key === 'question');
-  const complete = shown.every((q) => !!chosen(q));
+  const missing = shown.filter((q) => !chosen(q));
+  const complete = missing.length === 0;
   const textOk = !asks || (questionText.trim().length > 0 && questionText.length <= QUESTION_MAX);
   const ready = !calling && complete && textOk;
   const followUp = c.followUp;
@@ -335,7 +340,12 @@ const CallForm: React.FC<{ c: CheckupDetail; onResult(next: CheckupDetail): void
     if (!ready) return;
     const body = Object.fromEntries(shown.map((q) => [q.key, answers[q.key]]));
     void run('save', () =>
-      supportService.submitCheckup(c.id, { group, answers: body, questionText: asks ? questionText.trim() : undefined, rating: rating ?? undefined })
+      supportService.submitCheckup(c.id, {
+        group,
+        answers: body,
+        questionText: asks ? questionText.trim() : undefined,
+        rating: emergency ? undefined : (rating ?? undefined)
+      })
     ).then((next) => next && onResult(next));
   };
 
@@ -438,27 +448,29 @@ const CallForm: React.FC<{ c: CheckupDetail; onResult(next: CheckupDetail): void
           )
         )}
 
-        <fieldset className="sup-q" disabled={calling || busy !== null}>
-          <legend>
-            <span className="sup-q-text">
-              {inLanguage(lang, 'How would you rate your stay, 1 to 5? (optional)', 'உங்கள் மருத்துவமனை அனுபவத்தை 1 முதல் 5 வரை மதிப்பிடுங்கள். (விருப்பம்)')}
-            </span>
-            {lang === 'ta' && <span className="er-sub lab-block">How would you rate your stay, 1 to 5? (optional)</span>}
-          </legend>
-          <div className="sup-choices">
-            {[1, 2, 3, 4, 5].map((n) => (
-              <label key={n} className={`sup-choice is-ok${rating === n ? ' is-on' : ''}`}>
-                <input type="radio" name={`${uid}-rating`} value={n} checked={rating === n} onChange={() => setRating(n)} />
-                <span>{n}</span>
-              </label>
-            ))}
-            {rating !== null && (
-              <button type="button" className="text-link" onClick={() => setRating(null)}>
-                Clear rating
-              </button>
-            )}
-          </div>
-        </fieldset>
+        {!emergency && (
+          <fieldset className="sup-q" disabled={calling || busy !== null}>
+            <legend>
+              <span className="sup-q-text">
+                {inLanguage(lang, 'How would you rate your stay, 1 to 5? (optional)', 'உங்கள் மருத்துவமனை அனுபவத்தை 1 முதல் 5 வரை மதிப்பிடுங்கள். (விருப்பம்)')}
+              </span>
+              {lang === 'ta' && <span className="er-sub lab-block">How would you rate your stay, 1 to 5? (optional)</span>}
+            </legend>
+            <div className="sup-choices">
+              {[1, 2, 3, 4, 5].map((n) => (
+                <label key={n} className={`sup-choice is-ok${rating === n ? ' is-on' : ''}`}>
+                  <input type="radio" name={`${uid}-rating`} value={n} checked={rating === n} onChange={() => setRating(n)} />
+                  <span>{n}</span>
+                </label>
+              ))}
+              {rating !== null && (
+                <button type="button" className="text-link" onClick={() => setRating(null)}>
+                  Clear rating
+                </button>
+              )}
+            </div>
+          </fieldset>
+        )}
 
         {error && (
           <p className="er-error" role="alert">
@@ -469,16 +481,24 @@ const CallForm: React.FC<{ c: CheckupDetail; onResult(next: CheckupDetail): void
           <button type="submit" className="btn-primary btn-sm" disabled={!ready || busy !== null}>
             <Save size={13} aria-hidden="true" /> {busy === 'save' ? 'Saving…' : 'Save the answers'}
           </button>
-          <button
-            type="button"
-            className="btn-secondary btn-sm"
-            disabled={calling || busy !== null}
-            onClick={() => void run('no-answer', () => supportService.checkupNoAnswer(c.id)).then((next) => next && onResult(next))}
-          >
-            <PhoneOff size={13} aria-hidden="true" /> {busy === 'no-answer' ? 'Saving…' : 'No answer'}
-          </button>
+          {!emergency && (
+            <button
+              type="button"
+              className="btn-secondary btn-sm"
+              disabled={calling || busy !== null}
+              onClick={() => void run('no-answer', () => supportService.checkupNoAnswer(c.id)).then((next) => next && onResult(next))}
+            >
+              <PhoneOff size={13} aria-hidden="true" /> {busy === 'no-answer' ? 'Saving…' : 'No answer'}
+            </button>
+          )}
         </div>
-        {!ready && !calling && !complete && <p className="er-hint">Choose an answer for every question shown to save.</p>}
+        {!ready && !calling && !complete && (
+          <p className="er-hint" role="status">
+            {missing.length === 1
+              ? `Answer "${inLanguage('en', missing[0].en, '')}" to save.`
+              : `Answer these to save: ${missing.map((q) => `"${q.en}"`).join('; ')}.`}
+          </p>
+        )}
       </section>
     </form>
   );

@@ -5955,6 +5955,7 @@ textarea.input-field.dis-signs { width: 100%; min-height: 110px; padding: 8px 10
 .sup-warn > svg { flex: 0 0 auto; margin-top: 2px; color: var(--orange-amber); }
 .sup-warn-text { font-weight: 600; color: var(--orange-amber); }
 .sup-answers { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.sup-answer .er-late { white-space: normal; display: inline; }
 .sup-answer { display: flex; flex-direction: column; gap: 1px; font-size: var(--fs-sm); overflow-wrap: anywhere; }
 /* Templates & FAQs */
 .sup-text-list { display: flex; flex-direction: column; gap: 12px; }
