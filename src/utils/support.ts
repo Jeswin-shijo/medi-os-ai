@@ -68,6 +68,10 @@ export const supportLinkCheckup = (link?: string | null): string | null => /^sup
 /** The longest question, note or resolution the API takes. */
 export const TEXT_MAX = 1000;
 
+/** True while a `{detail}` token is left in a text: it must never be copied, read out or filed as an answer. */
+export const hasPlaceholder = (text: string): boolean => /\{\w+\}/.test(text);
+export const PLACEHOLDER_REFUSAL = 'The answer still has a {detail} in it. Fill that detail in Settings, or write the answer out by hand.';
+
 /** In the backend's order (support-catalogue.ts). */
 export const TICKET_TYPES: SupportTicketType[] = [
   'appointment',

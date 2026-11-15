@@ -3,6 +3,7 @@ import { Check, Copy, Search } from 'lucide-react';
 import { settingsService, supportService } from '../../services';
 import { errorMessage } from '../../services/api';
 import type { SupportFaqView } from '../../types';
+import { hasPlaceholder } from '../../utils/support';
 
 /** A search settles for this long before the request goes out. */
 const SEARCH_MS = 300;
@@ -30,8 +31,8 @@ function loadFacts(): Promise<Facts> {
   }
   return factsLoad;
 }
-const fillFacts = (text: string, facts: Facts): string => text.replace(/\{(\w+)\}/g, (whole, key: string) => facts[key] || whole);
-const hasPlaceholder = (text: string): boolean => /\{\w+\}/.test(text);
+const fillFacts = (text: string, facts: Facts): string =>
+  text.replace(/\{(\w+)\}/g, (whole, key: string) => (Object.hasOwn(facts, key) && facts[key]) || whole);
 
 interface FaqSearchProps {
   /** When given, each answer offers "Use this answer" with the English text (the dialog's "Answered on the spot"). */
@@ -141,6 +142,7 @@ export const FaqSearch: React.FC<FaqSearchProps> = ({ onUse, label = 'Hospital f
               <strong className="sup-faq-title">{f.title}</strong>
               {(['en', 'ta'] as const).map((lang) => {
                 const text = fillFacts(lang === 'ta' ? f.ta : f.en, facts);
+                const blocked = hasPlaceholder(text);
                 if (!text) return null;
                 const key = `${f.topic}:${lang}`;
                 const name = lang === 'ta' ? 'Tamil' : 'English';
@@ -157,11 +159,17 @@ export const FaqSearch: React.FC<FaqSearchProps> = ({ onUse, label = 'Hospital f
                     <p className="er-note" lang={lang}>
                       {text}
                     </p>
-                    {hasPlaceholder(text) && <p className="er-hint">A hospital detail in this text is missing in Settings; check it before reading it out.</p>}
+                    {blocked && (
+                      <p className="er-hint">
+                        A hospital detail (such as the phone, address or visiting hours) is not filled in Settings, so this answer can&apos;t be copied or used
+                        yet.
+                      </p>
+                    )}
                     <div className="er-actions">
                       <button
                         type="button"
                         className="btn-secondary btn-sm"
+                        disabled={blocked}
                         onClick={() => void copy(key, text)}
                         aria-label={`Copy the ${name} answer for ${f.title}`}
                       >
@@ -172,6 +180,7 @@ export const FaqSearch: React.FC<FaqSearchProps> = ({ onUse, label = 'Hospital f
                         <button
                           type="button"
                           className="btn-secondary btn-sm"
+                          disabled={blocked}
                           onClick={() => onUse(text)}
                           aria-label={`Use the ${name} answer for ${f.title} as the answer given`}
                         >

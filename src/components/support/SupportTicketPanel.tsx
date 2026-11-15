@@ -5,7 +5,18 @@ import { errorMessage } from '../../services/api';
 import type { SupportTicketDetail, SupportTicketType } from '../../types';
 import { useNow } from '../../hooks/useNow';
 import { ago, realDayAndTime, timeLeft } from '../../utils/coordinator';
-import { CHANNEL_LABEL, PRIORITY_LABEL, TEXT_MAX, PRIORITY_TONE, SHOWN_TONE, SOURCE_LABEL, TICKET_TYPES, TICKET_TYPE_LABEL } from '../../utils/support';
+import {
+  CHANNEL_LABEL,
+  PRIORITY_LABEL,
+  TEXT_MAX,
+  PLACEHOLDER_REFUSAL,
+  hasPlaceholder,
+  PRIORITY_TONE,
+  SHOWN_TONE,
+  SOURCE_LABEL,
+  TICKET_TYPES,
+  TICKET_TYPE_LABEL
+} from '../../utils/support';
 import { Transcript } from '../common/callAgentUi';
 import { useErAction } from '../er/useErAction';
 import { FaqSearch } from './FaqSearch';
@@ -341,6 +352,10 @@ const TicketBody: React.FC<{ ticketId: string; version: number; onChanged(): voi
                 onSubmit={(e) => {
                   e.preventDefault();
                   if (!resolution.trim()) return;
+                  if (hasPlaceholder(resolution)) {
+                    setError(PLACEHOLDER_REFUSAL);
+                    return;
+                  }
                   void act('resolve', () => supportService.resolveTicket(t.id, resolution.trim())).then((ok) => ok && setResolution(''));
                 }}
               >

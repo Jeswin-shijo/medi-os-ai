@@ -1,9 +1,9 @@
-import React, { useId, useRef, useState } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 import { MessageSquarePlus } from 'lucide-react';
 import { useApp } from '../../context/appContextCore';
-import { supportService } from '../../services';
+import { patientService, supportService } from '../../services';
 import type { SupportChannel, SupportTicketDetail, SupportTicketType } from '../../types';
-import { TEXT_MAX, TICKET_TYPES, TICKET_TYPE_LABEL } from '../../utils/support';
+import { PLACEHOLDER_REFUSAL, hasPlaceholder, TEXT_MAX, TICKET_TYPES, TICKET_TYPE_LABEL } from '../../utils/support';
 import { useErAction } from '../er/useErAction';
 import { LabDialogShell } from '../lab/LabDialogShell';
 import { PatientPicker, type PatientLite } from '../scheduling/PatientPicker';
@@ -33,8 +33,8 @@ export const NewInquiryDialog: React.FC<NewInquiryDialogProps> = ({ patientId, o
     const p = patientId ? patients.find((x) => x.id === patientId) : undefined;
     return p ? { id: p.id, name: p.name, uhid: p.uhid } : null;
   });
-  const [callerName, setCallerName] = useState(() => patients.find((x) => x.id === patientId)?.name ?? '');
-  const [callerPhone, setCallerPhone] = useState(() => patients.find((x) => x.id === patientId)?.phone ?? '');
+  const [callerName, setCallerName] = useState('');
+  const [callerPhone, setCallerPhone] = useState('');
   const [contactNote, setContactNote] = useState<string | null>(null);
   const [how, setHow] = useState<SupportChannel>('desk');
   const [ticketType, setTicketType] = useState<SupportTicketType>('appointment');
@@ -46,12 +46,12 @@ export const NewInquiryDialog: React.FC<NewInquiryDialogProps> = ({ patientId, o
   const pick = useRef(0);
 
   /** The caller starts as the patient; when updates go to a family contact, as that person (name and number). */
-  const choose = (next: PatientLite | null) => {
+  const choose = (next: PatientLite | null, own?: { name: string; phone: string }) => {
     setPatient(next);
     const mine = ++pick.current;
     setContactNote(null);
     if (!next) return;
-    const full = patients.find((x) => x.id === next.id);
+    const full = own ?? patients.find((x) => x.id === next.id);
     setCallerName(full?.name ?? next.name);
     setCallerPhone(full?.phone ?? '');
     supportService
@@ -70,10 +70,33 @@ export const NewInquiryDialog: React.FC<NewInquiryDialogProps> = ({ patientId, o
       });
   };
 
+  // Opened on a patient (the Patients screen): the same prefill, with the patient fetched when the list does not hold them yet.
+  useEffect(() => {
+    if (!patientId) return;
+    const known = patients.find((x) => x.id === patientId);
+    if (known) {
+      choose({ id: known.id, name: known.name, uhid: known.uhid });
+      return;
+    }
+    let alive = true;
+    patientService
+      .getPatientById(patientId)
+      .then((p) => alive && choose({ id: p.id, name: p.name, uhid: p.uhid }, { name: p.name, phone: p.phone }))
+      .catch(() => {
+        // No patient: the picker stays open (not locked) and the caller types the name.
+      });
+    return () => {
+      alive = false;
+    };
+    // Once, for the patient the dialog opened on.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [patientId]);
+
   const nameOk = callerName.trim().length > 0;
   const questionOk = question.trim().length > 0;
   const resolutionOk = !onSpot || resolution.trim().length > 0;
-  const ready = nameOk && questionOk && resolutionOk;
+  const rawResolution = onSpot && hasPlaceholder(resolution);
+  const ready = nameOk && questionOk && resolutionOk && !rawResolution;
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -107,7 +130,7 @@ export const NewInquiryDialog: React.FC<NewInquiryDialogProps> = ({ patientId, o
       <form onSubmit={(e) => void submit(e)} noValidate>
         <div className="modal-body sup-new-grid">
           <div className="sup-new-form">
-            <PatientPicker patient={patient} onChange={choose} locked={!!patientId} label="Patient (optional)" />
+            <PatientPicker patient={patient} onChange={choose} locked={!!patientId && !!patient} label="Patient (optional)" />
             <p className="er-hint">Leave the patient out when the caller is not registered.</p>
             <div className="cols-2">
               <div>
@@ -205,6 +228,11 @@ export const NewInquiryDialog: React.FC<NewInquiryDialogProps> = ({ patientId, o
                 <span className="er-hint">
                   {resolution.length} / {TEXT_MAX}
                 </span>
+                {rawResolution && (
+                  <p className="er-error" role="alert">
+                    {PLACEHOLDER_REFUSAL}
+                  </p>
+                )}
               </div>
             )}
             {error && (

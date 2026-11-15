@@ -278,16 +278,18 @@ const TicketsTable: React.FC<TicketsTableProps> = ({ rows, error, onRetry, selec
                       </button>
                     </td>
                     <td>
-                      <span
-                        className="labov-who"
-                        data-tip={[r.patientName ? `${r.patientName} · ${r.patientUhid}` : '', r.question].filter(Boolean).join(' · ')}
-                      >
+                      <span className="labov-who" data-tip={r.question}>
                         <UserRound size={14} strokeWidth={2} aria-hidden="true" />
-                        <span>{r.patientName || r.callerName || 'Unknown caller'}</span>
+                        <span>{r.callerName || r.patientName || 'Unknown caller'}</span>
                       </span>
                       {r.callerPhone && (
                         <span className="er-sub lab-block">
                           <Phone size={10} aria-hidden="true" /> {r.callerPhone}
+                        </span>
+                      )}
+                      {r.patientName && r.patientName !== r.callerName && (
+                        <span className="er-sub lab-block">
+                          Patient: {r.patientName} · {r.patientUhid}
                         </span>
                       )}
                     </td>
