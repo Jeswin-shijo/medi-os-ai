@@ -316,6 +316,7 @@ export const CallAgentScreen: React.FC = () => {
                 <option value="confirmation">Confirmation</option>
                 <option value="booking">Booking</option>
                 <option value="inbound">Inbound</option>
+                <option value="checkup">Check-up</option>
               </select>
               <select className="form-select" aria-label="Outcome" style={{ height: 34, width: 160, fontSize: 'var(--fs-sm)' }} value={outcomeFilter} onChange={(e) => setOutcomeFilter(e.target.value as CallOutcome | '')}>
                 <option value="">All outcomes</option>

@@ -5966,3 +5966,21 @@ textarea.input-field.dis-signs { width: 100%; min-height: 110px; padding: 8px 10
 .sup-add { margin-bottom: 12px; }
 /* A header cell holds its screen-reader label, so the table's own scroll box clips it and the page never widens. */
 .sup-table th { position: relative; }
+
+/* ===== Patient Support: contact and consent (Patients, Add Patient, Fill in details) ===== */
+.modal-content-box.sup-contact-dialog { max-width: 620px; width: calc(100vw - 32px); }
+.sup-contact-line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-size: var(--fs-sm); color: var(--text-secondary); min-width: 0; }
+.sup-contact-text { flex: 1 1 200px; min-width: 0; color: var(--text-primary); }
+.sup-people { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.sup-person { display: grid; gap: 6px; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: 'n r' 'p x'; align-items: center; min-width: 0; }
+.sup-person > :nth-child(1) { grid-area: n; }
+.sup-person > :nth-child(2) { grid-area: r; }
+.sup-person > :nth-child(3) { grid-area: p; }
+.sup-person > :nth-child(4) { grid-area: x; justify-self: end; }
+@media (min-width: 560px) {
+  .sup-person { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1fr) auto; grid-template-areas: 'n r p x'; }
+}
+.sup-contact-fields { display: flex; flex-direction: column; gap: 8px; border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 10px 12px; margin: 0; min-width: 0; }
+.sup-contact-fields legend { padding: 0 6px; }
+.sup-contact-row { display: grid; gap: 8px; grid-template-columns: minmax(0, 1fr); min-width: 0; }
+@media (min-width: 560px) { .sup-contact-row { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1fr); } }

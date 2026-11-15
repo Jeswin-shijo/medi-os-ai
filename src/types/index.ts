@@ -666,7 +666,7 @@ export interface CallAgentSettings {
 }
 
 /** confirmation and booking calls go out; inbound ones are patients phoning the hospital. */
-export type CallPurpose = 'confirmation' | 'booking' | 'inbound';
+export type CallPurpose = 'confirmation' | 'booking' | 'inbound' | 'checkup';
 export type CallStatus = 'scheduled' | 'calling' | 'completed' | 'failed' | 'canceled';
 export type CallOutcome =
   | 'confirmed'

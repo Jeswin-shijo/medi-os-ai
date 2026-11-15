@@ -4,6 +4,8 @@ import type {
   CheckupState,
   CheckupTab,
   SupportChannel,
+  SupportContactInput,
+  SupportLanguage,
   SupportHoldReason,
   SupportOwner,
   SupportPriority,
@@ -280,3 +282,37 @@ export const TEMPLATE_GROUPS: { id: string; title: string; feeds: string; test(k
   { id: 'signs', title: 'Warning signs', feeds: 'Warning signs in the discharge pack', test: (k) => k.startsWith('signs:') },
   { id: 'emergency', title: 'Emergency line', feeds: 'The emergency line in a check-up call', test: (k) => k === 'emergency-line' }
 ];
+
+export const LANGUAGE_LABEL: Record<SupportLanguage, string> = { en: 'English', ta: 'Tamil' };
+export const CONSENT_MESSAGES_LABEL = 'Send updates about this patient by message';
+export const CONSENT_CALLS_LABEL = 'Allow the automatic check-up call after going home';
+export const MAX_CONTACTS = 5;
+
+/** What Add Patient and Fill in details ask for: a language, one family contact and the two consent ticks. */
+export interface SupportContactDraft {
+  language: SupportLanguage;
+  name: string;
+  relation: string;
+  phone: string;
+  /** Updates go to the family contact, not the patient. */
+  toContact: boolean;
+  messages: boolean;
+  calls: boolean;
+}
+export const EMPTY_CONTACT_DRAFT: SupportContactDraft = { language: 'en', name: '', relation: '', phone: '', toContact: false, messages: false, calls: false };
+
+const hasContactPerson = (d: SupportContactDraft): boolean => !!(d.name.trim() || d.relation.trim() || d.phone.trim());
+/** True when anything beyond the defaults was given: only then is the contact route called. */
+export const contactDraftTouched = (d: SupportContactDraft): boolean => d.language !== 'en' || hasContactPerson(d) || d.messages || d.calls;
+/** A family contact needs all three of name, relation and phone; none is fine. */
+export const contactDraftProblem = (d: SupportContactDraft): string | null =>
+  hasContactPerson(d) && !(d.name.trim() && d.relation.trim() && d.phone.trim()) ? 'A family contact needs a name, a relation and a phone number.' : null;
+/** The body for PUT /support/patients/:id/contact. A new contact chosen as the recipient is index 0. */
+export const contactDraftInput = (d: SupportContactDraft, via: 'desk' | 'ward'): SupportContactInput => ({
+  preferredLanguage: d.language,
+  ...(hasContactPerson(d) && { contacts: [{ name: d.name.trim(), relation: d.relation.trim(), phone: d.phone.trim() }], ...(d.toContact && { updatesToIndex: 0 }) }),
+  consent: { messages: d.messages, calls: d.calls },
+  via
+});
+/** Nurses record consent from the ward; everyone else from the desk. */
+export const contactVia = (role: string): 'desk' | 'ward' => (role === 'nurse' ? 'ward' : 'desk');

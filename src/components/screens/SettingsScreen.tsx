@@ -15,6 +15,7 @@ import { PharmacySettings } from '../pharmacy/PharmacySettings';
 import { SchedulingSettings } from '../scheduling/SchedulingSettings';
 import { RevenueSettings } from '../revenue/RevenueSettings';
 import { DischargeSettings } from '../discharge/DischargeSettings';
+import { SupportSettings } from '../support/SupportSettings';
 import {
   Settings as SettingsIcon,
   Building2,
@@ -65,6 +66,7 @@ import {
   LucideIcon,
   CalendarClock,
   CalendarCheck2,
+  HeartHandshake,
   IndianRupee
 } from 'lucide-react';
 import { cols } from '../../utils/layout';
@@ -86,6 +88,7 @@ type SettingsTab =
   | 'lab'
   | 'pharmacy'
   | 'discharge'
+  | 'patient-support'
   | 'scheduling'
   | 'revenue'
   | 'integrations'
@@ -109,6 +112,7 @@ const TABS: { id: SettingsTab; label: string; icon: LucideIcon }[] = [
   { id: 'lab', label: 'Lab', icon: FlaskConical },
   { id: 'pharmacy', label: 'Pharmacy', icon: Pill },
   { id: 'discharge', label: 'Discharge', icon: CalendarCheck2 },
+  { id: 'patient-support', label: 'Patient Support', icon: HeartHandshake },
   { id: 'scheduling', label: 'Scheduling', icon: CalendarClock },
   { id: 'revenue', label: 'Revenue', icon: IndianRupee },
   { id: 'integrations', label: 'Integrations', icon: Share2 },
@@ -202,7 +206,7 @@ export const SettingsScreen: React.FC = () => {
       // The call agent, token queue and Coordinator sections, and the two Bed Agent switches, are saved where
       // they are edited; never send back a stale copy of them.
       const { bedAutoAllocate: _autoAllocate, bedSuggestions: _suggestions, ...ai } = settings.ai;
-      const { coordinator: _coordinator, er: _er, lab: _lab, pharmacy: _pharmacy, scheduling: _scheduling, revenue: _revenue, discharge: _discharge, ...rest } = settings as SettingsState & { revenue?: unknown; coordinator?: unknown; er?: unknown; lab?: unknown; pharmacy?: unknown; scheduling?: unknown; discharge?: unknown };
+      const { coordinator: _coordinator, er: _er, lab: _lab, pharmacy: _pharmacy, scheduling: _scheduling, revenue: _revenue, discharge: _discharge, support: _support, ...rest } = settings as SettingsState & { revenue?: unknown; coordinator?: unknown; er?: unknown; lab?: unknown; pharmacy?: unknown; scheduling?: unknown; discharge?: unknown; support?: unknown };
       const saved = await settingsService.saveSettings({ ...rest, ai, callAgent: undefined, queue: undefined });
       setSettings(saved);
       setSessionTimeout(saved.security.sessionTimeout);
@@ -313,13 +317,13 @@ export const SettingsScreen: React.FC = () => {
       <ScreenHeader
         title="Settings"
         subtitle="Manage your account, hospital settings, AI preferences and system configurations"
-        actions={activeTab === 'coordinator' || activeTab === 'er' || activeTab === 'lab' || activeTab === 'pharmacy' || activeTab === 'scheduling' || activeTab === 'revenue' || activeTab === 'discharge' ? undefined : activeTab === 'general' || activeTab === 'departments' || activeTab === 'reception' ? (savedBadge || undefined) : <>{savedBadge}{saveButton}</>}
+        actions={activeTab === 'coordinator' || activeTab === 'er' || activeTab === 'lab' || activeTab === 'pharmacy' || activeTab === 'scheduling' || activeTab === 'revenue' || activeTab === 'discharge' || activeTab === 'patient-support' ? undefined : activeTab === 'general' || activeTab === 'departments' || activeTab === 'reception' ? (savedBadge || undefined) : <>{savedBadge}{saveButton}</>}
       />
 
       {/* Settings tabs */}
       <div className="medios-card" style={{ padding: 0, overflow: 'hidden', marginTop: -3 }}>
         <div className="page-tabs" style={{ gap: 2 }}>
-          {TABS.filter(tab => (tab.id !== 'coordinator' && tab.id !== 'er' && tab.id !== 'lab' && tab.id !== 'pharmacy' && tab.id !== 'scheduling' && tab.id !== 'revenue' && tab.id !== 'discharge') || user?.role === 'admin').map(tab => {
+          {TABS.filter(tab => (tab.id !== 'coordinator' && tab.id !== 'er' && tab.id !== 'lab' && tab.id !== 'pharmacy' && tab.id !== 'scheduling' && tab.id !== 'revenue' && tab.id !== 'discharge' && tab.id !== 'patient-support') || user?.role === 'admin').map(tab => {
             const Icon = tab.icon;
             const isActive = activeTab === tab.id;
             return (
@@ -878,6 +882,7 @@ export const SettingsScreen: React.FC = () => {
       {activeTab === 'scheduling' && user?.role === 'admin' && <SchedulingSettings />}
       {activeTab === 'revenue' && user?.role === 'admin' && <RevenueSettings />}
       {activeTab === 'discharge' && user?.role === 'admin' && <DischargeSettings />}
+      {activeTab === 'patient-support' && user?.role === 'admin' && <SupportSettings />}
 
       {/* ===================== INTEGRATIONS ===================== */}
       {activeTab === 'integrations' && (
@@ -888,15 +893,15 @@ export const SettingsScreen: React.FC = () => {
             {[
               { title: 'PACS / DICOM Imaging Server', status: 'Connected', sub: 'dcm4chee Server v5.24 • IP: 192.168.1.120' },
               { title: 'LIMS Lab Analyzer Interface', status: 'Connected', sub: 'Roche Cobas 6000 & Sysmex XN-1000 HL7 Stream' },
-              { title: 'WhatsApp Business API', status: 'Connected', sub: 'Automated prescription & reminder delivery' },
+              { title: 'WhatsApp Business API', status: 'Sample mode · not connected', sub: 'Automated prescription & reminder delivery' },
               { title: 'ABDM / ABHA Digital Mission', status: 'Connected', sub: 'National Health ID & M1/M2/M3 Milestones' },
-              { title: 'SMS Gateway (Twilio / Gupshup)', status: 'Connected', sub: 'High-priority OTP & appointment alerts' },
+              { title: 'SMS Gateway (Twilio / Gupshup)', status: 'Sample mode · not connected', sub: 'High-priority OTP & appointment alerts' },
               { title: 'Razorpay / Insurance TPA Portal', status: 'Configured', sub: 'Instant OPD payments and cashless TPA sync' }
             ].map(integ => (
               <div key={integ.title} style={BOX}>
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
                   <span style={{ fontWeight: 600, fontSize: 13, color: 'var(--text-primary)' }}>{integ.title}</span>
-                  <span className="badge-pill badge-green">{integ.status}</span>
+                  <span className={`badge-pill ${integ.status.startsWith('Sample') ? '' : 'badge-green'}`}>{integ.status}</span>
                 </div>
                 <p style={{ fontSize: 'var(--fs-sm)', color: 'var(--text-secondary)', marginBottom: 12 }}>{integ.sub}</p>
                 <button className="btn-secondary btn-sm" style={{ width: '100%' }} onClick={() => showToast(`Managing ${integ.title}`)}>
