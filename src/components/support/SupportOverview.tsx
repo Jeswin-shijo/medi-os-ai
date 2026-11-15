@@ -357,7 +357,11 @@ const TicketsTodayCard: React.FC<{ overview: OverviewData | null; version: numbe
               type="button"
               className={`chip-btn${c.id === 'escalated' ? ' er-chip is-red' : ''}${chip === c.id ? ' active' : ''}`}
               aria-pressed={chip === c.id}
-              onClick={() => setChip(c.id)}
+              onClick={() => {
+                // The last chip's error must not stay under the new one while it loads.
+                setFailed(null);
+                setChip(c.id);
+              }}
             >
               {c.label} ({c.count(counts)})
             </button>

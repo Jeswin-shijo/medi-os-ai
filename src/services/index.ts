@@ -923,7 +923,7 @@ export const dischargeService = {
 
 // Patient Support Agent: one method per route under /api/support (29). Every read is for admin, doctor, nurse and front
 // desk; pharmacist and lab get 403 on every route. A change to a ticket or a check-up answers with its detail, so the page
-// shows what the server now holds. Times are real time, except a check-up's leftAt and dueDay (clinic clock).
+// shows what the server now holds. Times are real time, except a check-up's leftAt, dueDay and nextTryAt (clinic clock).
 export const supportService = {
   // The page
   /** The cards, the queues, the workflow and the rule insights. */

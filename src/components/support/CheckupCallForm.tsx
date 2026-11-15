@@ -4,6 +4,8 @@ import { useApp } from '../../context/appContextCore';
 import { patientService, supportService } from '../../services';
 import { errorMessage } from '../../services/api';
 import type { CheckupChoiceView, CheckupDetail, SupportCareGroup } from '../../types';
+import { dayAndTime } from '../../utils/beds';
+import { displayDay } from '../../utils/clinicDate';
 import { realDayAndTime } from '../../utils/coordinator';
 import {
   CARDIAC_EXTRA_QUESTIONS,
@@ -132,7 +134,9 @@ const CheckupContent: React.FC<{
 }> = ({ c, role, loadError, headingRef, onResult }) => {
   const phone = usePatientPhone(c.patientId);
   const phoneHref = phone ? `tel:${phone.replace(/[^+\d]/g, '')}` : null;
-  const editable = c.state === 'due' || c.state === 'calling';
+  // A patient who rings back after a missed call, or after the last try, can be recorded by a person.
+  const ringBack = (c.state === 'scheduled' && c.tries > 0) || c.state === 'not-reached';
+  const editable = c.state === 'due' || c.state === 'calling' || ringBack;
   const stateText = c.state === 'completed' && c.result ? (c.reviewed ? 'Reviewed' : CHECKUP_RESULT_LABEL[c.result]) : CHECKUP_STATE_LABEL[c.state];
   const tone = c.state === 'completed' && c.result ? (c.reviewed ? 'green' : RESULT_TONE[c.result]) : (STATE_TONE[c.state] ?? 'gray');
 
@@ -146,7 +150,7 @@ const CheckupContent: React.FC<{
           <span className={`status-pill sm ${tone}`}>{stateText}</span>
         </div>
         <p className="er-hint">
-          {c.patientUhid} · left {realDayAndTime(c.leftAt)} · {c.kind === 'against-advice' ? 'against advice' : 'went home'}
+          {c.patientUhid} · left {dayAndTime(c.leftAt)} · {c.kind === 'against-advice' ? 'against advice' : 'went home'}
         </p>
       </div>
 
@@ -167,14 +171,17 @@ const CheckupContent: React.FC<{
           )}
         </Field>
         <Field label="Language">{c.language === 'ta' ? 'Tamil' : 'English'}</Field>
-        <Field label="Due day">{c.dueDay}</Field>
+        <Field label="Due day">{displayDay(c.dueDay)}</Field>
         <Field label="Tries">
-          {c.tries} of 3{c.nextTryAt && c.state === 'due' && c.tries > 0 ? <span className="er-sub">Next try {realDayAndTime(c.nextTryAt)}</span> : null}
+          {c.tries} of 3
+          {c.nextTryAt && (c.state === 'due' || c.state === 'scheduled') && c.tries > 0 ? (
+            <span className="er-sub">Next try {dayAndTime(c.nextTryAt)}</span>
+          ) : null}
         </Field>
       </dl>
 
       {editable ? (
-        <CallForm key={c.id} c={c} onResult={onResult} />
+        <CallForm key={c.id} c={c} ringBack={ringBack} onResult={onResult} />
       ) : c.state === 'completed' ? (
         <>
           <Recorded c={c} />
@@ -184,14 +191,12 @@ const CheckupContent: React.FC<{
         <section className="er-section" aria-label="Status">
           <p className="er-hint">
             {c.state === 'scheduled'
-              ? `Coming up: this check-up is due on ${c.dueDay}. It cannot be called before then.`
-              : c.state === 'not-reached'
-                ? 'The patient did not answer after three tries, so this check-up is closed.'
-                : c.skipReason === 'deceased'
-                  ? 'Skipped: the patient has died.'
-                  : c.skipReason === 'do-not-contact'
-                    ? 'Skipped: the patient asked not to be contacted.'
-                    : 'Skipped: there is no usable phone number.'}
+              ? `Coming up: this check-up is due on ${displayDay(c.dueDay)}. It cannot be called before then.`
+              : c.skipReason === 'deceased'
+                ? 'Skipped: the patient has died.'
+                : c.skipReason === 'do-not-contact'
+                  ? 'Skipped: the patient asked not to be contacted.'
+                  : 'Skipped: there is no usable phone number.'}
           </p>
         </section>
       )}
@@ -300,7 +305,7 @@ function questionsFor(c: CheckupDetail, group: SupportCareGroup): CheckupQuestio
 }
 
 /** The form for a call made by hand. An emergency answer stops it: the emergency line, then Save. */
-const CallForm: React.FC<{ c: CheckupDetail; onResult(next: CheckupDetail): void }> = ({ c, onResult }) => {
+const CallForm: React.FC<{ c: CheckupDetail; ringBack: boolean; onResult(next: CheckupDetail): void }> = ({ c, ringBack, onResult }) => {
   const uid = useId();
   const { busy, error, run, setError } = useErAction();
   const [group, setGroup] = useState<SupportCareGroup>(c.group);
@@ -321,7 +326,8 @@ const CallForm: React.FC<{ c: CheckupDetail; onResult(next: CheckupDetail): void
   const missing = shown.filter((q) => !chosen(q));
   const complete = missing.length === 0;
   const textOk = !asks || (questionText.trim().length > 0 && questionText.length <= QUESTION_MAX);
-  const ready = !calling && complete && textOk;
+  // An emergency answer saves at once (R22): earlier questions left unanswered are sent as not asked.
+  const ready = !calling && (complete || emergency) && textOk;
   const followUp = c.followUp;
 
   const pick = (key: string, choice: string) => {
@@ -338,7 +344,7 @@ const CallForm: React.FC<{ c: CheckupDetail; onResult(next: CheckupDetail): void
   const save = (e: React.FormEvent) => {
     e.preventDefault();
     if (!ready) return;
-    const body = Object.fromEntries(shown.map((q) => [q.key, answers[q.key]]));
+    const body = Object.fromEntries(shown.filter((q) => chosen(q)).map((q) => [q.key, answers[q.key]]));
     void run('save', () =>
       supportService.submitCheckup(c.id, {
         group,
@@ -358,6 +364,12 @@ const CallForm: React.FC<{ c: CheckupDetail; onResult(next: CheckupDetail): void
         {calling && (
           <p className="sup-warn" role="status">
             <Phone size={14} aria-hidden="true" /> The agent is on this call now.
+          </p>
+        )}
+        {ringBack && (
+          <p className="er-hint" role="note">
+            {c.state === 'not-reached' ? 'Not reached after three tries.' : 'The last call was not answered.'} If the patient rang back, record their answers
+            now.
           </p>
         )}
         <p className="er-hint">
@@ -481,7 +493,7 @@ const CallForm: React.FC<{ c: CheckupDetail; onResult(next: CheckupDetail): void
           <button type="submit" className="btn-primary btn-sm" disabled={!ready || busy !== null}>
             <Save size={13} aria-hidden="true" /> {busy === 'save' ? 'Saving…' : 'Save the answers'}
           </button>
-          {!emergency && (
+          {!emergency && !ringBack && (
             <button
               type="button"
               className="btn-secondary btn-sm"
@@ -492,7 +504,7 @@ const CallForm: React.FC<{ c: CheckupDetail; onResult(next: CheckupDetail): void
             </button>
           )}
         </div>
-        {!ready && !calling && !complete && (
+        {!ready && !calling && !complete && !emergency && (
           <p className="er-hint" role="status">
             {missing.length === 1
               ? `Answer "${inLanguage('en', missing[0].en, '')}" to save.`

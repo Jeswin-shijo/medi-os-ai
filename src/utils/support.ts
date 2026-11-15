@@ -18,6 +18,7 @@ import type {
   SupportTrigger,
   SupportUpdateStatus
 } from '../types';
+import { indianMobile } from './er';
 
 // The same role sets as the API (support-roles.ts). Pharmacist and lab are in none: every /support route is 403 for them.
 /** The page and every read; tickets, contact and consent, check-up calls by hand and feedback. */
@@ -304,13 +305,26 @@ export const EMPTY_CONTACT_DRAFT: SupportContactDraft = { language: 'en', name: 
 const hasContactPerson = (d: SupportContactDraft): boolean => !!(d.name.trim() || d.relation.trim() || d.phone.trim());
 /** True when anything beyond the defaults was given: only then is the contact route called. */
 export const contactDraftTouched = (d: SupportContactDraft): boolean => d.language !== 'en' || hasContactPerson(d) || d.messages || d.calls;
-/** A family contact needs all three of name, relation and phone; none is fine. */
-export const contactDraftProblem = (d: SupportContactDraft): string | null =>
-  hasContactPerson(d) && !(d.name.trim() && d.relation.trim() && d.phone.trim()) ? 'A family contact needs a name, a relation and a phone number.' : null;
+/** The server's words for a family contact's phone that is not an Indian mobile number. */
+export const contactPhoneProblem = (name: string): string => `Enter a 10-digit mobile number for ${name.trim()}.`;
+/** A contact's phone as the server keeps it: the ten digits when it is a mobile number, else as typed (the server refuses it). */
+export const contactPhone = (phone: string): string => indianMobile(phone) ?? phone.trim();
+/**
+ * A family contact needs all three of name, relation and phone, and the phone must be a mobile number, checked here the
+ * way the server checks it so the patient is never saved without the contact; none is fine.
+ */
+export const contactDraftProblem = (d: SupportContactDraft): string | null => {
+  if (!hasContactPerson(d)) return null;
+  if (!(d.name.trim() && d.relation.trim() && d.phone.trim())) return 'A family contact needs a name, a relation and a phone number.';
+  return indianMobile(d.phone) ? null : contactPhoneProblem(d.name);
+};
 /** The body for PUT /support/patients/:id/contact. A new contact chosen as the recipient is index 0. */
 export const contactDraftInput = (d: SupportContactDraft, via: 'desk' | 'ward'): SupportContactInput => ({
   preferredLanguage: d.language,
-  ...(hasContactPerson(d) && { contacts: [{ name: d.name.trim(), relation: d.relation.trim(), phone: d.phone.trim() }], ...(d.toContact && { updatesToIndex: 0 }) }),
+  ...(hasContactPerson(d) && {
+    contacts: [{ name: d.name.trim(), relation: d.relation.trim(), phone: contactPhone(d.phone) }],
+    ...(d.toContact && { updatesToIndex: 0 })
+  }),
   consent: { messages: d.messages, calls: d.calls },
   via
 });

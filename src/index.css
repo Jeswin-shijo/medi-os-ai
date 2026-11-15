@@ -5910,6 +5910,8 @@ textarea.input-field.dis-signs { width: 100%; min-height: 110px; padding: 8px 10
 .modal-content-box.sup-dialog { max-width: 960px; width: calc(100vw - 32px); }
 .sup-new-grid { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); grid-template-areas: 'form' 'faq'; align-items: start; }
 .sup-new-form { grid-area: form; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+/* Two fields side by side (caller name and phone; the text editor's pairs) need a gutter between them. */
+.sup-new-form .cols-2, .sup-text-edit .cols-2, .sup-add .cols-2 { gap: 10px 12px; }
 .sup-new-faq { grid-area: faq; min-width: 0; padding-top: 12px; border-top: 1px solid var(--border-color); }
 @media (min-width: 861px) {
   .sup-new-grid { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); grid-template-areas: 'form faq'; }

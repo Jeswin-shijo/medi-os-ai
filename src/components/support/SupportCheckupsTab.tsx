@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { supportService } from '../../services';
 import { errorMessage } from '../../services/api';
 import type { CheckupRow, CheckupTab, SupportOverview } from '../../types';
+import { displayDay } from '../../utils/clinicDate';
 import { split, tableMin } from '../../utils/layout';
 import { CHECKUP_RESULT_LABEL, CHECKUP_STATE_LABEL, CHECKUP_TAB_LABEL, checkupTabOf } from '../../utils/support';
 import { RowTime } from '../agents/RowTime';
@@ -190,7 +191,7 @@ export const SupportCheckupsTab: React.FC<SupportCheckupsTabProps> = ({ role, ve
                           <span className="er-sub lab-block">{r.patientUhid}</span>
                         </td>
                         <td>
-                          {r.dueDay}
+                          {displayDay(r.dueDay)}
                           {r.tries > 0 && <span className="er-sub lab-block">Tried {r.tries}×</span>}
                           {r.state === 'completed' && r.at && <RowTime iso={r.at} className="er-sub" />}
                         </td>

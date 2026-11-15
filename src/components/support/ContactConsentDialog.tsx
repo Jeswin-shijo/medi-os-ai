@@ -3,7 +3,8 @@ import { Plus, Trash2, UserRoundCheck } from 'lucide-react';
 import { useApp } from '../../context/appContextCore';
 import { supportService } from '../../services';
 import type { SupportContactView, SupportLanguage } from '../../types';
-import { CONSENT_CALLS_LABEL, CONSENT_MESSAGES_LABEL, LANGUAGE_LABEL, MAX_CONTACTS, contactVia } from '../../utils/support';
+import { indianMobile } from '../../utils/er';
+import { CONSENT_CALLS_LABEL, CONSENT_MESSAGES_LABEL, LANGUAGE_LABEL, MAX_CONTACTS, contactPhone, contactPhoneProblem, contactVia } from '../../utils/support';
 import { useErAction } from '../er/useErAction';
 import { LabDialogShell } from '../lab/LabDialogShell';
 
@@ -59,15 +60,24 @@ export const ContactConsentDialog: React.FC<ContactConsentDialogProps> = ({ pati
   };
 
   const complete = people.every((p) => p.name.trim() && p.relation.trim() && p.phone.trim());
+  // Checked the way the server checks it, so a bad number is caught before anything is sent.
+  const badPhone = complete ? people.find((p) => !indianMobile(p.phone)) : undefined;
+  const stored = (p: Person) => contact.contacts.find((c) => c.id === p.id)?.phone;
   const recipient = to === 'self' ? undefined : people.find((p) => String(p.key) === to);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!complete) return;
+    if (!complete || badPhone) return;
     const saved = await run('save', () =>
       supportService.saveContact(patientId, {
         preferredLanguage: language,
-        contacts: people.map((p) => ({ ...(p.id && { id: p.id }), name: p.name.trim(), relation: p.relation.trim(), phone: p.phone.trim() })),
+        // A number left as the server holds it is sent unchanged; a new or edited one as its ten digits.
+        contacts: people.map((p) => ({
+          ...(p.id && { id: p.id }),
+          name: p.name.trim(),
+          relation: p.relation.trim(),
+          phone: p.phone === stored(p) ? p.phone : contactPhone(p.phone)
+        })),
         // An existing contact is named by id, a new one by its place in the list.
         ...(recipient?.id ? { updatesTo: recipient.id } : recipient ? { updatesToIndex: people.indexOf(recipient) } : { updatesTo: 'self' }),
         consent: { messages, calls },
@@ -135,6 +145,7 @@ export const ContactConsentDialog: React.FC<ContactConsentDialogProps> = ({ pati
               </div>
             ))}
             {!complete && <p className="er-field-error">Each contact needs a name, a relation and a phone number.</p>}
+            {badPhone && <p className="er-field-error">{contactPhoneProblem(badPhone.name)}</p>}
             <div>
               <button type="button" className="btn-secondary btn-sm" disabled={people.length >= MAX_CONTACTS} onClick={add}>
                 <Plus size={14} aria-hidden="true" /> Add a contact
@@ -170,7 +181,7 @@ export const ContactConsentDialog: React.FC<ContactConsentDialogProps> = ({ pati
           <button type="button" className="btn-secondary" onClick={onClose} disabled={busy !== null}>
             Cancel
           </button>
-          <button type="submit" className="btn-primary" disabled={!complete || busy !== null}>
+          <button type="submit" className="btn-primary" disabled={!complete || !!badPhone || busy !== null}>
             {busy ? 'Saving…' : 'Save'}
           </button>
         </div>
