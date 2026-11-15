@@ -40,6 +40,7 @@ import { canReadPharmacy } from '../../utils/pharmacy';
 import { canReadScheduling } from '../../utils/scheduling';
 import { canReadRevenue } from '../../utils/revenue';
 import { canReadDischarge } from '../../utils/discharge';
+import { canReadSupport } from '../../utils/support';
 import { canUseCallAgent } from '../../utils/callAgent';
 
 /** The bed pages, and the roles that cannot open them (as the API). */
@@ -59,7 +60,7 @@ const AGENT_NAV: { id: ScreenId; label: string; icon: LucideIcon; built: boolean
   { id: 'discharge-agent', label: 'Discharge Agent', icon: CalendarCheck2, built: true, accent: 'discharge' },
   { id: 'scheduling-agent', label: 'Scheduling Agent', icon: CalendarClock, built: true, accent: 'scheduling' },
   { id: 'revenue-agent', label: 'Revenue Agent', icon: IndianRupee, built: true, accent: 'revenue' },
-  { id: 'patient-support-agent', label: 'Patient Support Agent', icon: HeartHandshake, built: false, accent: 'support' }
+  { id: 'patient-support-agent', label: 'Patient Support Agent', icon: HeartHandshake, built: true, accent: 'support' }
 ];
 
 const GROUP_KEY = 'mediosAgentsGroupCollapsed';
@@ -112,7 +113,9 @@ export const Sidebar: React.FC<SidebarProps> = ({ open, onClose }) => {
             ? canReadRevenue(role)
             : a.id === 'discharge-agent'
               ? canReadDischarge(role)
-              : !NO_BED_ACCESS.includes(role)
+              : a.id === 'patient-support-agent'
+                ? canReadSupport(role)
+                : !NO_BED_ACCESS.includes(role)
   );
   const showAgents = agentItems.length > 0;
   const inSwarm = agentItems.some((a) => a.id === activeScreen);

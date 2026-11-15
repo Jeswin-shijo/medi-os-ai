@@ -1212,7 +1212,7 @@ export const AGENT_LIST: AgentInfo[] = [
     job: 'Talks to the patient and family: calls, messages, updates, reminders, check-up calls after going home',
     owns: 'Conversations with patient and family',
     neverDoes: 'Give medical advice outside scripts the doctors approved',
-    built: false
+    built: true
   }
 ];
 
@@ -3266,4 +3266,381 @@ export interface DischargeSummarySave {
   sections?: Record<string, string>;
   course?: string;
   seen: string;
+}
+
+// ===== Patient Support =====
+// The Patient Support Agent (/api/support). The backend's views, field for field (support-overview.service.ts,
+// support-tickets.service.ts, support-updates.service.ts, support-checkups.service.ts, support-feedback.service.ts,
+// support-texts.service.ts, support-facts.service.ts, support-catalogue.ts). Ticket, update, check-up call, feedback and
+// template times are real time; a check-up's `leftAt` and `dueDay` are the clinic clock.
+
+export type SupportTicketType =
+  'appointment' | 'billing' | 'reports' | 'admission' | 'discharge' | 'directions' | 'medicines' | 'clinical' | 'complaint' | 'other';
+/** Who answers a ticket: the front desk or a duty title. */
+export type SupportOwner = 'desk' | 'billing' | 'ward' | 'clinical' | 'relations';
+export type SupportTicketState = 'open' | 'in-progress' | 'waiting' | 'resolved';
+/** The status the page shows: Escalated while the current round is overdue and unanswered, else the state's label. */
+export type SupportShownStatus = 'Open' | 'In progress' | 'Waiting on caller' | 'Resolved' | 'Escalated';
+export type SupportPriority = 'urgent' | 'normal';
+export type SupportTicketSource = 'desk' | 'call-back' | 'call-unanswered' | 'emergency-call' | 'feedback';
+export type SupportChannel = 'desk' | 'phone';
+export type SupportTrigger =
+  | 'admitted'
+  | 'transferred'
+  | 'procedure-booked'
+  | 'procedure-reminder'
+  | 'procedure-done'
+  | 'estimate-ready'
+  | 'bill-final'
+  | 'discharge-pack'
+  | 'followup-booked'
+  | 'followup-reminder';
+export type SupportUpdateStatus = 'waiting' | 'held' | 'sample' | 'sent' | 'failed' | 'skipped';
+export type SupportSkipReason =
+  'no-consent' | 'no-phone' | 'do-not-contact' | 'deceased' | 'messaging-off' | 'trigger-off' | 'stale' | 'superseded' | 'dismissed';
+export type SupportHoldReason = 'missing-detail' | 'no-template' | 'auto-off';
+export type SupportLanguage = 'en' | 'ta';
+export type SupportCareGroup = 'general' | 'cardiac';
+export type CheckupState = 'scheduled' | 'due' | 'calling' | 'completed' | 'not-reached' | 'skipped';
+export type CheckupResult = 'fine' | 'needs-doctor' | 'sent-to-er';
+/** The Check-up Calls tab's lists: To do is `due` and `calling`; Done is fine, or reviewed. */
+export type CheckupTab = 'to-do' | 'needs-doctor' | 'sent-to-er' | 'done' | 'not-reached' | 'coming-up';
+export type SupportFeedbackAspect = 'communication' | 'staff' | 'waiting' | 'facilities';
+/** Good (4–5), Neutral (3), Poor (1–2). */
+export type SupportRatingBand = 'Good' | 'Neutral' | 'Poor';
+
+/** An Overview card: StatCardData, except that First response and Satisfaction are null while there is no data. */
+export type SupportCard = Omit<StatCardData, 'value'> & { value: number | null };
+export type SupportCardKey = 'open' | 'updatesToday' | 'firstResponse' | 'satisfaction' | 'escalated' | 'resolvedToday';
+
+/** A rule's suggestion; `action.tab` is a tab of the page (`tickets`, `updates`, `checkups`, `texts`) and `filter` its filter there. */
+export interface SupportInsight {
+  key: string;
+  tone: 'red' | 'amber' | 'blue' | 'violet';
+  title: string;
+  sub: string;
+  action: { label: string; tab: string; filter?: string };
+}
+
+/** A ticket row: the Overview's lists and the tickets list. The caller's phone is shown in full, because staff call back. */
+export interface SupportTicketRow {
+  id: string;
+  number: string;
+  /** The patient's id, when the ticket is about a known patient. */
+  patient: string | null;
+  patientUhid: string;
+  patientName: string;
+  case: string | null;
+  callerName: string;
+  callerPhone: string;
+  ticketType: SupportTicketType;
+  typeLabel: string;
+  owner: SupportOwner;
+  ownerLabel: string;
+  ladder: string;
+  priority: SupportPriority;
+  source: SupportTicketSource;
+  channel: SupportChannel;
+  question: string;
+  state: SupportTicketState;
+  shown: SupportShownStatus;
+  round: number;
+  /** When the current round must be answered (its clock's due time). */
+  dueAt: string;
+  escalatedAt: string | null;
+  roundAnsweredAt: string | null;
+  answeredAt: string | null;
+  firstResponseMinutes: number | null;
+  openedAt: string;
+  openedByName: string;
+  /** Answered at the desk on the spot: opened resolved, and left out of the first-response average. */
+  onTheSpot: boolean;
+  resolvedAt: string | null;
+  resolvedByName: string;
+  resolution: string;
+  providerCallId: string;
+  /** A call transcript is attached (shown in the detail). */
+  hasCall: boolean;
+}
+
+export interface SupportTicketDetail extends SupportTicketRow {
+  notes: { kind: string; text: string; by: string; byName: string; at: string }[];
+  transcript: { speaker: string; text: string }[];
+}
+
+/** A family update. `to` is masked for everyone but an admin. */
+export interface PatientUpdateView {
+  id: string;
+  patientId: string;
+  patientUhid: string;
+  patientName: string;
+  case: string | null;
+  trigger: SupportTrigger;
+  triggerLabel: string;
+  template: string;
+  language: SupportLanguage;
+  text: string;
+  to: string | null;
+  /** Who it goes to, such as "Son (Ravi)" or "Self". */
+  toLabel: string;
+  status: SupportUpdateStatus;
+  /** A skip or hold reason. */
+  reason: SupportSkipReason | SupportHoldReason | null;
+  /** Such as "No approved instructions for Coronary angiography". */
+  note: string | null;
+  /** When a waiting update goes (the end of quiet hours). */
+  sendAt: string | null;
+  sentAt: string | null;
+  /** What made it, such as "Ward A • Bed 20". */
+  sourceRef: string;
+  createdAt: string;
+}
+
+export interface CheckupRow {
+  id: string;
+  number: string;
+  patientId: string;
+  patientUhid: string;
+  patientName: string;
+  case: string | null;
+  /** The discharge's kind: `home` or `against-advice`. */
+  kind: string;
+  group: SupportCareGroup;
+  state: CheckupState;
+  result: CheckupResult | null;
+  skipReason: 'deceased' | 'do-not-contact' | 'no-phone' | null;
+  tries: number;
+  /** Clinic clock. */
+  leftAt: string;
+  /** YYYY-MM-DD, clinic clock. */
+  dueDay: string;
+  /** Clinic clock: shown, never counted down to. */
+  nextTryAt: string | null;
+  at: string | null;
+  reviewed: boolean;
+}
+
+export interface CheckupChoiceView {
+  key: string;
+  en: string;
+  ta: string;
+  /** In the check-up's language. */
+  text: string;
+  level: 'ok' | 'worrying' | 'emergency';
+  short: string | null;
+}
+
+export interface CheckupDetail extends CheckupRow {
+  language: SupportLanguage;
+  questions: { key: string; en: string; ta: string; text: string; choices: CheckupChoiceView[] }[];
+  /** To read out when the patient does not know it. */
+  followUp: { date: string; time: string; doctor: string } | null;
+  emergencyLine: { text: string; en: string };
+  /** Question key to choice key. */
+  answers: Record<string, string>;
+  questionText: string;
+  /** The short labels of the worrying and emergency answers. */
+  worrying: string[];
+  emergency: string[];
+  rating: number | null;
+  comment: string;
+  byName: string;
+  agentCall: string | null;
+  review: { at: string; byName: string; note: string } | null;
+}
+
+export interface SupportFeedbackView {
+  id: string;
+  patient: string | null;
+  patientUhid: string;
+  patientName: string;
+  case: string | null;
+  checkup: string | null;
+  source: 'call' | 'desk';
+  overall: number;
+  band: SupportRatingBand;
+  /** Desk feedback only, each 1–5. */
+  aspects: Partial<Record<SupportFeedbackAspect, number>>;
+  comment: string;
+  complaint: boolean;
+  /** The complaint ticket it opened. */
+  ticketId: string | null;
+  byName: string;
+  at: string;
+}
+
+export interface SupportTemplateView {
+  key: string;
+  /** The update it feeds; null for preparation instructions, warning signs and the emergency line. */
+  trigger: SupportTrigger | null;
+  en: string;
+  ta: string;
+  approved: boolean;
+  /** A Tamil speaker at St. Mary's has read the Tamil text. */
+  taChecked: boolean;
+  updatedByName: string;
+  updatedAt: string;
+}
+
+export interface SupportFaqView {
+  topic: string;
+  title: string;
+  keywords: string[];
+  en: string;
+  ta: string;
+  approved: boolean;
+  taChecked: boolean;
+  updatedByName: string;
+  updatedAt: string;
+}
+
+export interface SupportContactView {
+  patientId: string;
+  preferredLanguage: SupportLanguage;
+  contacts: { id: string; name: string; relation: string; phone: string }[];
+  /** The contact id updates go to, or "self". */
+  updatesTo: string;
+  consent: { messages: boolean; calls: boolean; recordedAt?: string; recordedByName?: string; via?: string };
+  phone: string;
+}
+
+/** Settings → Patient Support. Times are `HH:MM`, read as the server's local time of day. */
+export interface SupportConfig {
+  quietStart: string;
+  quietEnd: string;
+  staleHours: number;
+  eveningAt: string;
+  visitingHours: string;
+  workStart: string;
+  workEnd: string;
+  urgentMinutes: number;
+  normalHours: number;
+  checkupDay: number;
+  checkupFrom: string;
+  checkupTo: string;
+  ownerByType: Record<SupportTicketType, SupportOwner>;
+  triggers: Record<SupportTrigger, boolean>;
+}
+
+/** The day summary: written by the AI from counts only (`sample` when canned), or the rules' sentence when the AI is off. */
+export interface SupportText {
+  text: string;
+  sample: boolean;
+  source: 'ai' | 'rules';
+}
+
+export interface SupportOverview {
+  kpis: { openTickets: number; avgFirstResponseMin: number | null; satisfaction7d: number | null; escalated: number };
+  cards: Record<SupportCardKey, SupportCard>;
+  /** Unresolved tickets, urgent first, then the longest waiting (at most 12). */
+  queue: SupportTicketRow[];
+  /** Tickets opened today, newest first (at most 12); `todayCounts` counts them all. */
+  today: SupportTicketRow[];
+  todayCounts: { all: number; open: number; inProgress: number; waiting: number; resolved: number; escalated: number };
+  /** Every type, most asked first. */
+  byType: { type: SupportTicketType; count: number }[];
+  satisfaction: {
+    /** The 7-day average and how many ratings it has. */
+    average: number | null;
+    today: number | null;
+    count: number;
+    todayCount: number;
+    aspects: { key: SupportFeedbackAspect; label: string; average: number | null; count: number }[];
+  };
+  /** Today: questions by phone and at the desk, updates sent (or sample), check-up calls done. */
+  channels: { phone: number; desk: number; updates: number; checkups: number };
+  /** The workflow's live notes, today unless named otherwise (held and check-ups due are now). */
+  flow: { inquiries: number; updates: number; skipped: number; held: number; emergencies: number; handOns: number; checkupsDue: number; feedback: number };
+  checkups: { due: number; needsDoctor: number; sentToEr: number; comingUp: number };
+  /** Fixed rules, most pressing first (at most 5). */
+  insights: SupportInsight[];
+  recentFeedback: SupportFeedbackView[];
+}
+
+/** `GET /support/tickets`. `shown` is `escalated` or a state; `today` keeps the tickets opened today. */
+export interface SupportTicketQuery {
+  shown?: SupportTicketState | 'escalated';
+  state?: SupportTicketState;
+  ticketType?: SupportTicketType;
+  owner?: SupportOwner;
+  q?: string;
+  today?: boolean;
+  limit?: number;
+}
+
+/** `POST /support/tickets`: a ticket taken at the desk. */
+export interface SupportTicketInput {
+  patientId?: string;
+  callerName: string;
+  callerPhone?: string;
+  ticketType: SupportTicketType;
+  question: string;
+  urgent?: boolean;
+  /** Answered on the spot: the ticket is created resolved, with `resolution` as the answer given. */
+  onTheSpot?: boolean;
+  resolution?: string;
+  channel?: SupportChannel;
+}
+
+export interface SupportUpdateQuery {
+  status?: SupportUpdateStatus;
+  reason?: SupportSkipReason | SupportHoldReason;
+  trigger?: SupportTrigger;
+  patientId?: string;
+  limit?: number;
+}
+
+/** `POST /support/checkups/:id/answers`: a check-up call made by hand. */
+export interface CheckupAnswersInput {
+  group: SupportCareGroup;
+  answers: Record<string, string>;
+  questionText?: string;
+  rating?: number;
+  comment?: string;
+}
+
+export interface SupportFeedbackQuery {
+  days?: number;
+  complaintsOnly?: boolean;
+  limit?: number;
+}
+
+/** `POST /support/feedback`: a rating taken at the desk. */
+export interface SupportFeedbackInput {
+  patientId?: string;
+  checkupId?: string;
+  overall: number;
+  aspects?: Partial<Record<SupportFeedbackAspect, number>>;
+  comment?: string;
+  complaint?: boolean;
+}
+
+export interface SupportTemplatePatch {
+  en?: string;
+  ta?: string;
+  approved?: boolean;
+  taChecked?: boolean;
+}
+
+export interface SupportFaqPatch extends SupportTemplatePatch {
+  title?: string;
+  keywords?: string[];
+}
+
+export interface SupportFaqInput {
+  topic: string;
+  title: string;
+  keywords?: string[];
+  en: string;
+  ta?: string;
+}
+
+/** `PUT /support/patients/:patientId/contact`. `updatesTo` names a contact's id (or "self"); `updatesToIndex` a new one's place in `contacts`. */
+export interface SupportContactInput {
+  preferredLanguage?: SupportLanguage;
+  contacts?: { id?: string; name: string; relation: string; phone: string }[];
+  updatesTo?: string;
+  updatesToIndex?: number;
+  consent?: { messages: boolean; calls: boolean };
+  via?: 'desk' | 'ward';
 }

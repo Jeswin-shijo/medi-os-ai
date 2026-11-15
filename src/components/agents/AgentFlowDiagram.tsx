@@ -177,9 +177,14 @@ export const AgentFlowDiagram: React.FC<AgentFlowDiagramProps> = ({ hub, nodes, 
   const seg = links(l, nodes);
   const reduced = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const half = l.tile / 2;
-  // About 9 px a character at 16px bold; split at the last space when the name would touch the tile's edges.
+  // About 9 px a character at 16px bold; split at the last space when the name would touch the tile's edges. A name of
+  // three words whose first line still would not fit ("Patient Support Agent") goes on three smaller lines, a word each.
+  const room = l.hub.w - 14;
   const cut = hub.title.lastIndexOf(' ');
-  const hubName = hub.title.length * 9 > l.hub.w - 14 && cut > 0 ? [hub.title.slice(0, cut), hub.title.slice(cut + 1)] : [hub.title];
+  const halves = hub.title.length * 9 > room && cut > 0 ? [hub.title.slice(0, cut), hub.title.slice(cut + 1)] : [hub.title];
+  const words = hub.title.split(' ');
+  const small = words.length > 2 && halves.some((line) => line.length * 9 > room);
+  const hubName = small ? words : halves;
   const hubAccent = { '--accent': hub.accent } as React.CSSProperties;
 
   return (
@@ -255,9 +260,14 @@ export const AgentFlowDiagram: React.FC<AgentFlowDiagramProps> = ({ hub, nodes, 
                 {hub.title}
               </text>
             ) : (
-              <text x={l.hub.w / 2} y={l.compact ? 62 : 70} textAnchor="middle" className="af-hub-name">
+              <text
+                x={l.hub.w / 2}
+                y={small ? (l.compact ? 55 : 62) : l.compact ? 62 : 70}
+                textAnchor="middle"
+                className={`af-hub-name${small ? ' is-small' : ''}`}
+              >
                 {hubName.map((line, i) => (
-                  <tspan key={line} x={l.hub.w / 2} dy={i === 0 ? 0 : 17}>
+                  <tspan key={line} x={l.hub.w / 2} dy={i === 0 ? 0 : small ? (l.compact ? 14 : 16) : 17}>
                     {line}
                   </tspan>
                 ))}

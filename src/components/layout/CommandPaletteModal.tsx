@@ -44,6 +44,7 @@ import { canReadPharmacy } from '../../utils/pharmacy';
 import { canReadScheduling } from '../../utils/scheduling';
 import { canReadRevenue } from '../../utils/revenue';
 import { canReadDischarge } from '../../utils/discharge';
+import { canReadSupport } from '../../utils/support';
 import { canUseCallAgent } from '../../utils/callAgent';
 
 interface ModuleItem {
@@ -69,7 +70,7 @@ const MODULES: ModuleItem[] = [
   { id: 'discharge-agent', label: 'Discharge Agent', hint: 'Checklists, summaries & gate passes', icon: CalendarCheck2 },
   { id: 'scheduling-agent', label: 'Scheduling Agent', hint: 'Appointments, procedures & roster', icon: CalendarClock },
   { id: 'revenue-agent', label: 'Revenue Agent', hint: 'Bills, deposits & payments', icon: CircleDollarSign },
-  { id: 'patient-support-agent', label: 'Patient Support Agent', hint: 'Not built yet', icon: HeartHandshake },
+  { id: 'patient-support-agent', label: 'Patient Support Agent', hint: 'Tickets, family updates & check-up calls', icon: HeartHandshake },
   { id: 'call-agent', label: 'AI Call Agent', hint: 'Confirmation & booking calls', icon: PhoneCall },
   { id: 'consultation', label: 'Consultation', hint: 'SOAP workspace', icon: UserRoundSearch },
   { id: 'emr', label: 'EMR / Clinical Notes', hint: 'Medical records', icon: FileAxis3d },
@@ -93,7 +94,7 @@ const MODULES: ModuleItem[] = [
 /** Pharmacists and lab staff have no access to the bed pages, the AI Call Agent or most AI Agents (Lab and Pharmacy use their own read checks) (as the sidebar and the API). */
 const AGENT_SCREENS: ScreenId[] = ['beds', 'bed-agent', 'agent-swarm', 'coordinator', 'er-agent', 'lab-agent', 'pharmacy-agent', 'discharge-agent', 'scheduling-agent', 'revenue-agent', 'patient-support-agent'];
 const hiddenFor = (id: ScreenId, role?: string) =>
-  id === 'billing' ? !canReadRevenue(role ?? '') : id === 'lab-agent' ? !canReadLab(role ?? '') : id === 'pharmacy-agent' ? !canReadPharmacy(role ?? '') : id === 'scheduling-agent' ? !canReadScheduling(role ?? '') : id === 'revenue-agent' ? !canReadRevenue(role ?? '') : id === 'discharge-agent' ? !canReadDischarge(role ?? '') : (AGENT_SCREENS.includes(id) && (role === 'pharmacist' || role === 'lab')) || (id === 'call-agent' && !canUseCallAgent(role));
+  id === 'billing' ? !canReadRevenue(role ?? '') : id === 'lab-agent' ? !canReadLab(role ?? '') : id === 'pharmacy-agent' ? !canReadPharmacy(role ?? '') : id === 'scheduling-agent' ? !canReadScheduling(role ?? '') : id === 'revenue-agent' ? !canReadRevenue(role ?? '') : id === 'discharge-agent' ? !canReadDischarge(role ?? '') : id === 'patient-support-agent' ? !canReadSupport(role ?? '') : (AGENT_SCREENS.includes(id) && (role === 'pharmacist' || role === 'lab')) || (id === 'call-agent' && !canUseCallAgent(role));
 
 type Entry =
   | { kind: 'ai' }

@@ -1,0 +1,197 @@
+import type {
+  CheckupResult,
+  CheckupState,
+  CheckupTab,
+  SupportChannel,
+  SupportHoldReason,
+  SupportOwner,
+  SupportPriority,
+  SupportRatingBand,
+  SupportShownStatus,
+  SupportSkipReason,
+  SupportTicketSource,
+  SupportTicketState,
+  SupportTicketType,
+  SupportTrigger,
+  SupportUpdateStatus
+} from '../types';
+
+// The same role sets as the API (support-roles.ts). Pharmacist and lab are in none: every /support route is 403 for them.
+/** The page and every read; tickets, contact and consent, check-up calls by hand and feedback. */
+export const SUP_READ = ['admin', 'doctor', 'nurse', 'staff'];
+/** Send now, or dismiss, a Held update. */
+export const SUP_SEND = ['admin', 'staff'];
+/** Mark a Needs doctor or Sent to ER check-up reviewed. */
+export const SUP_REVIEW = ['admin', 'doctor'];
+/** Templates & FAQs, Settings → Patient Support, and an update's full phone number. */
+export const SUP_ADMIN = ['admin'];
+
+export const canReadSupport = (role: string): boolean => SUP_READ.includes(role);
+export const canSendSupport = (role: string): boolean => SUP_SEND.includes(role);
+export const canReviewSupport = (role: string): boolean => SUP_REVIEW.includes(role);
+export const canAdminSupport = (role: string): boolean => SUP_ADMIN.includes(role);
+
+/** sessionStorage key for the Patient Support Agent's open tab. */
+export const SUPPORT_TAB_KEY = 'mediosSupportTab';
+/** sessionStorage key for the ticket the page should open once (set by "Open ticket" elsewhere). */
+export const SUPPORT_TICKET_KEY = 'mediosSupportTicket';
+/** sessionStorage key for the check-up call the page should open once (set by "Open check-up" elsewhere). */
+export const SUPPORT_CHECKUP_KEY = 'mediosSupportCheckup';
+
+/** Point the Patient Support Agent at Inquiries & Tickets, with one ticket open when its id is known. Storage that fails just opens the last tab. */
+export function stageSupportTicket(ticketId?: string | null): void {
+  try {
+    sessionStorage.setItem(SUPPORT_TAB_KEY, 'tickets');
+    if (ticketId) sessionStorage.setItem(SUPPORT_TICKET_KEY, ticketId);
+    else sessionStorage.removeItem(SUPPORT_TICKET_KEY);
+  } catch {
+    // The page opens on its last tab instead.
+  }
+}
+
+/** Point the Patient Support Agent at Check-up Calls, with one check-up open when its id is known. */
+export function stageSupportCheckup(checkupId?: string | null): void {
+  try {
+    sessionStorage.setItem(SUPPORT_TAB_KEY, 'checkups');
+    if (checkupId) sessionStorage.setItem(SUPPORT_CHECKUP_KEY, checkupId);
+    else sessionStorage.removeItem(SUPPORT_CHECKUP_KEY);
+  } catch {
+    // The page opens on its last tab instead.
+  }
+}
+
+/** The ticket a `support-ticket:<ticketId>:<round | urgent>` link names (an urgent alert or a clock escalation). */
+export const supportLinkTicket = (link?: string | null): string | null => /^support-ticket:([a-f\d]{24})(?::|$)/.exec(link ?? '')?.[1] ?? null;
+/** The check-up a `support-checkup:<checkupId>[:er | :doctor]` link names. */
+export const supportLinkCheckup = (link?: string | null): string | null => /^support-checkup:([a-f\d]{24})(?::|$)/.exec(link ?? '')?.[1] ?? null;
+
+/** In the backend's order (support-catalogue.ts). */
+export const TICKET_TYPES: SupportTicketType[] = [
+  'appointment',
+  'billing',
+  'reports',
+  'admission',
+  'discharge',
+  'directions',
+  'medicines',
+  'clinical',
+  'complaint',
+  'other'
+];
+export const TICKET_TYPE_LABEL: Record<SupportTicketType, string> = {
+  appointment: 'Appointment',
+  billing: 'Billing',
+  reports: 'Reports',
+  admission: 'Admission & ward',
+  discharge: 'Discharge',
+  directions: 'Directions & visiting',
+  medicines: 'Medicines',
+  clinical: 'Clinical',
+  complaint: 'Complaint',
+  other: 'Other'
+};
+
+export const OWNER_LABEL: Record<SupportOwner, string> = {
+  desk: 'Front desk',
+  billing: 'Billing in charge',
+  ward: 'Ward nurse in charge',
+  clinical: 'Duty doctor',
+  relations: 'Patient relations officer'
+};
+
+export const TICKET_STATE_LABEL: Record<SupportTicketState, string> = {
+  open: 'Open',
+  'in-progress': 'In progress',
+  waiting: 'Waiting on caller',
+  resolved: 'Resolved'
+};
+/** The status-pill colour of a shown status. */
+export const SHOWN_TONE: Record<SupportShownStatus, string> = {
+  Open: 'gray',
+  'In progress': 'blue',
+  'Waiting on caller': 'orange',
+  Resolved: 'green',
+  Escalated: 'red'
+};
+
+export const PRIORITY_LABEL: Record<SupportPriority, string> = { urgent: 'Urgent', normal: 'Normal' };
+/** As the design's priority badges: Urgent rose (as High), Normal azure (as Medium). */
+export const PRIORITY_TONE: Record<SupportPriority, string> = { urgent: 'red', normal: 'blue' };
+
+export const CHANNEL_LABEL: Record<SupportChannel, string> = { phone: 'Phone', desk: 'Desk' };
+export const SOURCE_LABEL: Record<SupportTicketSource, string> = {
+  desk: 'Taken at the desk',
+  'call-back': 'Call-back request',
+  'call-unanswered': 'Call the agent could not answer',
+  'emergency-call': 'Emergency call',
+  feedback: 'Feedback'
+};
+
+export const TRIGGER_LABEL: Record<SupportTrigger, string> = {
+  admitted: 'Admitted',
+  transferred: 'Moved to another ward or bed',
+  'procedure-booked': 'Procedure booked',
+  'procedure-reminder': 'Procedure reminder',
+  'procedure-done': 'Procedure done',
+  'estimate-ready': 'Estimate ready',
+  'bill-final': 'Final bill ready',
+  'discharge-pack': 'Discharge pack',
+  'followup-booked': 'Follow-up booked',
+  'followup-reminder': 'Follow-up reminder'
+};
+
+/** A waiting update reads "Waiting for <time>" with its `sendAt`; a skipped one "Skipped: <reason>". */
+export const UPDATE_STATUS_LABEL: Record<SupportUpdateStatus, string> = {
+  waiting: 'Waiting',
+  held: 'Held',
+  sample: 'Sample · not sent',
+  sent: 'Sent',
+  failed: 'Failed',
+  skipped: 'Skipped'
+};
+export const UPDATE_STATUS_TONE: Record<SupportUpdateStatus, string> = {
+  waiting: 'blue',
+  held: 'orange',
+  sample: 'purple',
+  sent: 'green',
+  failed: 'red',
+  skipped: 'gray'
+};
+export const SKIP_REASON_LABEL: Record<SupportSkipReason, string> = {
+  'no-consent': 'No consent',
+  'no-phone': 'No phone number',
+  'do-not-contact': 'Do not contact',
+  deceased: 'Deceased',
+  'messaging-off': 'Messaging is off',
+  'trigger-off': 'Switched off',
+  stale: 'Too old',
+  superseded: 'No longer current',
+  dismissed: 'Dismissed'
+};
+export const HOLD_REASON_LABEL: Record<SupportHoldReason, string> = {
+  'missing-detail': 'A detail is missing',
+  'no-template': 'No approved text',
+  'auto-off': 'Automatic sending is off'
+};
+
+export const CHECKUP_TAB_LABEL: Record<CheckupTab, string> = {
+  'to-do': 'To do',
+  'needs-doctor': 'Needs doctor',
+  'sent-to-er': 'Sent to ER',
+  done: 'Done',
+  'not-reached': 'Not reached',
+  'coming-up': 'Coming up'
+};
+export const CHECKUP_STATE_LABEL: Record<CheckupState, string> = {
+  scheduled: 'Coming up',
+  due: 'To do',
+  calling: 'Calling',
+  completed: 'Completed',
+  'not-reached': 'Not reached',
+  skipped: 'Skipped'
+};
+export const CHECKUP_RESULT_LABEL: Record<CheckupResult, string> = { fine: 'Fine', 'needs-doctor': 'Needs doctor', 'sent-to-er': 'Sent to ER' };
+
+/** Good (4–5), Neutral (3), Poor (1–2); an average between takes the band below it reaches (3.5 is Neutral). */
+export const ratingBand = (n: number): SupportRatingBand => (n >= 4 ? 'Good' : n >= 3 ? 'Neutral' : 'Poor');
+export const BAND_TONE: Record<SupportRatingBand, string> = { Good: 'green', Neutral: 'orange', Poor: 'red' };

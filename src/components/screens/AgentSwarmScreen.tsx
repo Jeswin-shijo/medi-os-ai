@@ -12,6 +12,7 @@ import { canReadPharmacy } from '../../utils/pharmacy';
 import { canReadScheduling } from '../../utils/scheduling';
 import { canReadRevenue } from '../../utils/revenue';
 import { canReadDischarge } from '../../utils/discharge';
+import { canReadSupport } from '../../utils/support';
 import { AgentHeader } from '../agents/AgentHeader';
 import { KpiTile } from '../agents/KpiTile';
 import { AgentTile } from '../agents/AgentTile';
@@ -54,6 +55,8 @@ function canOpen(key: AgentKey, role: string): boolean {
       return canReadRevenue(role);
     case 'discharge':
       return canReadDischarge(role);
+    case 'patient-support':
+      return canReadSupport(role);
     default:
       return role !== 'pharmacist' && role !== 'lab';
   }

@@ -192,7 +192,32 @@ import {
   DischargeSummaryView,
   DischargeText,
   DischargeTickInput,
-  PharmacyLineInput
+  PharmacyLineInput,
+  CheckupAnswersInput,
+  CheckupDetail,
+  CheckupRow,
+  CheckupTab,
+  PatientUpdateView,
+  SupportConfig,
+  SupportContactInput,
+  SupportContactView,
+  SupportFaqInput,
+  SupportFaqPatch,
+  SupportFaqView,
+  SupportFeedbackInput,
+  SupportFeedbackQuery,
+  SupportFeedbackView,
+  SupportOverview,
+  SupportTemplatePatch,
+  SupportTemplateView,
+  SupportText,
+  SupportTicketDetail,
+  SupportTicketInput,
+  SupportTicketQuery,
+  SupportTicketRow,
+  SupportTicketState,
+  SupportTicketType,
+  SupportUpdateQuery
 } from '../types';
 import { api, refreshSession, session, SessionPayload } from './api';
 import { displayDate, displayTime } from '../utils/clinicDate';
@@ -894,4 +919,81 @@ export const dischargeService = {
   settings: () => api<DischargeConfig>('/discharge/settings'),
   /** Admin only. */
   saveSettings: (body: Partial<DischargeConfig>) => api<DischargeConfig>('/discharge/settings', { method: 'PUT', body })
+};
+
+// Patient Support Agent: one method per route under /api/support (29). Every read is for admin, doctor, nurse and front
+// desk; pharmacist and lab get 403 on every route. A change to a ticket or a check-up answers with its detail, so the page
+// shows what the server now holds. Times are real time, except a check-up's leftAt and dueDay (clinic clock).
+export const supportService = {
+  // The page
+  /** The cards, the queues, the workflow and the rule insights. */
+  overview: () => api<SupportOverview>('/support/overview'),
+  /** "Summarise today": the AI sees counts only. */
+  daySummary: () => api<SupportText>('/support/day-summary', POST),
+
+  // Tickets
+  /** Newest first. */
+  tickets: (q: SupportTicketQuery = {}) =>
+    api<SupportTicketRow[]>('/support/tickets', {
+      query: { shown: q.shown, state: q.state, ticketType: q.ticketType, owner: q.owner, q: q.q, today: q.today ? 'true' : undefined, limit: q.limit }
+    }),
+  /** With its notes and the call transcript. */
+  ticket: (id: string) => api<SupportTicketDetail>(`/support/tickets/${enc(id)}`),
+  /** A ticket taken at the desk (its source is always `desk`). */
+  openTicket: (body: SupportTicketInput) => api<SupportTicketRow>('/support/tickets', { method: 'POST', body }),
+  /** The first note of a round is its first response. */
+  addNote: (id: string, body: string) => api<SupportTicketDetail>(`/support/tickets/${enc(id)}/notes`, { method: 'POST', body: { body } }),
+  setTicketState: (id: string, state: SupportTicketState) => api<SupportTicketDetail>(`/support/tickets/${enc(id)}/state`, { method: 'POST', body: { state } }),
+  /** To the owner of another type: a new round with a fresh due time. */
+  handOn: (id: string, ticketType: SupportTicketType, note?: string) =>
+    api<SupportTicketDetail>(`/support/tickets/${enc(id)}/hand-on`, { method: 'POST', body: { ticketType, note } }),
+  resolveTicket: (id: string, resolution: string) => api<SupportTicketDetail>(`/support/tickets/${enc(id)}/resolve`, { method: 'POST', body: { resolution } }),
+
+  // Family updates
+  /** Newest first; `to` is masked unless the reader is an admin. */
+  updates: (q: SupportUpdateQuery = {}) =>
+    api<PatientUpdateView[]>('/support/updates', { query: { status: q.status, reason: q.reason, trigger: q.trigger, patientId: q.patientId, limit: q.limit } }),
+  /** Front desk or admin: an update held only by the automatic switch. */
+  sendUpdate: (id: string) => api<PatientUpdateView>(`/support/updates/${enc(id)}/send`, POST),
+  /** Front desk or admin: a held update. */
+  dismissUpdate: (id: string) => api<PatientUpdateView>(`/support/updates/${enc(id)}/dismiss`, POST),
+
+  // Check-up calls
+  checkups: (tab: CheckupTab = 'to-do') => api<CheckupRow[]>('/support/checkups', { query: { tab } }),
+  /** With its questions (in the patient's language) and answers. */
+  checkup: (id: string) => api<CheckupDetail>(`/support/checkups/${enc(id)}`),
+  /** The answers of a call made by hand. */
+  submitCheckup: (id: string, body: CheckupAnswersInput) => api<CheckupDetail>(`/support/checkups/${enc(id)}/answers`, { method: 'POST', body }),
+  checkupNoAnswer: (id: string) => api<CheckupDetail>(`/support/checkups/${enc(id)}/no-answer`, POST),
+  /** Doctor or admin: a Needs doctor or Sent to ER check-up. */
+  reviewCheckup: (id: string, note: string) => api<CheckupDetail>(`/support/checkups/${enc(id)}/review`, { method: 'POST', body: { note } }),
+
+  // Feedback
+  /** Newest first. */
+  feedback: (q: SupportFeedbackQuery = {}) =>
+    api<SupportFeedbackView[]>('/support/feedback', { query: { days: q.days, complaintsOnly: q.complaintsOnly ? 'true' : undefined, limit: q.limit } }),
+  /** A rating taken at the desk; 1 or 2, or the complaint tick, opens a complaint ticket. */
+  recordFeedback: (body: SupportFeedbackInput) => api<SupportFeedbackView>('/support/feedback', { method: 'POST', body }),
+
+  // Templates and hospital facts
+  templates: () => api<SupportTemplateView[]>('/support/templates'),
+  faqs: () => api<SupportFaqView[]>('/support/faqs'),
+  /** The approved facts that match the words. */
+  searchFaqs: (q: string) => api<SupportFaqView[]>('/support/faqs/search', { query: { q } }),
+  /** Admin only. */
+  saveTemplate: (key: string, body: SupportTemplatePatch) => api<SupportTemplateView>(`/support/templates/${enc(key)}`, { method: 'PUT', body }),
+  /** Admin only. */
+  saveFaq: (topic: string, body: SupportFaqPatch) => api<SupportFaqView>(`/support/faqs/${enc(topic)}`, { method: 'PUT', body }),
+  /** Admin only. */
+  addFaq: (body: SupportFaqInput) => api<SupportFaqView>('/support/faqs', { method: 'POST', body }),
+
+  // Contact and consent
+  contact: (patientId: string) => api<SupportContactView>(`/support/patients/${enc(patientId)}/contact`),
+  saveContact: (patientId: string, body: SupportContactInput) =>
+    api<SupportContactView>(`/support/patients/${enc(patientId)}/contact`, { method: 'PUT', body }),
+
+  // Settings
+  settings: () => api<SupportConfig>('/support/settings'),
+  /** Admin only: only the values sent change. */
+  saveSettings: (body: Partial<SupportConfig>) => api<SupportConfig>('/support/settings', { method: 'PUT', body })
 };

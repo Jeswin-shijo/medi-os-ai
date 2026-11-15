@@ -45,7 +45,20 @@ export function timeLeft(dueAt: string, now: number = Date.now()): { text: strin
 }
 
 const ACRONYMS = new Set(['er', 'ecg', 'ct', 'icu', 'hdu', 'upi']);
-const CLOCK_LABELS: Record<string, string> = { 'er-triage': 'Triage', 'er-doctor': 'Doctor review', 'revenue-final': 'Final bill prepared', 'revenue-topup': 'Top-up collected', 'revenue-refund': 'Refund paid', 'discharge-leave': 'Order to leaving', 'discharge-summary': 'Summary signed' };
+const CLOCK_LABELS: Record<string, string> = {
+  'er-triage': 'Triage',
+  'er-doctor': 'Doctor review',
+  'revenue-final': 'Final bill prepared',
+  'revenue-topup': 'Top-up collected',
+  'revenue-refund': 'Refund paid',
+  'discharge-leave': 'Order to leaving',
+  'discharge-summary': 'Summary signed',
+  'support-response': 'First response',
+  'support-response-billing': 'First response',
+  'support-response-ward': 'First response',
+  'support-response-clinical': 'First response',
+  'support-checkup-doctor': 'Doctor review'
+};
 /** The ER pathway steps' labels, for `er-step-<step>` clocks. */
 const ER_STEP_LABELS: Record<string, string> = {
   ecg: 'ECG done',
@@ -87,9 +100,10 @@ export function splitEscalation(text: string): { to: string | null; headline: st
   return { to: lead ? lead[1] : null, headline, ref: ref || null, detail: detail.length ? detail.join(' · ') : null };
 }
 
-/** The agent a record number belongs to: LR- lab request, MO- medicine order, CO- consult, BL-/RC-/RF- bills. */
+/** The agent a record number belongs to: LR- lab request, MO- medicine order, CO- consult, BL-/RC-/RF- bills, SP- ticket, CU- check-up call. */
 export function refAgent(ref: string | null): AgentKey | null {
   if (!ref) return null;
+  if (/^(SP|CU)-/.test(ref)) return 'patient-support';
   if (/^LR-/.test(ref)) return 'lab';
   if (/^MO-/.test(ref)) return 'pharmacy';
   if (/^(CO|PR|AP)-/.test(ref)) return 'scheduling';
@@ -99,9 +113,13 @@ export function refAgent(ref: string | null): AgentKey | null {
   return null;
 }
 
-/** The agent a clock or escalation ladder belongs to, from its key ("lab-tat", "pharmacy-query", "consult"). */
+/**
+ * The agent a clock or escalation ladder belongs to, from its key ("lab-tat", "pharmacy-query", "consult"). Patient
+ * Support's key has a hyphen of its own: its ladders are `patient-support` and `support-*`, its clocks `support-*`.
+ */
 export function keyAgent(key: string | null | undefined): AgentKey | null {
   if (!key) return null;
+  if (/^(patient-support|support)(?:[-.:]|$)/.test(key)) return 'patient-support';
   const head = key.split(/[-.:]/)[0];
   if (head === 'consult') return 'scheduling';
   return AGENT_LIST.some((a) => a.key === head) ? (head as AgentKey) : null;
@@ -123,6 +141,8 @@ function headlineAgent(headline: string): AgentKey | null {
   if (/^(consult|procedure)/.test(h)) return 'scheduling';
   if (/^(final bill|top-up|refund)/.test(h)) return 'revenue';
   if (/^(order to leaving|summary signed|discharge)/.test(h)) return 'discharge';
+  // "Doctor review overdue" stays the ER's: a check-up's escalation names its CU- number, which refAgent reads first.
+  if (/^(first response|ticket|check-up|family update)/.test(h)) return 'patient-support';
   return null;
 }
 
