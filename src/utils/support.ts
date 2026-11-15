@@ -1,4 +1,5 @@
 import type {
+  CheckupChoiceView,
   CheckupResult,
   CheckupState,
   CheckupTab,
@@ -202,3 +203,80 @@ export const CHECKUP_RESULT_LABEL: Record<CheckupResult, string> = { fine: 'Fine
 /** Good (4–5), Neutral (3), Poor (1–2); an average between takes the band below it reaches (3.5 is Neutral). */
 export const ratingBand = (n: number): SupportRatingBand => (n >= 4 ? 'Good' : n >= 3 ? 'Neutral' : 'Poor');
 export const BAND_TONE: Record<SupportRatingBand, string> = { Good: 'green', Neutral: 'orange', Poor: 'red' };
+
+/** Every skip and hold reason, for the updates filter (a status is chosen separately). */
+export const UPDATE_REASONS: (SupportSkipReason | SupportHoldReason)[] = [
+  'missing-detail',
+  'no-template',
+  'auto-off',
+  'no-consent',
+  'no-phone',
+  'do-not-contact',
+  'deceased',
+  'messaging-off',
+  'trigger-off',
+  'stale',
+  'superseded',
+  'dismissed'
+];
+export const UPDATE_REASON_LABEL: Record<SupportSkipReason | SupportHoldReason, string> = { ...SKIP_REASON_LABEL, ...HOLD_REASON_LABEL };
+export const TRIGGERS = Object.keys(TRIGGER_LABEL) as SupportTrigger[];
+
+/** A check-up question as the detail view sends it. */
+export interface CheckupQuestionView {
+  key: string;
+  en: string;
+  ta: string;
+  text: string;
+  choices: CheckupChoiceView[];
+}
+
+const yesNo = (shortNo: string, taShortNo: string): CheckupChoiceView[] => [
+  { key: 'yes', en: 'Yes', ta: 'ஆம்', text: '', level: 'ok', short: null },
+  { key: 'no', en: 'No, or not sure', ta: taShortNo, text: '', level: 'worrying', short: shortNo }
+];
+
+/**
+ * The two questions only the cardiac list asks (support-catalogue.ts). A check-up's detail carries only its own list, so a
+ * caller who switches a general check-up to the cardiac list gets these two added after "symptoms".
+ */
+export const CARDIAC_EXTRA_QUESTIONS: CheckupQuestionView[] = [
+  {
+    key: 'antiplatelets',
+    en: 'Are you taking both blood thinners every day?',
+    ta: 'இரண்டு ரத்தம் மெலிதாக்கும் மருந்துகளையும் தினமும் எடுத்துக்கொள்கிறீர்களா?',
+    text: '',
+    choices: yesNo('Not taking both blood thinners', 'இல்லை, அல்லது உறுதியாகத் தெரியவில்லை')
+  },
+  {
+    key: 'exertion',
+    en: 'Any chest pain or breathlessness when walking?',
+    ta: 'நடக்கும்போது நெஞ்சு வலி அல்லது மூச்சுத்திணறல் ஏதேனும் உள்ளதா?',
+    text: '',
+    choices: [
+      { key: 'no', en: 'No', ta: 'இல்லை', text: '', level: 'ok', short: null },
+      { key: 'walking', en: 'Yes, when walking', ta: 'ஆம், நடக்கும்போது', text: '', level: 'worrying', short: 'Chest pain on walking' },
+      { key: 'rest', en: 'Yes, even at rest', ta: 'ஆம், ஓய்விலும் உள்ளது', text: '', level: 'emergency', short: 'Chest pain at rest' }
+    ]
+  }
+];
+/** The questions only the cardiac list asks. */
+export const CARDIAC_ONLY_KEYS = CARDIAC_EXTRA_QUESTIONS.map((q) => q.key);
+
+/** Which check-up tab a check-up belongs to (the lists of GET /support/checkups). */
+export function checkupTabOf(c: { state: CheckupState; result: CheckupResult | null; reviewed: boolean }): CheckupTab {
+  if (c.state === 'scheduled') return 'coming-up';
+  if (c.state === 'due' || c.state === 'calling') return 'to-do';
+  if (c.state === 'not-reached') return 'not-reached';
+  if (c.state === 'completed' && !c.reviewed && c.result === 'needs-doctor') return 'needs-doctor';
+  if (c.state === 'completed' && !c.reviewed && c.result === 'sent-to-er') return 'sent-to-er';
+  return 'done';
+}
+
+/** The template groups of Templates & FAQs, in the order shown; a key belongs to the first group whose test it passes. */
+export const TEMPLATE_GROUPS: { id: string; title: string; feeds: string; test(key: string, trigger: SupportTrigger | null): boolean }[] = [
+  { id: 'updates', title: 'Family updates', feeds: '', test: (_k, trigger) => trigger !== null },
+  { id: 'prep', title: 'Preparation instructions', feeds: 'Preparation instructions in procedure updates', test: (k) => k.startsWith('prep:') },
+  { id: 'signs', title: 'Warning signs', feeds: 'Warning signs in the discharge pack', test: (k) => k.startsWith('signs:') },
+  { id: 'emergency', title: 'Emergency line', feeds: 'The emergency line in a check-up call', test: (k) => k === 'emergency-line' }
+];

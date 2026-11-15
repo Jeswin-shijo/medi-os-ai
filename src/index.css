@@ -5916,3 +5916,52 @@ textarea.input-field.dis-signs { width: 100%; min-height: 110px; padding: 8px 10
   .sup-new-faq { padding-top: 0; border-top: 0; padding-left: 16px; border-left: 1px solid var(--border-color); }
 }
 .sup-faq .rev-search { flex: 0 0 auto; }
+
+/* ===== Patient Support: Family Updates, Check-up Calls, Feedback, Templates & FAQs ===== */
+.sup-sample { margin: 0 0 10px; padding: 8px 10px; border-radius: var(--radius-sm); font-size: var(--fs-sm); background-color: color-mix(in srgb, var(--agent-support) 14%, var(--bg-card)); border: 1px solid color-mix(in srgb, var(--agent-support) 40%, var(--border-color)); color: var(--text-primary); }
+.sup-subfilters { margin-bottom: 10px; }
+.sup-static tbody tr { cursor: default; }
+.sup-table .er-select.sup-expander { display: inline-flex; align-items: center; gap: 4px; }
+.sup-row-actions { flex-wrap: wrap; }
+.sup-text-row td { white-space: normal; background-color: color-mix(in srgb, var(--agent-support) 7%, var(--bg-card)); }
+.sup-update-text { margin: 0 0 4px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.sup-comment { white-space: normal; overflow-wrap: anywhere; min-width: 160px; }
+.sup-fb-row td { vertical-align: top; }
+.sup-summary-body { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 24px; }
+.sup-summary-num { font-size: 28px; font-weight: 700; margin-right: 2px; }
+.sup-summary-body .status-pill { margin-left: 8px; }
+.sup-aspects { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: var(--fs-sm); }
+/* The call form: a fieldset per question, radio choices that wrap, an emergency box in red and a doctor note in amber. */
+.sup-call { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.sup-group { max-width: 220px; }
+.sup-q { margin: 0; padding: 10px; min-width: 0; border: 1px solid var(--border-color); border-radius: var(--radius-sm); display: flex; flex-direction: column; gap: 8px; }
+.sup-q legend { padding: 0 4px; font-size: var(--fs-sm); font-weight: 600; max-width: 100%; }
+.sup-q-text { overflow-wrap: anywhere; }
+.sup-choices { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; min-width: 0; }
+.sup-choice { display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; min-width: 0; max-width: 100%; border: 1px solid var(--border-color); border-radius: var(--radius-sm); font-size: var(--fs-sm); cursor: pointer; overflow-wrap: anywhere; }
+.sup-choice:has(input:focus-visible) { outline: 2px solid var(--blue-primary); outline-offset: 2px; }
+.sup-choice.is-on { background-color: color-mix(in srgb, var(--agent-support) 22%, var(--bg-card)); border-color: var(--agent-support); }
+.sup-choice.is-on.is-worrying { background-color: color-mix(in srgb, var(--orange-amber) 22%, var(--bg-card)); border-color: var(--orange-amber); }
+.sup-choice.is-on.is-emergency { background-color: color-mix(in srgb, var(--red-rose) 26%, var(--bg-card)); border-color: var(--red-rose); }
+.sup-q:disabled { opacity: 0.7; }
+.sup-readout { margin: 0; }
+.sup-qtext { display: flex; flex-direction: column; gap: 4px; }
+.sup-emergency { display: flex; gap: 10px; align-items: flex-start; margin: 0; padding: 12px; border-radius: var(--radius-sm); background-color: color-mix(in srgb, var(--red-rose) 20%, var(--bg-card)); border: 1px solid var(--red-rose); color: var(--text-primary); }
+.sup-emergency > svg { flex: 0 0 auto; color: var(--red-rose); margin-top: 2px; }
+.sup-emergency p { margin: 4px 0 0; }
+.sup-emergency-line { font-size: var(--fs-md, 15px); font-weight: 600; overflow-wrap: anywhere; }
+.sup-emergency-en { overflow-wrap: anywhere; }
+.sup-warn { display: flex; gap: 8px; align-items: flex-start; margin: 0; padding: 8px 10px; border-radius: var(--radius-sm); font-size: var(--fs-sm); background-color: color-mix(in srgb, var(--orange-amber) 18%, var(--bg-card)); border: 1px solid color-mix(in srgb, var(--orange-amber) 60%, var(--border-color)); color: var(--text-primary); }
+.sup-warn > svg { flex: 0 0 auto; margin-top: 2px; color: var(--orange-amber); }
+.sup-warn-text { font-weight: 600; color: var(--orange-amber); }
+.sup-answers { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.sup-answer { display: flex; flex-direction: column; gap: 1px; font-size: var(--fs-sm); overflow-wrap: anywhere; }
+/* Templates & FAQs */
+.sup-text-list { display: flex; flex-direction: column; gap: 12px; }
+.sup-text-edit { display: flex; flex-direction: column; gap: 8px; padding: 10px; border: 1px solid var(--border-color); border-radius: var(--radius-sm); background-color: var(--bg-hover); min-width: 0; }
+.sup-text-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; min-width: 0; }
+.sup-text-key { overflow-wrap: anywhere; }
+.sup-text-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+.sup-add { margin-bottom: 12px; }
+/* A header cell holds its screen-reader label, so the table's own scroll box clips it and the page never widens. */
+.sup-table th { position: relative; }

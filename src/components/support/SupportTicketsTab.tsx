@@ -172,10 +172,10 @@ export const SupportTicketsTab: React.FC<SupportTicketsTabProps> = ({ version, e
                 ))}
               </select>
               <div className="bagent-filters" role="group" aria-label="Opened">
-                <button type="button" className="chip-btn" aria-pressed={!today} onClick={() => setToday(false)}>
+                <button type="button" className={`chip-btn${!today ? ' active' : ''}`} aria-pressed={!today} onClick={() => setToday(false)}>
                   All
                 </button>
-                <button type="button" className="chip-btn" aria-pressed={today} onClick={() => setToday(true)}>
+                <button type="button" className={`chip-btn${today ? ' active' : ''}`} aria-pressed={today} onClick={() => setToday(true)}>
                   Today
                 </button>
               </div>

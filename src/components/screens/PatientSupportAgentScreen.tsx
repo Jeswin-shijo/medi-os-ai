@@ -9,7 +9,11 @@ import { AgentTabs, type AgentTab } from '../agents/AgentTabs';
 import { KpiTile } from '../agents/KpiTile';
 import { LivePill } from '../beds/LivePill';
 import { SupportOverview, type SupportTab } from '../support/SupportOverview';
+import { SupportCheckupsTab } from '../support/SupportCheckupsTab';
+import { SupportFeedbackTab } from '../support/SupportFeedbackTab';
+import { SupportTextsTab } from '../support/SupportTextsTab';
 import { SupportTicketsTab } from '../support/SupportTicketsTab';
+import { SupportUpdatesTab } from '../support/SupportUpdatesTab';
 
 type Tab = SupportTab;
 
@@ -71,7 +75,7 @@ const PatientSupportPage: React.FC<{ role: string }> = ({ role }) => {
   const [tab, setTabState] = useState<Tab>(() => readTab(tabs));
   const [focus, setFocus] = useState<TabFocus | null>(null);
   // Read once; Inquiries & Tickets and Check-up Calls open them.
-  const [stagedTicket] = useState<string | null>(() => readStaged(SUPPORT_TICKET_KEY));
+  const [stagedTicket, setStagedTicket] = useState<string | null>(() => readStaged(SUPPORT_TICKET_KEY));
   const [stagedCheckup] = useState<string | null>(() => readStaged(SUPPORT_CHECKUP_KEY));
   const tabsId = useId();
 
@@ -105,6 +109,11 @@ const PatientSupportPage: React.FC<{ role: string }> = ({ role }) => {
   const pickTab = (next: Tab) => {
     setFocus(null);
     setTab(next);
+  };
+  /** "Complaint" on a feedback row: that ticket, open on Inquiries & Tickets. */
+  const openTicket = (id: string) => {
+    setStagedTicket(id);
+    pickTab('tickets');
   };
   const filterFor = (t: Tab): string | null => (focus?.tab === t ? focus.filter : null);
 
@@ -190,25 +199,24 @@ const PatientSupportPage: React.FC<{ role: string }> = ({ role }) => {
             staged={stagedTicket}
           />
         ) : tab === 'updates' ? (
-          <NotReady label="Family Updates" filter={filterFor('updates')} />
+          <SupportUpdatesTab role={role} version={support.version} onChanged={support.reload} filter={filterFor('updates')} />
         ) : tab === 'checkups' ? (
-          <NotReady label="Check-up Calls" filter={filterFor('checkups')} staged={stagedCheckup} />
+          <SupportCheckupsTab
+            key={focus?.tab === 'checkups' ? focus.n : 0}
+            role={role}
+            version={support.version}
+            eventVersion={support.eventVersion}
+            onChanged={support.reload}
+            counts={o?.checkups ?? null}
+            filter={filterFor('checkups')}
+            staged={stagedCheckup}
+          />
         ) : tab === 'feedback' ? (
-          <NotReady label="Feedback & Complaints" />
+          <SupportFeedbackTab version={support.version} onChanged={support.reload} satisfaction={o?.satisfaction ?? null} onOpenTicket={openTicket} />
         ) : (
-          <NotReady label="Templates & FAQs" />
+          <SupportTextsTab version={support.version} onChanged={support.reload} />
         )}
       </div>
     </div>
   );
 };
-
-/**
- * Stands in for the tabs built next (Inquiries & Tickets, then the other four). It already takes what they will take:
- * the filter an insight opened the tab with, and the record staged by another screen.
- */
-const NotReady: React.FC<{ label: string; filter?: string | null; staged?: string | null }> = ({ label }) => (
-  <section className="medios-card" aria-label={label}>
-    <p className="data-empty">{label} is not ready yet. The Overview shows today&apos;s figures.</p>
-  </section>
-);
