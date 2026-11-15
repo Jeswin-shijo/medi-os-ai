@@ -12,10 +12,12 @@ interface PatientPickerProps {
   onChange(patient: PatientLite | null): void;
   /** Hides Change: the patient comes from the screen the dialog opened on. */
   locked?: boolean;
+  /** The label above the box; "Patient *" (required) by default. */
+  label?: string;
 }
 
 /** Search registered patients by name, UHID or phone; the chosen one shows with a Change link. */
-export const PatientPicker: React.FC<PatientPickerProps> = ({ patient, onChange, locked }) => {
+export const PatientPicker: React.FC<PatientPickerProps> = ({ patient, onChange, locked, label = 'Patient *' }) => {
   const { patients } = useApp();
   const uid = useId();
   const [query, setQuery] = useState('');
@@ -27,7 +29,7 @@ export const PatientPicker: React.FC<PatientPickerProps> = ({ patient, onChange,
   return (
     <div>
       <label className="form-label" htmlFor={`${uid}-patient`}>
-        Patient *
+        {label}
       </label>
       {patient ? (
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>

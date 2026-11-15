@@ -3365,7 +3365,7 @@ export interface SupportTicketRow {
 
 export interface SupportTicketDetail extends SupportTicketRow {
   notes: { kind: string; text: string; by: string; byName: string; at: string }[];
-  transcript: { speaker: string; text: string }[];
+  transcript: { speaker: 'agent' | 'patient'; text: string }[];
 }
 
 /** A family update. `to` is masked for everyone but an admin. */

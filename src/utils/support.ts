@@ -65,6 +65,9 @@ export const supportLinkTicket = (link?: string | null): string | null => /^supp
 /** The check-up a `support-checkup:<checkupId>[:er | :doctor]` link names. */
 export const supportLinkCheckup = (link?: string | null): string | null => /^support-checkup:([a-f\d]{24})(?::|$)/.exec(link ?? '')?.[1] ?? null;
 
+/** The longest question, note or resolution the API takes. */
+export const TEXT_MAX = 1000;
+
 /** In the backend's order (support-catalogue.ts). */
 export const TICKET_TYPES: SupportTicketType[] = [
   'appointment',

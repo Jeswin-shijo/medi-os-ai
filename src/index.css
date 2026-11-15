@@ -5883,3 +5883,36 @@ textarea.input-field.dis-signs { width: 100%; min-height: 110px; padding: 8px 10
   h1, h2, h3, h4, .card-title, .card-title-group h3, .agent-head-text h1, .bstat-title, .bstat-number,
   .co-summary, .co-rule-label, .co-status-agent, .co-sla, .header-doctor-name, .brand-text-box h2 { color: #0f1a3d; }
 }
+
+/* ===== Patient Support: Inquiries & Tickets ===== */
+.sup-body { min-width: 0; }
+.sup-tickets { min-width: 0; }
+.sup-filters .rev-select { flex: 0 1 auto; }
+.sup-filters .bagent-filters { margin: 0; }
+.sup-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px 14px; margin: 0; min-width: 0; }
+.sup-field { min-width: 0; display: flex; flex-direction: column; gap: 2px; font-size: var(--fs-sm); overflow-wrap: anywhere; }
+.sup-field dt { margin: 0; }
+.sup-field dd { margin: 0; display: flex; flex-direction: column; gap: 2px; align-items: flex-start; }
+.sup-who { display: inline-flex; align-items: center; gap: 5px; font-weight: 600; }
+.sup-tel { display: inline-flex; align-items: center; gap: 4px; color: var(--accent, var(--blue-text)); text-decoration: underline; text-underline-offset: 2px; }
+.sup-tel:focus-visible { outline: 2px solid var(--blue-primary); outline-offset: 2px; border-radius: var(--radius-xs); }
+.sup-notes { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.sup-note { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border-radius: var(--radius-sm); background-color: color-mix(in srgb, var(--accent, var(--blue-primary)) 9%, var(--bg-card)); min-width: 0; }
+.sup-kind { text-transform: capitalize; }
+.sup-text { resize: vertical; min-height: 64px; }
+.sup-check { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: var(--fs-sm); cursor: pointer; }
+.sup-faq { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.sup-faq-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.sup-faq-item { display: flex; flex-direction: column; gap: 6px; padding: 10px; border: 1px solid var(--border-color); border-radius: var(--radius-sm); background-color: var(--bg-hover); min-width: 0; }
+.sup-faq-title { font-size: var(--fs-sm); }
+.sup-faq-text { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.sup-faq-lang { display: flex; align-items: center; gap: 6px; }
+.modal-content-box.sup-dialog { max-width: 960px; width: calc(100vw - 32px); }
+.sup-new-grid { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); grid-template-areas: 'form' 'faq'; align-items: start; }
+.sup-new-form { grid-area: form; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.sup-new-faq { grid-area: faq; min-width: 0; padding-top: 12px; border-top: 1px solid var(--border-color); }
+@media (min-width: 861px) {
+  .sup-new-grid { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); grid-template-areas: 'form faq'; }
+  .sup-new-faq { padding-top: 0; border-top: 0; padding-left: 16px; border-left: 1px solid var(--border-color); }
+}
+.sup-faq .rev-search { flex: 0 0 auto; }

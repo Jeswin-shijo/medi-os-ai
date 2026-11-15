@@ -9,6 +9,7 @@ import { AgentTabs, type AgentTab } from '../agents/AgentTabs';
 import { KpiTile } from '../agents/KpiTile';
 import { LivePill } from '../beds/LivePill';
 import { SupportOverview, type SupportTab } from '../support/SupportOverview';
+import { SupportTicketsTab } from '../support/SupportTicketsTab';
 
 type Tab = SupportTab;
 
@@ -180,7 +181,14 @@ const PatientSupportPage: React.FC<{ role: string }> = ({ role }) => {
             onTab={openTab}
           />
         ) : tab === 'tickets' ? (
-          <NotReady label="Inquiries & Tickets" filter={filterFor('tickets')} staged={stagedTicket} />
+          <SupportTicketsTab
+            key={focus?.tab === 'tickets' ? focus.n : 0}
+            version={support.version}
+            eventVersion={support.eventVersion}
+            onChanged={support.reload}
+            filter={filterFor('tickets')}
+            staged={stagedTicket}
+          />
         ) : tab === 'updates' ? (
           <NotReady label="Family Updates" filter={filterFor('updates')} />
         ) : tab === 'checkups' ? (
