@@ -378,7 +378,7 @@ export interface TimelineEvent {
   uhid: string;
   date: string;
   time: string;
-  category: 'Consultation' | 'Lab' | 'Imaging' | 'Prescription' | 'Vitals' | 'Emergency' | 'Admission' | 'Outpatient';
+  category: 'Consultation' | 'Lab' | 'Imaging' | 'Prescription' | 'Vitals' | 'Emergency' | 'Admission' | 'Outpatient' | 'Communication';
   title: string;
   subtitle: string;
   doctor: string;

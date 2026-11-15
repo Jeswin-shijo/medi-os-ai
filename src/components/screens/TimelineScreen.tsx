@@ -27,15 +27,18 @@ import {
   Clock,
   UserRound,
   Building2,
+  MessageCircle,
+  Circle,
   CircleCheck,
   CircleAlert,
   X,
   type LucideIcon
 } from 'lucide-react';
 import { split } from '../../utils/layout';
+import { canReadSupport } from '../../utils/support';
 
 type Category = TimelineEvent['category'];
-type Tone = 'blue' | 'orange' | 'purple' | 'cyan' | 'green' | 'red' | 'gray';
+type Tone = 'blue' | 'orange' | 'purple' | 'cyan' | 'green' | 'red' | 'gray' | 'pink';
 
 const TONES: Record<Tone, { fg: string; bg: string }> = {
   blue: { fg: 'var(--blue-text)', bg: 'var(--blue-light)' },
@@ -44,10 +47,13 @@ const TONES: Record<Tone, { fg: string; bg: string }> = {
   cyan: { fg: 'var(--cyan-lab)', bg: 'var(--cyan-light)' },
   green: { fg: 'var(--green-dark)', bg: 'var(--green-light)' },
   red: { fg: 'var(--red-dark)', bg: 'var(--red-light)' },
-  gray: { fg: 'var(--gray-pill-text)', bg: 'var(--gray-pill-bg)' }
+  gray: { fg: 'var(--gray-pill-text)', bg: 'var(--gray-pill-bg)' },
+  pink: { fg: 'var(--agent-support)', bg: 'color-mix(in srgb, var(--agent-support) 16%, transparent)' }
 };
 
-const CATEGORY_META: Record<Category, { icon: LucideIcon; tone: Tone; action?: { label: string; screen: ScreenId } }> = {
+type Meta = { icon: LucideIcon; tone: Tone; action?: { label: string; screen: ScreenId } };
+
+const CATEGORY_META: Record<Category, Meta> = {
   Consultation: { icon: UserRoundSearch, tone: 'blue', action: { label: 'Go to Consultation', screen: 'consultation' } },
   Lab: { icon: FlaskConical, tone: 'orange', action: { label: 'View Full Lab Report', screen: 'lab-reports' } },
   Imaging: { icon: ImagePlay, tone: 'purple', action: { label: 'View DICOM Images', screen: 'imaging' } },
@@ -55,8 +61,13 @@ const CATEGORY_META: Record<Category, { icon: LucideIcon; tone: Tone; action?: {
   Vitals: { icon: Activity, tone: 'green', action: { label: 'Open Vitals Dashboard', screen: 'vitals' } },
   Emergency: { icon: Siren, tone: 'red' },
   Admission: { icon: BedDouble, tone: 'gray' },
-  Outpatient: { icon: Stethoscope, tone: 'blue' }
+  Outpatient: { icon: Stethoscope, tone: 'blue' },
+  Communication: { icon: MessageCircle, tone: 'pink', action: { label: 'Go to Patient Support', screen: 'patient-support-agent' } }
 };
+
+/** For a category this screen does not know yet: never throws. */
+const FALLBACK_META: Meta = { icon: Circle, tone: 'gray' };
+const metaFor = (category: string): Meta => (CATEGORY_META as Record<string, Meta | undefined>)[category] ?? FALLBACK_META;
 
 const STATUS_PILL: Record<TimelineEvent['status'], string> = {
   Completed: 'completed',
@@ -73,7 +84,8 @@ const FILTERS: { label: string; category?: Category }[] = [
   { label: 'Prescriptions', category: 'Prescription' },
   { label: 'Vitals Checks', category: 'Vitals' },
   { label: 'Emergency', category: 'Emergency' },
-  { label: 'Outpatient', category: 'Outpatient' }
+  { label: 'Outpatient', category: 'Outpatient' },
+  { label: 'Communication', category: 'Communication' }
 ];
 
 const pillStyle = (tone: Tone): React.CSSProperties => ({ backgroundColor: TONES[tone].bg, color: TONES[tone].fg });
@@ -82,7 +94,8 @@ const pillStyle = (tone: Tone): React.CSSProperties => ({ backgroundColor: TONES
 const EXPANDED_BY_DEFAULT = 3;
 
 export const TimelineScreen: React.FC = () => {
-  const { activePatient, showToast, setActiveScreen } = useApp();
+  const { activePatient, showToast, setActiveScreen, user } = useApp();
+  const role = user?.role ?? '';
   const [selectedFilter, setSelectedFilter] = useState<string>('All Events');
   const [searchQuery, setSearchQuery] = useState('');
   /** Explicit open/closed choices; others follow EXPANDED_BY_DEFAULT. */
@@ -279,7 +292,7 @@ export const TimelineScreen: React.FC = () => {
               {filteredEvents.map((event, index) => {
                 const isExpanded = isExpandedAt(event.id, timelineEvents.indexOf(event));
                 const isLast = index === filteredEvents.length - 1;
-                const meta = CATEGORY_META[event.category];
+                const meta = metaFor(event.category);
                 const Icon = meta.icon;
                 const tone = TONES[meta.tone];
 
@@ -390,7 +403,7 @@ export const TimelineScreen: React.FC = () => {
                               )}
                           </div>
 
-                          {meta.action && (
+                          {meta.action && (meta.action.screen !== 'patient-support-agent' || canReadSupport(role)) && (
                             <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '8px' }}>
                               <button className="btn-outline-blue btn-sm" onClick={() => setActiveScreen(meta.action!.screen)}>
                                 {meta.action.label}
