@@ -1,5 +1,6 @@
 export type ScreenId =
   | 'dashboard'
+  | 'agent-swarm'
   | 'patients'
   | 'appointments'
   | 'queue'
@@ -44,7 +45,8 @@ export interface Patient {
   avatar?: string;
   bloodGroup: string;
   visitType: 'OPD' | 'IPD';
-  status: 'Today' | 'Admitted' | 'Follow-up' | 'Discharged';
+  /** Patient left gives Discharged, Body released Deceased, and Left without discharge itself (the Discharge Agent). */
+  status: 'Today' | 'Admitted' | 'Follow-up' | 'Discharged' | 'Deceased' | 'Left without discharge';
   department: string;
   lastVisit: string;
   nextAppointment?: string;
@@ -105,6 +107,10 @@ export interface Appointment {
   confirmedAt?: string;
   /** '' (front desk) or 'AI call'. */
   bookedVia?: string;
+  /** The doctor the appointment is with (set when booked through Scheduling). */
+  doctorId?: string;
+  doctorName?: string;
+  departmentCode?: string;
 }
 
 export type AppointmentConfirmation = 'Unconfirmed' | 'Confirmed' | 'Reschedule Requested' | 'Cancelled by Patient' | 'Unreachable';
@@ -372,7 +378,7 @@ export interface TimelineEvent {
   uhid: string;
   date: string;
   time: string;
-  category: 'Consultation' | 'Lab' | 'Imaging' | 'Prescription' | 'Vitals' | 'Emergency' | 'Admission' | 'Outpatient';
+  category: 'Consultation' | 'Lab' | 'Imaging' | 'Prescription' | 'Vitals' | 'Emergency' | 'Admission' | 'Outpatient' | 'Communication';
   title: string;
   subtitle: string;
   doctor: string;
@@ -515,6 +521,7 @@ export interface SettingsState {
   };
   callAgent: CallAgentSettings;
   queue: QueueSettings;
+  reception: ReceptionSettings;
 }
 
 /** A settings save: any sections, each with only the keys that change (the API merges them key by key). */
@@ -557,6 +564,12 @@ export interface QueueToken {
   createdAt: string;
   /** Place in line while waiting, else null. */
   position: number | null;
+  /** Set on tokens issued through a doctor's line. */
+  doctorId?: string;
+  doctorName?: string;
+  department?: string;
+  room?: string;
+  trackCode?: string;
 }
 
 export interface QueueBoard {
@@ -591,6 +604,13 @@ export interface PatientCard {
   linkedBy: string;
   lastUsedAt?: string;
   createdAt: string;
+  /** A patient has one active card; linking a new one replaces the older ones. */
+  status: 'active' | 'replaced';
+  /** When it was last linked; cards linked before this existed have none. */
+  linkedAt?: string;
+  /** When the counter tablet wrote the patient's details onto it. */
+  writtenAt?: string;
+  replacedAt?: string;
 }
 
 /** What a check-in kiosk shows after a tap: no UHID or full name. */
@@ -616,7 +636,7 @@ export interface QueueDisplaySnapshot {
   date: string;
   announce: boolean;
   nowServing: { label: string; counter: string; calledAt: string; recalls: number; name?: string }[];
-  upcoming: { label: string; priority: boolean; name?: string }[];
+  upcoming: { label: string; priority: boolean; room?: string; name?: string }[];
   waitingCount: number;
   serverTime: string;
 }
@@ -646,7 +666,7 @@ export interface CallAgentSettings {
 }
 
 /** confirmation and booking calls go out; inbound ones are patients phoning the hospital. */
-export type CallPurpose = 'confirmation' | 'booking' | 'inbound';
+export type CallPurpose = 'confirmation' | 'booking' | 'inbound' | 'checkup';
 export type CallStatus = 'scheduled' | 'calling' | 'completed' | 'failed' | 'canceled';
 export type CallOutcome =
   | 'confirmed'
@@ -768,7 +788,8 @@ export interface DashboardStats {
   consultations: { total: number; finalised: number };
   labReports: { total: number; pending: number };
   imaging: { total: number; pending: number };
-  billing: { revenue: number; invoices: number };
+  /** Null for doctor, nurse, pharmacist and lab: billing numbers are for admin and front desk. */
+  billing: { revenue: number; invoices: number } | null;
   schedule: { id: string; uhid: string; time: string; patientName: string; type: string; condition: string; status: Appointment['status'] }[];
   patientFlow: { label: string; count: number }[];
   consultationTypes: { label: string; count: number }[];
@@ -819,7 +840,16 @@ export interface BoardBed {
   /** Set on held beds: whether the viewer holds it. */
   heldByMe?: boolean;
   /** A sample inpatient has no patient record: `id` is ''. */
-  patient?: { id: string; name: string; uhid: string; admissionId: string; admittedAt: string; sample: boolean };
+  patient?: {
+    id: string;
+    name: string;
+    uhid: string;
+    admissionId: string;
+    admittedAt: string;
+    sample: boolean;
+    /** "Leaving soon": the stay's open discharge order. `plannedAt` is the planned leaving time (clinic clock), ISO; `ready` once every required line is done. Never on a sample. */
+    leaving?: { orderId: string; plannedAt: string; ready: boolean };
+  };
 }
 
 export interface BoardTotals {
@@ -994,6 +1024,15 @@ export interface BedRequestQuery {
   before?: string;
 }
 
+/** GET /beds/requests/:id/leaving-soon: a bed whose patient has a discharge order and that would suit the waiting request once free. */
+export interface LeavingSoonBed {
+  bedId: string;
+  bedLabel: string;
+  wardName: string;
+  /** The planned leaving time (clinic clock), ISO. */
+  plannedAt: string;
+}
+
 /** A live stream message: a request changed state. */
 export interface BedRequestEvent {
   id: string;
@@ -1041,10 +1080,12 @@ export interface DischargeItem {
   patientName: string;
   wardName: string;
   bedLabel: string;
-  /** ISO. */
+  /** ISO, clinic clock: a real stay's planned leaving time once ordered, else its plan's target. */
   dueAt: string;
   overdue: boolean;
   sample: boolean;
+  /** A discharge order is open: given, the patient not yet gone. */
+  ordered: boolean;
 }
 
 export interface Movement {
@@ -1147,7 +1188,7 @@ export const AGENT_LIST: AgentInfo[] = [
     job: 'Plans discharge from day one, runs the discharge checklist, drafts the summary for the doctor to sign',
     owns: 'The discharge plan',
     neverDoes: "Discharge anyone without a doctor's order",
-    built: false
+    built: true
   },
   {
     key: 'scheduling',
@@ -1155,15 +1196,15 @@ export const AGENT_LIST: AgentInfo[] = [
     job: 'Books procedures, consults, tests and follow-ups; manages cath lab and OPD slots and the duty roster; feeds the token queue',
     owns: 'Appointments, slots, roster',
     neverDoes: 'Book over a clinical priority',
-    built: false
+    built: true
   },
   {
     key: 'revenue',
     name: 'Revenue',
-    job: 'Estimates, insurance pre-authorisation, charge capture, running bill, final bill, payment, claim',
-    owns: 'The bill and the claim',
+    job: 'Charge capture, running bill, estimates, deposits, payments, final bill, refunds and the price list',
+    owns: 'The bill, payments and refunds',
     neverDoes: 'Hold up emergency care for money',
-    built: false
+    built: true
   },
   {
     key: 'patient-support',
@@ -1171,7 +1212,7 @@ export const AGENT_LIST: AgentInfo[] = [
     job: 'Talks to the patient and family: calls, messages, updates, reminders, check-up calls after going home',
     owns: 'Conversations with patient and family',
     neverDoes: 'Give medical advice outside scripts the doctors approved',
-    built: false
+    built: true
   }
 ];
 
@@ -1784,7 +1825,8 @@ export type PharmacyPriority = 'stat' | 'urgent' | 'routine';
 export type PharmacySetting = 'ER' | 'Ward' | 'OPD';
 export type PharmacyStore = 'main' | 'er';
 export type PharmacyLineStatus = 'to-check' | 'query' | 'approved' | 'issued' | 'stopped' | 'rejected' | 'cancelled';
-export type PharmacyFlagKind = 'allergy' | 'clash' | 'double' | 'dose' | 'kidney' | 'age' | 'list';
+/** `continues`: a take-home line for a medicine the patient already has on the ward (an `info` note, never a warning). */
+export type PharmacyFlagKind = 'allergy' | 'clash' | 'double' | 'dose' | 'kidney' | 'age' | 'list' | 'continues';
 export type PharmacyCardKey = 'ordersToday' | 'toCheck' | 'openQueries' | 'issuedToday' | 'lowStock';
 
 type PharmacyBy = { id: string; name: string };
@@ -1792,7 +1834,8 @@ type PharmacyBy = { id: string; name: string };
 export interface PharmacyFlag {
   key: string;
   kind: PharmacyFlagKind;
-  severity: 'red' | 'amber';
+  /** `info` is a note, never a warning: it never needs a confirm and never holds a line. */
+  severity: 'red' | 'amber' | 'info';
   text: string;
   confirmed: { by: string; reason: string; at: string } | null;
   reviewed: { by: string; at: string } | null;
@@ -1817,6 +1860,9 @@ export interface PharmacyLineView {
   setting: PharmacySetting;
   defaultStore: PharmacyStore;
   source: 'order' | 'prescription';
+  /** The line is on a take-home order (the Discharge Agent's); `plannedLeaveAt` (ISO, clinic clock) is set only then. */
+  takeHome: boolean;
+  plannedLeaveAt?: string;
   status: PharmacyLineStatus;
   medicine: string | null;
   medicineLabel: string;
@@ -1873,6 +1919,9 @@ export interface PharmacyOrderView {
   priority: PharmacyPriority;
   note: string;
   source: 'order' | 'prescription';
+  /** A take-home order (the Discharge Agent's); `plannedLeaveAt` (ISO, clinic clock) is set only then. */
+  takeHome: boolean;
+  plannedLeaveAt?: string;
   prescriptionId: string | null;
   orderedAt: string;
   lines: PharmacyLineView[];
@@ -2039,3 +2088,1559 @@ export interface PharmacyExplain {
 }
 
 export type PharmacyItemStatus = { lineId: string; status: string; red: number; amber: number; waitingForStock: boolean } | { status: 'not-sent' };
+
+// ---------------------------------------------------------------- reception kiosk and OPD (copied from the kiosk)
+
+export interface Department {
+  id: string;
+  /** kebab-case, e.g. "general-medicine"; fixed after creation. */
+  code: string;
+  name: string;
+  /** 1-3 characters of A-Z or 0-9. */
+  tokenPrefix: string;
+  /** A MaterialIcons name, shown on the kiosk. */
+  icon: string;
+  /** #RRGGBB */
+  color: string;
+  order: number;
+  active: boolean;
+}
+
+/** One OP session: the weekdays it runs on (0 = Sunday ... 6 = Saturday) and its hours ('HH:mm'). */
+export interface OpSession {
+  days: number[];
+  start: string;
+  end: string;
+}
+
+export type AvailabilityState = 'now' | 'busy' | 'later' | 'done' | 'off';
+
+export interface Availability {
+  state: AvailabilityState;
+  label: string;
+  bookable: boolean;
+  /** 'HH:mm', set when state is 'later'. */
+  startsAt?: string;
+}
+
+export interface OpDoctor {
+  id: string;
+  name: string;
+  qualifications: string;
+  departmentCode: string;
+  /** Whole rupees. */
+  fee: number;
+  room: string;
+  tokenPrefix: string;
+  sessions: OpSession[];
+  avgConsultMinutes: number;
+  active: boolean;
+  userId?: string;
+}
+
+// ---------------------------------------------------------------- Scheduling Agent (mirrors the backend views)
+
+export type SchedulingPriority = 'stat' | 'urgent' | 'routine';
+export type SchedulingShift = 'morning' | 'evening' | 'night' | 'on-call';
+export type SchedulingCardKey = 'appointmentsToday' | 'proceduresToday' | 'openConsults' | 'waitlist' | 'conflicts';
+export type SchedulingSeriesRange = '24h' | '7d';
+export type SchedulingConflictKind = 'doctor-overlap' | 'room-blocked' | 'leave' | 'running-late' | 'late-start' | 'roster-gap';
+export type SchedulingProcedureStatus = 'requested' | 'booked' | 'in-progress' | 'done' | 'cancelled' | 'cant-book';
+export type SchedulingConsultStatus = 'paged' | 'accepted' | 'seen' | 'cancelled';
+export type SchedulingWaitStatus = 'open' | 'resolved' | 'cancelled';
+export type SchedulingRoomKind = 'cath-lab' | 'ot' | 'procedure' | 'xray' | 'ct' | 'ultrasound';
+
+export interface SchedulingScheduleRow {
+  kind: 'opd' | 'procedure' | 'imaging' | 'consult';
+  /** ISO time on the clinic calendar. */
+  time: string;
+  label: string;
+  /** The patient's UHID, never a name. */
+  who: string;
+  status: string;
+  doctorOrRoom: string;
+}
+
+export interface SchedulingCalendarColumn {
+  /** A doctor id or a room key. */
+  key: string;
+  label: string;
+  kind: 'doctor' | 'room';
+}
+
+export interface SchedulingCalendarBlock {
+  column: string;
+  start: string;
+  end: string;
+  kind: 'opd' | 'procedure' | 'block';
+  label: string;
+  status: string;
+}
+
+export interface SchedulingRoomUse {
+  room: string;
+  bookedMin: number;
+  openMin: number;
+}
+
+export interface SchedulingConflict {
+  kind: SchedulingConflictKind;
+  ref: string;
+  /** Names a doctor, room, time or PR number; never a patient. */
+  text: string;
+  at: string;
+}
+
+export interface SchedulingOverview {
+  at: string;
+  day: string;
+  cards: Record<SchedulingCardKey, StatCardData>;
+  schedule: SchedulingScheduleRow[];
+  calendar: { columns: SchedulingCalendarColumn[]; blocks: SchedulingCalendarBlock[] };
+  roomUse: SchedulingRoomUse[];
+  conflicts: SchedulingConflict[];
+}
+
+export type SchedulingSeriesPoint = { at: string } & Record<SchedulingCardKey, number | null>;
+
+export interface SchedulingSummary {
+  text: string;
+  /** True for canned text: show the SAMPLE tag. */
+  sample: boolean;
+  source: 'ai' | 'rules';
+}
+
+export interface SchedulingCatalogue {
+  rooms: { key: string; name: string; kind: SchedulingRoomKind; open: string; close: string; turnover: number }[];
+  procedures: { key: string; name: string; roomKind: SchedulingRoomKind; minutes: number; team: Record<string, unknown>[]; preTests: string[]; contrast: boolean }[];
+  skills: { key: string; label: string }[];
+  shifts: { key: SchedulingShift; start: string; end: string }[];
+  priorities: SchedulingPriority[];
+  departments: { code: string; name: string }[];
+}
+
+export interface SchedulingLeave {
+  from: string;
+  to: string;
+  reason: string;
+}
+
+export interface SchedulingDoctor {
+  id: string;
+  name: string;
+  departmentCode: string;
+  room: string;
+  active: boolean;
+  userId: string | null;
+  slotMinutes: number;
+  leave: SchedulingLeave[];
+}
+
+export interface SchedulingSlot {
+  date: string;
+  time: string;
+  label: string;
+}
+
+/** An appointment as the scheduling routes return it: the shared Appointment plus its doctor. */
+export type SchedulingAppointment = Appointment;
+
+export interface SchedulingTeamMember {
+  role: string;
+  roleLabel: string;
+  staffId: string | null;
+  name: string | null;
+  unfilled: boolean;
+}
+
+export interface SchedulingProcedure {
+  id: string;
+  number: string;
+  patientId: string;
+  patientUhid: string;
+  patientName: string;
+  caseId: string;
+  procedure: string;
+  procedureName: string;
+  roomKind: SchedulingRoomKind | null;
+  priority: SchedulingPriority;
+  status: SchedulingProcedureStatus;
+  room: string | null;
+  roomName: string | null;
+  start: string | null;
+  end: string | null;
+  team: SchedulingTeamMember[];
+  requestedBy: { id: string; name: string };
+  note: string;
+  earliest: string;
+  startedAt: string | null;
+  doneAt: string | null;
+  cancelled: { at: string; by: string; reason: string } | null;
+  history: { at: string; what: string; by: string }[];
+  /** Where a bumped case was planned (the API sends it while the case waits). */
+  bumpedFrom: { start: string; room: string; roomName: string } | null;
+  createdAt: string | null;
+}
+
+export interface SchedulingBoard {
+  day: string;
+  rooms: {
+    key: string;
+    name: string;
+    kind: SchedulingRoomKind;
+    open: string;
+    close: string;
+    turnover: number;
+    bookings: SchedulingProcedure[];
+    blocks: { id: string; from: string; to: string; reason: string }[];
+  }[];
+  /** Requests not booked yet (requested or can't book). */
+  waiting: SchedulingProcedure[];
+}
+
+export interface SchedulingConsult {
+  id: string;
+  number: string;
+  patientId: string;
+  patientUhid: string;
+  patientName: string;
+  caseId: string;
+  departmentCode: string;
+  department: string;
+  priority: SchedulingPriority;
+  reason: string;
+  status: SchedulingConsultStatus;
+  pagedTo: { id: string; name: string } | null;
+  pagedIds: string[];
+  requestedBy: { id: string; name: string };
+  requestedAt: string;
+  dueAt: string;
+  acceptedAt: string | null;
+  seenAt: string | null;
+  cancelled: { at: string; by: string; reason: string } | null;
+}
+
+export interface SchedulingRosterEntry {
+  id: string;
+  date: string;
+  shift: SchedulingShift;
+  staffId: string;
+  staffName: string;
+  departmentCode?: string;
+  titles: string[];
+  note?: string;
+}
+
+export interface SchedulingRoster {
+  from: string;
+  days: string[];
+  entries: SchedulingRosterEntry[];
+}
+
+export interface SchedulingStaff {
+  _id: string;
+  name: string;
+  skills: string[];
+  departmentCode: string;
+  userId?: string;
+  active: boolean;
+}
+
+export interface SchedulingOnDuty {
+  entryId: string;
+  staffId: string;
+  userId?: string;
+  name: string;
+  skills: string[];
+  departmentCode?: string;
+  shift: SchedulingShift;
+  window: { start: string; end: string };
+  titles: string[];
+}
+
+export interface SchedulingRoomBlock {
+  id: string;
+  room: string;
+  from: string;
+  to: string;
+  reason: string;
+  by: string;
+}
+
+export interface SchedulingRoom {
+  key: string;
+  name: string;
+  kind: SchedulingRoomKind;
+  open: string;
+  close: string;
+  turnover: number;
+  blocks: SchedulingRoomBlock[];
+}
+
+export interface SchedulingWaitItem {
+  id: string;
+  kind: 'appointment' | 'procedure';
+  refId: string;
+  reason: string;
+  priority: SchedulingPriority;
+  patientUhid: string;
+  patientName: string;
+  doctorId?: string;
+  original: Record<string, unknown>;
+  offered: Record<string, unknown>[];
+  wantsEarlier: boolean;
+  status: SchedulingWaitStatus;
+  createdAt: string;
+  resolvedAt?: string;
+}
+
+export interface SchedulingConfig {
+  shifts: Record<SchedulingShift, { start: string; end: string }>;
+  consultTargets: Record<SchedulingPriority, number>;
+  waitTargets: { stat: number; urgent: number };
+  roomHours: Record<string, { open: string; close: string; turnover: number }>;
+  procedureMinutes: Record<string, number>;
+}
+
+export interface SchedulingBookInput {
+  patientId: string;
+  doctorId: string;
+  date: string;
+  time: string;
+  type?: string;
+  condition?: string;
+}
+
+export interface SchedulingMoveInput {
+  date: string;
+  time: string;
+  doctorId?: string;
+}
+
+export interface SchedulingProcedureInput {
+  patientId: string;
+  procedure: string;
+  priority: SchedulingPriority;
+  /** A clinic day or a moment; default now. */
+  earliest?: string;
+  note?: string;
+}
+
+export interface SchedulingConsultInput {
+  patientId: string;
+  departmentCode: string;
+  priority: SchedulingPriority;
+  reason: string;
+}
+
+export interface SchedulingRosterEntryInput {
+  date: string;
+  shift: SchedulingShift;
+  staffId: string;
+  departmentCode?: string;
+  titles?: string[];
+  note?: string;
+}
+
+export interface SchedulingStaffInput {
+  id?: string;
+  name: string;
+  skills?: string[];
+  departmentCode?: string;
+  userId?: string | null;
+  active?: boolean;
+}
+
+export interface SchedulingFollowUpInput {
+  patientId: string;
+  doctorId?: string;
+  departmentCode?: string;
+  inDays: number;
+  note?: string;
+  /** Book into this existing follow-up row. */
+  followUpId?: string;
+}
+
+
+// ---- Revenue Agent (mirror the backend views in src/modules/revenue; money is whole rupees) ----
+
+export type RevenueCardKey = 'collectedToday' | 'openBills' | 'depositsDue' | 'finalWaiting' | 'refundsDue';
+export type RevenueSeriesRange = '24h' | '7d';
+/** A card of the Overview. Money cards carry `display` (₹ with Indian grouping) and `total: null`. */
+export type RevenueCard = StatCardData & { display?: string };
+export type RevenueNeed = 'deposit' | 'topup' | 'final' | 'refund';
+export type RevenueBillKind = 'opd' | 'er' | 'admission' | 'walk-in';
+export type RevenueBillState = 'open' | 'final' | 'settled';
+export type RevenuePayMode = 'cash' | 'upi' | 'card';
+export type RevenuePaymentKind = 'deposit' | 'part' | 'settlement';
+export type RevenueCorrectionKind = 'change' | 'reversal' | 'discount' | 'writeoff';
+export type RevenuePriceCategory = 'consultation' | 'er' | 'bed' | 'nursing' | 'lab' | 'imaging' | 'pharmacy' | 'procedure' | 'consumables' | 'other';
+
+export interface RevenueNeedsActionRow {
+  billId: string;
+  number: string;
+  patientName: string;
+  patientUhid: string;
+  kind: string;
+  need: RevenueNeed;
+  title: string;
+  /** ISO time the task was raised. */
+  since: string;
+  balance: number;
+  /** The refund's amount; null for the other tasks. */
+  amount: number | null;
+}
+
+export interface RevenueNeedsPriceRow {
+  billId: string;
+  billNumber: string;
+  lineId: string;
+  code: string;
+  name: string;
+  qty: number;
+  chargedAt: string;
+}
+
+export interface RevenueRecentPayment {
+  receiptNumber: string;
+  billId: string;
+  billNumber: string;
+  patientName: string;
+  patientUhid: string;
+  amount: number;
+  mode: string;
+  kind: string;
+  at: string;
+  cancelled: boolean;
+}
+
+export interface RevenueOverview {
+  at: string;
+  day: string;
+  cards: Record<RevenueCardKey, RevenueCard>;
+  needsAction: RevenueNeedsActionRow[];
+  /** `kiosk`: taken at the reception kiosk (the method the patient used is in each payment's reference). */
+  byMode: { cash: number; upi: number; card: number; kiosk: number };
+  needsPrice: RevenueNeedsPriceRow[];
+  recent: RevenueRecentPayment[];
+}
+
+export type RevenueSeriesPoint = { at: string } & Record<RevenueCardKey, number | null>;
+
+export interface RevenueText {
+  text: string;
+  /** True for canned text: show the SAMPLE tag. */
+  sample: boolean;
+  source: 'ai' | 'rules';
+}
+
+export interface RevenueTotals {
+  charges: number;
+  discounts: number;
+  payments: number;
+  refunds: number;
+  balance: number;
+}
+
+/**
+ * A record as a Revenue write route returns it. Reads return lean data keyed `_id`; a write returns the saved document,
+ * which the API serialises with `id` instead (final I1).
+ */
+export type Saved<T extends { _id: string }> = Omit<T, '_id'> & { id: string };
+
+/** A bill as the list and the bill view return it (Mongo ids arrive as `_id`). */
+export interface RevenueBill {
+  _id: string;
+  number: string;
+  patient: string;
+  patientUhid: string;
+  patientName: string;
+  kind: RevenueBillKind;
+  state: RevenueBillState;
+  case?: string;
+  erVisit?: string;
+  admission?: string;
+  appointment?: string;
+  day?: string;
+  wardType?: string;
+  payer: 'self';
+  openedAt: string;
+  finalAt?: string;
+  settledAt?: string;
+  totals: RevenueTotals;
+  depositAsk?: { amount: number; announcedAt?: string };
+  topupAsk?: { amount?: number; dueAt?: string; announcedAt?: string; metAt?: string; metAnnouncedAt?: string };
+}
+
+export interface RevenueActorRef {
+  id: string;
+  name: string;
+}
+
+export interface RevenueChargeLine {
+  _id: string;
+  bill: string;
+  code: string;
+  name: string;
+  category: RevenuePriceCategory | 'discount' | 'write-off';
+  qty: number;
+  unitPrice: number;
+  amount: number;
+  source: { type: string; ref: string };
+  chargedAt: string;
+  by: RevenueActorRef;
+  needsPrice: boolean;
+  reason: string;
+  reversed: boolean;
+  corrections: string[];
+}
+
+export interface RevenuePayment {
+  _id: string;
+  receiptNumber: string;
+  bill: string;
+  amount: number;
+  mode: string;
+  reference: string;
+  source?: string;
+  kind: RevenuePaymentKind;
+  by: RevenueActorRef;
+  at: string;
+  cancelled?: { at: string; by: RevenueActorRef; reason: string };
+}
+
+export interface RevenueRefund {
+  _id: string;
+  number: string;
+  bill: string;
+  amount: number;
+  state: 'requested' | 'approved' | 'paid' | 'rejected' | 'void';
+  requestedBy?: RevenueActorRef;
+  decidedBy?: RevenueActorRef;
+  paid?: { at: string; by: RevenueActorRef; amount?: number; mode: string; reference: string };
+  dueAt?: string;
+  voidReason?: string;
+}
+
+export interface RevenueCorrection {
+  _id: string;
+  bill: string;
+  line?: string;
+  kind: RevenueCorrectionKind;
+  amount?: number;
+  qty?: number;
+  unitPrice?: number;
+  percent?: number;
+  reason: string;
+  requestedBy: RevenueActorRef;
+  state: 'pending' | 'approved' | 'rejected' | 'void';
+  appliedAt?: string;
+  decidedBy?: RevenueActorRef;
+  delta?: number;
+  voidReason?: string;
+  suggested: boolean;
+}
+
+export interface RevenueEstimateLine {
+  name: string;
+  amount: number;
+}
+
+export interface RevenueEstimate {
+  _id: string;
+  bill: string;
+  lines: RevenueEstimateLine[];
+  days: number;
+  total: number;
+  low: number;
+  high: number;
+  by: RevenueActorRef;
+  at: string;
+  bookings: string[];
+  extra: RevenueEstimateLine[];
+  daysEdited: boolean;
+}
+
+/** One row of GET /revenue/estimates: the estimate of a bill not yet settled, any kind, with its bill. */
+export interface RevenueEstimateRow {
+  estimate: RevenueEstimate;
+  bill: { id: string; number: string; kind: RevenueBillKind; state: RevenueBillState; patientName: string; patientUhid: string };
+}
+
+export interface RevenueBillView {
+  bill: RevenueBill;
+  lines: RevenueChargeLine[];
+  payments: RevenuePayment[];
+  refunds: RevenueRefund[];
+  corrections: RevenueCorrection[];
+  estimates: RevenueEstimate[];
+}
+
+/** A correction or refund waiting for an admin (GET /revenue/approvals). */
+export interface RevenuePendingApproval {
+  approvalId: string;
+  type: 'correction' | 'refund';
+  kind: 'change' | 'reversal' | 'discount' | 'writeoff' | 'refund';
+  recordId: string;
+  bill: { id: string; number: string; kind: string; patientName: string; patientUhid: string };
+  line?: { id: string; name: string; amount: number };
+  amount?: number;
+  percent?: number;
+  qty?: number;
+  unitPrice?: number;
+  /** Empty for a refund. */
+  reason: string;
+  requestedBy: string;
+  requestedAt: string;
+}
+
+export interface RevenueFinalWarning {
+  kind: 'pharmacy' | 'lab' | 'admission' | 'needs-price';
+  text: string;
+}
+
+/** One row of a clinic day's payments. */
+export interface RevenuePaymentRow {
+  id: string;
+  receiptNumber: string;
+  billId: string;
+  billNumber: string;
+  billKind: string;
+  /** The bill's state now: a settled bill's payment cannot be cancelled (the API refuses it). */
+  billState: RevenueBillState;
+  patientName: string;
+  patientUhid: string;
+  amount: number;
+  mode: string;
+  kind: string;
+  reference: string;
+  receivedBy: string;
+  at: string;
+  cancelled: boolean;
+  cancelledReason: string | null;
+}
+
+export interface RevenueReceipt {
+  header: string;
+  receiptNumber: string;
+  billNumber: string;
+  patientName: string;
+  patientUhid: string;
+  amount: number;
+  mode: string;
+  reference: string;
+  kind: string;
+  receivedBy: string;
+  at: string;
+  balance: number;
+  /** The bill's state now, so a reprint words the balance as the bill stands (R39). */
+  billState: RevenueBillState;
+  cancelled: { at: string; by: string; reason: string } | null;
+}
+
+export interface RevenuePriceItem {
+  _id: string;
+  code: string;
+  name: string;
+  category: RevenuePriceCategory;
+  unit: string;
+  /** Whole rupees; 0 marks an item that still needs a price. */
+  price: number;
+  active: boolean;
+  log: { at: string; by: string; from: number | null; to: number }[];
+}
+
+export type RevenueWardGroup = 'general' | 'private' | 'critical';
+
+export interface RevenueConfig {
+  deposits: Record<RevenueWardGroup, number>;
+  stay: Record<string, number>;
+  allowance: Record<string, number>;
+  /** Percent of payments used before a top-up is asked for. */
+  topupThreshold: number;
+  clocks: { final: number; topup: number; refund: number };
+  receiptHeader: string;
+  /** The checkout grace (0 to 24 hours): a bed period that starts this soon after the stay's bill is settled, while its discharge order is in progress, is not charged. */
+  graceHours: number;
+}
+
+export interface RevenuePatientTotal {
+  charges: number;
+  payments: number;
+  balance: number;
+  billNumber: string;
+}
+
+export interface RevenueBillFilter {
+  state?: RevenueBillState;
+  kind?: RevenueBillKind;
+  q?: string;
+}
+
+export interface RevenuePaymentInput {
+  amount: number;
+  mode: RevenuePayMode;
+  reference?: string;
+  kind: RevenuePaymentKind;
+}
+
+export interface RevenueChargeInput {
+  code?: string;
+  name?: string;
+  category: RevenuePriceCategory;
+  qty: number;
+  unitPrice?: number;
+  reason: string;
+}
+
+export interface RevenueCorrectionInput {
+  lineId?: string;
+  kind: RevenueCorrectionKind;
+  amount?: number;
+  qty?: number;
+  unitPrice?: number;
+  percent?: number;
+  reason: string;
+}
+
+export interface RevenuePriceInput {
+  code: string;
+  name: string;
+  category: RevenuePriceCategory;
+  unit?: string;
+  price: number;
+  active?: boolean;
+}
+
+// ---------------------------------------------------------------- reception kiosk: settings, visits and tracking
+
+export interface ReceptionSettings {
+  methods: { upi: boolean; cash: boolean; card: boolean };
+  /** Empty = the first active doctor. */
+  defaultDoctorId: string;
+  upiPayeeName: string;
+  /** Public web address for tracking links in SMS, no trailing slash. Empty = none. */
+  trackingBaseUrl: string;
+  /** Seconds of no touching before the kiosk returns to its start screen. */
+  idleSeconds: number;
+  slipFooter: string;
+}
+
+export type VisitStatus = 'awaiting-payment' | 'paid' | 'cancelled' | 'expired';
+export type PaymentMethod = 'UPI' | 'CASH' | 'CARD';
+
+/** A token as the kiosk shows it. */
+export interface KioskTokenView {
+  label: string;
+  status: string;
+  ahead: number;
+  room: string;
+  doctorName: string;
+  department: string;
+  trackCode: string;
+  trackUrl: string;
+  issuedAt: string;
+  appointmentTime?: string;
+}
+
+/** An OP visit as the staff desk sees it. */
+export interface OpVisit {
+  id: string;
+  status: VisitStatus;
+  method?: PaymentMethod;
+  /** Whole rupees. */
+  fee: number;
+  /** Paid through the sample provider: screens must say SAMPLE. */
+  sample: boolean;
+  doctor: { id: string; name: string; department: string; room: string };
+  patient: { name: string; uhid: string };
+  /** Cash only: the four digits the patient shows at the counter. */
+  paymentCode?: string;
+  upiUri?: string;
+  expiresAt: string;
+  paidAt?: string;
+  paidAtDisplay?: string;
+  transactionId?: string;
+  opNumber?: string;
+  /** The Revenue bill (BL-…) the visit is on; OPB-… for a visit paid before the Revenue Agent billed the kiosk. */
+  billNumber?: string;
+  /** The Revenue receipt (RC-…) of the kiosk payment. */
+  receiptNumber?: string;
+  /** Paid with a token but never put on a bill, and past the days the bill is retried: add the payment by hand on the Revenue page. */
+  billByHand?: boolean;
+  token?: KioskTokenView;
+  kioskName: string;
+  via: string;
+  createdAt: string;
+}
+
+export type OpVisitFilter = 'awaiting-cash' | 'paid' | 'needs-attention' | 'all';
+
+/** What the patient's tracking page shows. Holds no identity. */
+export interface TrackView {
+  hospitalName: string;
+  label: string;
+  status: 'waiting' | 'called' | 'done' | 'cancelled';
+  ahead: number;
+  doctorName: string;
+  department: string;
+  room: string;
+  calledAt?: string;
+  /** The label called in this token's room right now. */
+  nowServing?: string;
+  /** The token is from an earlier day. */
+  ended: boolean;
+}
+
+// ===== Discharge Agent (/api/discharge) =====
+// The backend's views, field for field (discharge-overview.service.ts, discharge-summary.service.ts,
+// discharge-leaving.service.ts). Times are ISO strings on the clinic clock unless a field says real time.
+
+export type DischargeKind = 'home' | 'transfer' | 'against-advice' | 'died';
+/** How a stay can end: an order's kind, or a patient who left without discharge (never an order kind). */
+export type DischargeCompletionKind = DischargeKind | 'left-without-discharge';
+export type DischargeCondition = 'improved' | 'stable' | 'unchanged' | 'deteriorated';
+/** The checklist lines, in the order the panel shows them. */
+export type DischargeLineKey = 'order' | 'summary' | 'lab' | 'take-home' | 'follow-up' | 'ama-form' | 'teaching' | 'death-certificate' | 'body-handover' | 'bill';
+/** Who decides a line: the doctor or a nurse ticks it, or the agent whose records it is read from. */
+export type DischargeLineOwner = 'doctor' | 'nurse' | 'lab' | 'pharmacy' | 'scheduling' | 'revenue';
+/** R = required; O = optional (shown once filled, never blocks); S = shown, never blocks. */
+export type DischargeLineRule = 'R' | 'O' | 'S';
+export type DischargeLineState = 'done' | 'waiting' | 'not-needed' | 'needs-person';
+/** The status the page shows: the target day against today with no order, then Ordered, Ready to leave and Left. */
+export type DischargeShownStatus = 'planned' | 'due-tomorrow' | 'due-today' | 'overdue' | 'ordered' | 'ready' | 'left';
+/**
+ * The Queue tab's status filter: one shown status, or `due` for due today, due tomorrow and overdue together. Never
+ * `left`: the queue holds stays in progress only, and the API refuses it.
+ */
+export type DischargeQueueStatus = Exclude<DischargeShownStatus, 'left'> | 'due';
+export type DischargePlanState = 'planned' | 'ordered' | 'ready' | 'completed';
+export type DischargeOrderState = 'ordered' | 'ready' | 'left' | 'cancelled';
+export type DischargeCourseSource = 'ai' | 'ai-sample' | 'rules' | 'staff';
+
+export interface DischargeActor {
+  id: string;
+  name: string;
+}
+
+export interface DischargePatientRef {
+  id: string;
+  name: string;
+  uhid: string;
+}
+
+/** An Overview card: StatCardData, except that Order to leaving's value is null while nobody has left today. */
+export type DischargeCard = Omit<StatCardData, 'value'> & { value: number | null };
+export type DischargeCardKey = 'dueToday' | 'clearing' | 'ready' | 'orderToLeaving' | 'bedsFreeingToday';
+
+/** One row of "Today and tomorrow" and of the Queue tab. `windowAt` and `plannedLeaveAt` are clinic clock; `leaveDueAt` is real time. */
+export interface DischargeQueueRow {
+  planId: string;
+  /** The order in progress; absent while there is none. */
+  orderId?: string;
+  patient: DischargePatientRef;
+  /** The admission's doctor, as its text. */
+  doctor: string;
+  bedLabel: string;
+  wardName: string;
+  /** The order's kind; absent with no order. */
+  kind?: DischargeKind;
+  status: DischargeShownStatus;
+  /** Required lines done (or not needed), of how many are required: 0 and 0 with no order. */
+  done: number;
+  required: number;
+  /** The first required line not done yet ("Discharge order" with no order); null when Ready. */
+  waitingOn: string | null;
+  waitingKey: DischargeLineKey | null;
+  /** That line's short text, such as "₹2,340 due"; null when it has none. */
+  waitingDetail: string | null;
+  windowAt?: string;
+  /** The window has opened: the order-to-leaving clock runs. */
+  windowOpen?: boolean;
+  plannedLeaveAt?: string;
+  /** Real time: the window plus the order-to-leaving target. The Clock column's time left. */
+  leaveDueAt?: string;
+  /** YYYY-MM-DD. */
+  targetDay: string;
+}
+
+export interface DischargeOverview {
+  cards: Record<DischargeCardKey, DischargeCard>;
+  /** Today and tomorrow, longest waiting first. */
+  queue: DischargeQueueRow[];
+  generatedAt: string;
+  /** The order-to-leaving target, in minutes (Settings → Discharge). */
+  targetMinutes: number;
+}
+
+export interface DischargeQueueFilter {
+  /** The ward's name, exactly as the rows show it. */
+  ward?: string;
+  /** The admission's doctor text, exactly as the rows show it. */
+  doctor?: string;
+  status?: DischargeQueueStatus;
+  /** Part of the patient's name or UHID, or of the bed label. */
+  q?: string;
+}
+
+/** A checklist line as the panel shows it: required and shown lines always, an optional one once filled. */
+export interface DischargeLine {
+  key: DischargeLineKey;
+  /** For the order's kind: "Documents handed over" for a transfer or against advice. */
+  label: string;
+  owner: DischargeLineOwner;
+  rule: DischargeLineRule;
+  /** A required line not on the record yet shows as waiting. */
+  state: DischargeLineState;
+  by?: DischargeActor;
+  at?: string;
+  note?: string;
+  /** Short text for the panel, such as "₹2,340 due · 1 line needs a price". */
+  detail?: string;
+}
+
+/** The order in the checklist panel. */
+export interface DischargeOrderView {
+  id: string;
+  planId: string;
+  kind: DischargeKind;
+  state: DischargeOrderState;
+  /** How the stay ended: the kind, or left-without-discharge. */
+  endedAs?: DischargeCompletionKind;
+  orderedBy: DischargeActor;
+  orderedAt: string;
+  plannedLeaveAt: string;
+  windowAt: string;
+  windowOpen: boolean;
+  /** Real time the window-opened message went. */
+  windowOpenedAt?: string;
+  /** Real time: the window plus the order-to-leaving target. */
+  leaveDueAt: string;
+  /** Real time: the window plus the summary target. */
+  summaryDueAt: string;
+  startedNow?: { by: DischargeActor; at: string };
+  diagnosis: string;
+  condition?: DischargeCondition;
+  timeOfDeath?: string;
+  causeOfDeath?: string;
+  receivingHospital?: string;
+  transferReason?: string;
+  note: string;
+  lines: DischargeLine[];
+  done: number;
+  required: number;
+  waitingOn: string | null;
+  waitingKey: DischargeLineKey | null;
+  /** Every Pharmacy take-home order, the first one first. */
+  takeHomeOrderIds: string[];
+  noTakeHome: boolean;
+  followUp?: { followUpId: string; status: 'booked' | 'waitlisted'; appointmentId?: string; date?: string; time?: string };
+  noFollowUp: boolean;
+  /** The Lab request ids put off as "follow up later". */
+  followUpLater: string[];
+  gatePass?: { number: string; printedAt: string[]; by: DischargeActor };
+  leftAt?: string;
+  leftBy?: DischargeActor;
+  bodyReceiver?: { name: string; relationship: string };
+}
+
+/** A section of the summary editor, in print order (the doctor's note right after the course paragraph). */
+export interface DischargeSummaryLayoutItem {
+  key: string;
+  label: string;
+}
+
+/** The summary for the editor and the panel. `updatedAt` is the record's own (sent back as `seen`). */
+export interface DischargeSummaryView {
+  id: string;
+  orderId: string;
+  kind: DischargeKind;
+  /** Discharge summary, Transfer letter, Against-advice note or Death summary. */
+  title: string;
+  layout: DischargeSummaryLayoutItem[];
+  /** Section key to text; the doctor's note under `note`. */
+  sections: Record<string, string>;
+  course: { text: string; source: DischargeCourseSource };
+  /** The course paragraph is the AI's canned sample: show SAMPLE. */
+  sample: boolean;
+  /** The sections staff changed by hand. */
+  edited: string[];
+  draftedAt: string;
+  signedBy?: DischargeActor;
+  signedAt?: string;
+  /** Signed before and unlocked for Edit and re-sign. */
+  reopened: boolean;
+  versionCount: number;
+  documentId?: string;
+  /** The order was cancelled after signing: kept for history only. */
+  archivedAt?: string;
+  updatedAt: string;
+}
+
+/** A Lab request on the stay's case, for the Lab line's "Follow up later". */
+export interface DischargeLabRequestRow {
+  id: string;
+  /** LR-0001. */
+  number: string;
+  /** Tests not released or cancelled yet. */
+  waiting: number;
+  /** A critical result not acknowledged yet: it can never be put off. */
+  critical: boolean;
+  followUpLater: boolean;
+}
+
+export interface DischargePlanView {
+  id: string;
+  admissionId: string;
+  caseId: string | null;
+  patient: DischargePatientRef;
+  bedLabel: string;
+  wardName: string;
+  doctor: string;
+  targetDay: string;
+  targetAt: string;
+  targetLog: { from: string; to: string; by: DischargeActor; at: string; note?: string }[];
+  state: DischargePlanState;
+  status: DischargeShownStatus;
+  completedAt?: string;
+  completedKind?: DischargeCompletionKind;
+  leftWithoutDischarge?: { reason: string; lastSeenAt: string; by: DischargeActor; at: string };
+}
+
+/** The checklist panel: the plan, its order (in progress, or the one the patient left on), the summary and the stay's Lab requests. */
+export interface DischargeDetail {
+  plan: DischargePlanView;
+  order?: DischargeOrderView;
+  summary?: DischargeSummaryView;
+  labRequests: DischargeLabRequestRow[];
+}
+
+/** "Discharge: 5 of 7 done" on the Patients screen; the route answers null with no plan in progress. */
+export interface DischargePatientLine {
+  planId: string;
+  orderId?: string;
+  status: DischargeShownStatus;
+  done: number;
+  required: number;
+  kind?: DischargeKind;
+  plannedLeaveAt?: string;
+}
+
+/** One row of "Left today". */
+export interface DischargeLeftRow {
+  planId: string;
+  /** null for a Left without discharge with no order. */
+  orderId: string | null;
+  patient: DischargePatientRef;
+  bedLabel: string;
+  wardName: string;
+  doctor: string;
+  kind: DischargeCompletionKind;
+  /** "Home", "Transfer", "Against advice", "Died (Body released)" or "Left without discharge". */
+  label: string;
+  /** When the patient left (or was last seen, for a Left without discharge). */
+  leftAt: string;
+  windowAt: string | null;
+  /** Order to leaving in whole minutes; null when not timed. */
+  minutes: number | null;
+  overTarget: boolean;
+  gatePass?: { number: string; printedAt: string[] };
+  /** The order's signed summary, for a reprint. */
+  summaryId?: string;
+}
+
+/** One row of "Summaries to sign". */
+export interface DischargeSummaryRow {
+  summaryId: string;
+  orderId: string;
+  planId: string;
+  kind: DischargeKind;
+  title: string;
+  patient: DischargePatientRef;
+  bedLabel: string;
+  wardName: string;
+  doctor: string;
+  /** Who gave the discharge order. */
+  orderedBy: string;
+  draftedAt: string;
+  reopened: boolean;
+  courseSource: DischargeCourseSource;
+}
+
+/** Settings → Discharge. */
+export interface DischargeConfig {
+  /** The order-to-leaving target in minutes (30 to 720). */
+  leaveMinutes: number;
+  /** The summary-signed target from the window's start, in minutes (15 to 480). */
+  summaryMinutes: number;
+  /** HH:MM, 24-hour clinic time. */
+  reminderTime: string;
+  /** 1 to 1000 characters. */
+  warningSigns: string;
+  /** At most 120 characters. */
+  gatePassHeader: string;
+}
+
+/** What the gate pass says about money. */
+export type DischargeGatePassBillLine =
+  | `Bill settled: ${string}`
+  | `Nothing due: ${string}`
+  | 'Balance due: billing informed'
+  | 'Refund due: billing informed'
+  | 'No bill: cleared by an admin';
+
+/** The printed gate pass (A5). */
+export interface DischargeGatePass {
+  /** GP-0001. */
+  number: string;
+  /** Printed before: the pass says REPRINT. */
+  reprint: boolean;
+  patient: { name: string; uhid: string };
+  bedLabel: string;
+  admittedAt: string;
+  plannedLeaveAt: string;
+  billLine: DischargeGatePassBillLine;
+  /** Who printed it first, and when: a reprint is a copy of that pass. */
+  issuedBy: string;
+  issuedAt: string;
+  header: string;
+}
+
+/** The day summary (the AI sees counts only). */
+export interface DischargeText {
+  text: string;
+  sample: boolean;
+  source: 'ai' | 'rules';
+}
+
+/** "In N days with" a doctor or a department. */
+export interface DischargeFollowUpChoice {
+  inDays: number;
+  doctorId?: string;
+  departmentCode?: string;
+  note?: string;
+}
+
+/** `POST /discharge/plans/:planId/order`. The server checks which fields each kind needs. */
+export interface DischargeOrderInput {
+  kind: DischargeKind;
+  plannedLeaveAt?: string;
+  diagnosis: string;
+  condition?: DischargeCondition;
+  timeOfDeath?: string;
+  causeOfDeath?: string;
+  receivingHospital?: string;
+  transferReason?: string;
+  note?: string;
+  takeHome?: { lines: PharmacyLineInput[] } | 'none';
+  followUp?: DischargeFollowUpChoice | 'none';
+}
+
+/** `PATCH /discharge/orders/:id`: only what is sent changes. */
+export interface DischargeOrderPatch {
+  plannedLeaveAt?: string;
+  diagnosis?: string;
+  condition?: DischargeCondition;
+  note?: string;
+  takeHome?: { lines: PharmacyLineInput[] };
+  followUp?: DischargeFollowUpChoice;
+}
+
+/** `POST /discharge/orders/:id/lines/:key`: a hand line marked done, or a take-home or follow-up line marked not needed. */
+export interface DischargeTickInput {
+  state: 'done' | 'not-needed';
+  note?: string;
+  /** Body handed over only, required there. */
+  receiver?: { name: string; relationship: string };
+}
+
+/** `POST /discharge/plans/:planId/left-without-discharge`. */
+export interface DischargeLeftWithoutInput {
+  reason: string;
+  /** Clinic time, from the admission to now. */
+  lastSeenAt: string;
+}
+
+/** `PUT /discharge/orders/:id/summary`: the changed sections, the course paragraph, and `seen` (the summary's `updatedAt` as loaded). */
+export interface DischargeSummarySave {
+  sections?: Record<string, string>;
+  course?: string;
+  seen: string;
+}
+
+// ===== Patient Support =====
+// The Patient Support Agent (/api/support). The backend's views, field for field (support-overview.service.ts,
+// support-tickets.service.ts, support-updates.service.ts, support-checkups.service.ts, support-feedback.service.ts,
+// support-texts.service.ts, support-facts.service.ts, support-catalogue.ts). Ticket, update, check-up call, feedback and
+// template times are real time; a check-up's `leftAt` and `dueDay` are the clinic clock.
+
+export type SupportTicketType =
+  'appointment' | 'billing' | 'reports' | 'admission' | 'discharge' | 'directions' | 'medicines' | 'clinical' | 'complaint' | 'other';
+/** Who answers a ticket: the front desk or a duty title. */
+export type SupportOwner = 'desk' | 'billing' | 'ward' | 'clinical' | 'relations';
+export type SupportTicketState = 'open' | 'in-progress' | 'waiting' | 'resolved';
+/** The status the page shows: Escalated while the current round is overdue and unanswered, else the state's label. */
+export type SupportShownStatus = 'Open' | 'In progress' | 'Waiting on caller' | 'Resolved' | 'Escalated';
+export type SupportPriority = 'urgent' | 'normal';
+export type SupportTicketSource = 'desk' | 'call-back' | 'call-unanswered' | 'emergency-call' | 'feedback';
+export type SupportChannel = 'desk' | 'phone';
+export type SupportTrigger =
+  | 'admitted'
+  | 'transferred'
+  | 'procedure-booked'
+  | 'procedure-reminder'
+  | 'procedure-done'
+  | 'estimate-ready'
+  | 'bill-final'
+  | 'discharge-pack'
+  | 'followup-booked'
+  | 'followup-reminder';
+export type SupportUpdateStatus = 'waiting' | 'held' | 'sample' | 'sent' | 'failed' | 'skipped';
+export type SupportSkipReason =
+  'no-consent' | 'no-phone' | 'do-not-contact' | 'deceased' | 'messaging-off' | 'trigger-off' | 'stale' | 'superseded' | 'dismissed';
+export type SupportHoldReason = 'missing-detail' | 'no-template' | 'auto-off';
+export type SupportLanguage = 'en' | 'ta';
+export type SupportCareGroup = 'general' | 'cardiac';
+export type CheckupState = 'scheduled' | 'due' | 'calling' | 'completed' | 'not-reached' | 'skipped';
+export type CheckupResult = 'fine' | 'needs-doctor' | 'sent-to-er';
+/** The Check-up Calls tab's lists: To do is `due` and `calling`; Done is fine, or reviewed. */
+export type CheckupTab = 'to-do' | 'needs-doctor' | 'sent-to-er' | 'done' | 'not-reached' | 'coming-up';
+export type SupportFeedbackAspect = 'communication' | 'staff' | 'waiting' | 'facilities';
+/** Good (4–5), Neutral (3), Poor (1–2). */
+export type SupportRatingBand = 'Good' | 'Neutral' | 'Poor';
+
+/** An Overview card: StatCardData, except that First response and Satisfaction are null while there is no data. */
+export type SupportCard = Omit<StatCardData, 'value'> & { value: number | null };
+export type SupportCardKey = 'open' | 'updatesToday' | 'firstResponse' | 'satisfaction' | 'escalated' | 'resolvedToday';
+
+/** A rule's suggestion; `action.tab` is a tab of the page (`tickets`, `updates`, `checkups`, `texts`) and `filter` its filter there. */
+export interface SupportInsight {
+  key: string;
+  tone: 'red' | 'amber' | 'blue' | 'violet';
+  title: string;
+  sub: string;
+  action: { label: string; tab: string; filter?: string };
+}
+
+/** A ticket row: the Overview's lists and the tickets list. The caller's phone is shown in full, because staff call back. */
+export interface SupportTicketRow {
+  id: string;
+  number: string;
+  /** The patient's id, when the ticket is about a known patient. */
+  patient: string | null;
+  patientUhid: string;
+  patientName: string;
+  case: string | null;
+  callerName: string;
+  callerPhone: string;
+  ticketType: SupportTicketType;
+  typeLabel: string;
+  owner: SupportOwner;
+  ownerLabel: string;
+  ladder: string;
+  priority: SupportPriority;
+  source: SupportTicketSource;
+  channel: SupportChannel;
+  question: string;
+  state: SupportTicketState;
+  shown: SupportShownStatus;
+  round: number;
+  /** When the current round must be answered (its clock's due time). */
+  dueAt: string;
+  escalatedAt: string | null;
+  roundAnsweredAt: string | null;
+  answeredAt: string | null;
+  firstResponseMinutes: number | null;
+  openedAt: string;
+  openedByName: string;
+  /** Answered at the desk on the spot: opened resolved, and left out of the first-response average. */
+  onTheSpot: boolean;
+  resolvedAt: string | null;
+  resolvedByName: string;
+  resolution: string;
+  providerCallId: string;
+  /** A call transcript is attached (shown in the detail). */
+  hasCall: boolean;
+}
+
+export interface SupportTicketDetail extends SupportTicketRow {
+  notes: { kind: string; text: string; by: string; byName: string; at: string }[];
+  transcript: { speaker: 'agent' | 'patient'; text: string }[];
+}
+
+/** A family update. `to` is masked for everyone but an admin. */
+export interface PatientUpdateView {
+  id: string;
+  patientId: string;
+  patientUhid: string;
+  patientName: string;
+  case: string | null;
+  trigger: SupportTrigger;
+  triggerLabel: string;
+  template: string;
+  language: SupportLanguage;
+  text: string;
+  to: string | null;
+  /** Who it goes to, such as "Son (Ravi)" or "Self". */
+  toLabel: string;
+  status: SupportUpdateStatus;
+  /** A skip or hold reason. */
+  reason: SupportSkipReason | SupportHoldReason | null;
+  /** Such as "No approved instructions for Coronary angiography". */
+  note: string | null;
+  /** When a waiting update goes (the end of quiet hours). */
+  sendAt: string | null;
+  sentAt: string | null;
+  /** What made it, such as "Ward A • Bed 20". */
+  sourceRef: string;
+  createdAt: string;
+}
+
+export interface CheckupRow {
+  id: string;
+  number: string;
+  patientId: string;
+  patientUhid: string;
+  patientName: string;
+  case: string | null;
+  /** The discharge's kind: `home` or `against-advice`. */
+  kind: string;
+  group: SupportCareGroup;
+  state: CheckupState;
+  result: CheckupResult | null;
+  skipReason: 'deceased' | 'do-not-contact' | 'no-phone' | null;
+  tries: number;
+  /** Clinic clock. */
+  leftAt: string;
+  /** YYYY-MM-DD, clinic clock. */
+  dueDay: string;
+  /** Clinic clock: shown, never counted down to. */
+  nextTryAt: string | null;
+  at: string | null;
+  reviewed: boolean;
+}
+
+export interface CheckupChoiceView {
+  key: string;
+  en: string;
+  ta: string;
+  /** In the check-up's language. */
+  text: string;
+  level: 'ok' | 'worrying' | 'emergency';
+  short: string | null;
+}
+
+export interface CheckupDetail extends CheckupRow {
+  language: SupportLanguage;
+  questions: { key: string; en: string; ta: string; text: string; choices: CheckupChoiceView[] }[];
+  /** To read out when the patient does not know it. */
+  followUp: { date: string; time: string; doctor: string } | null;
+  emergencyLine: { text: string; en: string };
+  /** Question key to choice key. */
+  answers: Record<string, string>;
+  questionText: string;
+  /** The short labels of the worrying and emergency answers. */
+  worrying: string[];
+  emergency: string[];
+  rating: number | null;
+  comment: string;
+  byName: string;
+  agentCall: string | null;
+  review: { at: string; byName: string; note: string } | null;
+}
+
+export interface SupportFeedbackView {
+  id: string;
+  patient: string | null;
+  patientUhid: string;
+  patientName: string;
+  case: string | null;
+  checkup: string | null;
+  source: 'call' | 'desk';
+  overall: number;
+  band: SupportRatingBand;
+  /** Desk feedback only, each 1–5. */
+  aspects: Partial<Record<SupportFeedbackAspect, number>>;
+  comment: string;
+  complaint: boolean;
+  /** The complaint ticket it opened. */
+  ticketId: string | null;
+  byName: string;
+  at: string;
+}
+
+export interface SupportTemplateView {
+  key: string;
+  /** The update it feeds; null for preparation instructions, warning signs and the emergency line. */
+  trigger: SupportTrigger | null;
+  en: string;
+  ta: string;
+  approved: boolean;
+  /** A Tamil speaker at St. Mary's has read the Tamil text. */
+  taChecked: boolean;
+  updatedByName: string;
+  updatedAt: string;
+}
+
+export interface SupportFaqView {
+  topic: string;
+  title: string;
+  keywords: string[];
+  en: string;
+  ta: string;
+  approved: boolean;
+  taChecked: boolean;
+  updatedByName: string;
+  updatedAt: string;
+}
+
+export interface SupportContactView {
+  patientId: string;
+  preferredLanguage: SupportLanguage;
+  contacts: { id: string; name: string; relation: string; phone: string }[];
+  /** The contact id updates go to, or "self". */
+  updatesTo: string;
+  consent: { messages: boolean; calls: boolean; recordedAt?: string; recordedByName?: string; via?: string };
+  phone: string;
+}
+
+/** Settings → Patient Support. Times are `HH:MM`, read as the server's local time of day. */
+export interface SupportConfig {
+  quietStart: string;
+  quietEnd: string;
+  staleHours: number;
+  eveningAt: string;
+  visitingHours: string;
+  workStart: string;
+  workEnd: string;
+  urgentMinutes: number;
+  normalHours: number;
+  checkupDay: number;
+  checkupFrom: string;
+  checkupTo: string;
+  ownerByType: Record<SupportTicketType, SupportOwner>;
+  triggers: Record<SupportTrigger, boolean>;
+}
+
+/** The day summary: written by the AI from counts only (`sample` when canned), or the rules' sentence when the AI is off. */
+export interface SupportText {
+  text: string;
+  sample: boolean;
+  source: 'ai' | 'rules';
+}
+
+export interface SupportOverview {
+  kpis: { openTickets: number; avgFirstResponseMin: number | null; satisfaction7d: number | null; escalated: number };
+  cards: Record<SupportCardKey, SupportCard>;
+  /** Unresolved tickets, urgent first, then the longest waiting (at most 12). */
+  queue: SupportTicketRow[];
+  /** Tickets opened today, newest first (at most 12); `todayCounts` counts them all. */
+  today: SupportTicketRow[];
+  todayCounts: { all: number; open: number; inProgress: number; waiting: number; resolved: number; escalated: number };
+  /** Every type, most asked first. */
+  byType: { type: SupportTicketType; count: number }[];
+  satisfaction: {
+    /** The 7-day average and how many ratings it has. */
+    average: number | null;
+    today: number | null;
+    count: number;
+    todayCount: number;
+    aspects: { key: SupportFeedbackAspect; label: string; average: number | null; count: number }[];
+  };
+  /** Today: questions by phone and at the desk, updates sent (or sample), check-up calls done. */
+  channels: { phone: number; desk: number; updates: number; checkups: number };
+  /** The workflow's live notes, today unless named otherwise (held and check-ups due are now). */
+  flow: { inquiries: number; updates: number; skipped: number; held: number; emergencies: number; handOns: number; checkupsDue: number; feedback: number };
+  checkups: { due: number; needsDoctor: number; sentToEr: number; comingUp: number };
+  /** Fixed rules, most pressing first (at most 5). */
+  insights: SupportInsight[];
+  recentFeedback: SupportFeedbackView[];
+}
+
+/** `GET /support/tickets`. `shown` is `escalated` or a state; `today` keeps the tickets opened today. */
+export interface SupportTicketQuery {
+  shown?: SupportTicketState | 'escalated';
+  state?: SupportTicketState;
+  ticketType?: SupportTicketType;
+  owner?: SupportOwner;
+  q?: string;
+  today?: boolean;
+  limit?: number;
+}
+
+/** `POST /support/tickets`: a ticket taken at the desk. */
+export interface SupportTicketInput {
+  patientId?: string;
+  callerName: string;
+  callerPhone?: string;
+  ticketType: SupportTicketType;
+  question: string;
+  urgent?: boolean;
+  /** Answered on the spot: the ticket is created resolved, with `resolution` as the answer given. */
+  onTheSpot?: boolean;
+  resolution?: string;
+  channel?: SupportChannel;
+}
+
+export interface SupportUpdateQuery {
+  status?: SupportUpdateStatus;
+  reason?: SupportSkipReason | SupportHoldReason;
+  trigger?: SupportTrigger;
+  patientId?: string;
+  limit?: number;
+}
+
+/** `POST /support/checkups/:id/answers`: a check-up call made by hand. */
+export interface CheckupAnswersInput {
+  group: SupportCareGroup;
+  answers: Record<string, string>;
+  questionText?: string;
+  rating?: number;
+  comment?: string;
+}
+
+export interface SupportFeedbackQuery {
+  days?: number;
+  complaintsOnly?: boolean;
+  limit?: number;
+}
+
+/** `POST /support/feedback`: a rating taken at the desk. */
+export interface SupportFeedbackInput {
+  patientId?: string;
+  checkupId?: string;
+  overall: number;
+  aspects?: Partial<Record<SupportFeedbackAspect, number>>;
+  comment?: string;
+  complaint?: boolean;
+}
+
+export interface SupportTemplatePatch {
+  en?: string;
+  ta?: string;
+  approved?: boolean;
+  taChecked?: boolean;
+}
+
+export interface SupportFaqPatch extends SupportTemplatePatch {
+  title?: string;
+  keywords?: string[];
+}
+
+export interface SupportFaqInput {
+  topic: string;
+  title: string;
+  keywords?: string[];
+  en: string;
+  ta?: string;
+}
+
+/** `PUT /support/patients/:patientId/contact`. `updatesTo` names a contact's id (or "self"); `updatesToIndex` a new one's place in `contacts`. */
+export interface SupportContactInput {
+  preferredLanguage?: SupportLanguage;
+  contacts?: { id?: string; name: string; relation: string; phone: string }[];
+  updatesTo?: string;
+  updatesToIndex?: number;
+  consent?: { messages: boolean; calls: boolean };
+  via?: 'desk' | 'ward';
+}

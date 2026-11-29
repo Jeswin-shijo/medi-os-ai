@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { AlertTriangle } from 'lucide-react';
+import { AlertTriangle, Plus } from 'lucide-react';
 import type { ErVisit, TriageColour } from '../../types';
 import { displayTime } from '../../utils/clinicDate';
 import { tableMin } from '../../utils/layout';
@@ -18,6 +18,8 @@ interface ErQueueProps {
   selectedId: string | null;
   onSelect(visit: ErVisit): void;
   expectedCount: number;
+  /** Shown when this person may register arrivals. */
+  onArrive?: () => void;
 }
 
 const ageSex = (visit: ErVisit): string => {
@@ -27,7 +29,7 @@ const ageSex = (visit: ErVisit): string => {
 };
 
 /** The people in the ER, most urgent first: untriaged, then red to green, then by arrival. */
-export const ErQueue: React.FC<ErQueueProps> = ({ visits, error, onRetry, complaintLabels, selectedId, onSelect, expectedCount }) => {
+export const ErQueue: React.FC<ErQueueProps> = ({ visits, error, onRetry, complaintLabels, selectedId, onSelect, expectedCount, onArrive }) => {
   const [filter, setFilter] = useState<Filter>('all');
   // Deadlines pass with the clock, not only with data: re-check every 30 seconds.
   const [now, setNow] = useState(() => Date.now());
@@ -50,6 +52,12 @@ export const ErQueue: React.FC<ErQueueProps> = ({ visits, error, onRetry, compla
             {expectedCount > 0 ? `${visits ? ' · ' : ''}${expectedCount} on the way` : ''}
           </span>
         </div>
+        {onArrive && (
+          <button type="button" className="btn-primary btn-sm" onClick={onArrive}>
+            <Plus size={14} aria-hidden="true" />
+            New arrival
+          </button>
+        )}
       </div>
       <div className="bagent-filters" role="group" aria-label="Filter by triage colour">
         {FILTERS.map((f) => (
@@ -102,7 +110,7 @@ export const ErQueue: React.FC<ErQueueProps> = ({ visits, error, onRetry, compla
                     </td>
                     <td className="er-complaint">{v.complaintText || complaintLabels[v.complaint] || v.complaint}</td>
                     <td>
-                      {v.colour ? <span className={`tri-pill ${v.colour}`}>{COLOUR_LABEL[v.colour]}</span> : <span className="tri-pill none">Not triaged</span>}
+                      {v.colour ? <span className={`tri-tag is-${v.colour}`}>{COLOUR_LABEL[v.colour]}</span> : <span className="tri-tag is-none">Not triaged</span>}
                     </td>
                     <td>{STATUS_LABEL[v.status]}</td>
                     <td>{v.bayName ?? '—'}</td>

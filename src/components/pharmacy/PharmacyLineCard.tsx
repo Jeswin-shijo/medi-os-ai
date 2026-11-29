@@ -4,6 +4,7 @@ import { Clock } from 'lucide-react';
 import type { PharmacyLineView } from '../../types';
 import { PRIORITY_LABEL, PRIORITY_TONE, ROUTE_LABEL, STORE_LABEL, doseText, dueText } from '../../utils/pharmacy';
 import { PharmacyFlags } from './PharmacyFlags';
+import { LeavingTime, TakeHomeTag } from '../discharge/TakeHomeTag';
 
 interface PharmacyLineCardProps {
   line: PharmacyLineView;
@@ -31,6 +32,8 @@ export const PharmacyLineCard: React.FC<PharmacyLineCardProps> = ({ line, action
         <div className="ph-card-tags">
           <span className="lab-num">{line.orderNumber}</span>
           <span className={`status-pill sm ${PRIORITY_TONE[line.priority]}`}>{PRIORITY_LABEL[line.priority]}</span>
+          {line.takeHome && <TakeHomeTag />}
+          {line.takeHome && line.plannedLeaveAt && <LeavingTime at={line.plannedLeaveAt} />}
           {left && (
             <span className={`ph-due${left.late ? ' is-late' : ''}`}>
               <Clock size={12} aria-hidden="true" />

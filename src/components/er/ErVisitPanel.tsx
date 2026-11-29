@@ -1,3 +1,4 @@
+import { PatientRunningBill } from '../revenue/PatientRunningBill';
 import React, { useEffect, useState } from 'react';
 import { Check, UserPen } from 'lucide-react';
 import { erService } from '../../services';
@@ -8,6 +9,8 @@ import { LabPatientTests } from '../lab/LabPatientTests';
 import { canReadLab } from '../../utils/lab';
 import { PharmacyPatientMedicines } from '../pharmacy/PharmacyPatientMedicines';
 import { canReadPharmacy } from '../../utils/pharmacy';
+import { PatientSchedule } from '../scheduling/PatientSchedule';
+import { canReadScheduling } from '../../utils/scheduling';
 import { ErDispositionBar } from './ErDispositionBar';
 import { ErHandover } from './ErHandover';
 import { FillDetailsDialog } from './FillDetailsDialog';
@@ -90,6 +93,8 @@ export const ErVisitPanel: React.FC<ErVisitPanelProps> = ({ visit, complaints, r
       <DoctorSection visit={visit} now={now} canEdit={canDoctor && !closed} onChanged={changedAndFocus} />
       {canReadLab(role) && <LabPatientTests patientId={visit.patientId} since={visit.arrivedAt} patient={{ id: visit.patientId, name: visit.patientName, uhid: visit.patientUhid }} />}
       {canReadPharmacy(role) && <PharmacyPatientMedicines patientId={visit.patientId} since={visit.arrivedAt} patient={{ id: visit.patientId, name: visit.patientName, uhid: visit.patientUhid }} />}
+      {canReadScheduling(role) && <PatientSchedule patientId={visit.patientId} since={visit.arrivedAt} patient={{ id: visit.patientId, name: visit.patientName, uhid: visit.patientUhid }} />}
+      <PatientRunningBill patientId={visit.patientId} />
       {canDoctor && <ErDispositionBar visit={visit} onChanged={onChanged} onAdmitted={() => headingRef.current?.focus({ preventScroll: true })} />}
       <ErHandover key={visit.id} visit={visit} canEdit={canClinical} onChanged={onChanged} />
       {visit.triage && visit.triage.history.length > 0 && (

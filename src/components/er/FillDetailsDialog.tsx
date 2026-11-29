@@ -2,10 +2,13 @@ import React, { useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { UserPen, X } from 'lucide-react';
 import { useApp } from '../../context/appContextCore';
-import { patientService } from '../../services';
+import { patientService, supportService } from '../../services';
+import { errorMessage } from '../../services/api';
 import type { ErVisit, Patient } from '../../types';
 import { indianMobile } from '../../utils/er';
 import { ageFromDobInput, dobFromInput, isoDay } from '../../utils/clinicDate';
+import { EMPTY_CONTACT_DRAFT, canReadSupport, contactDraftInput, contactDraftProblem, contactDraftTouched, contactVia, type SupportContactDraft } from '../../utils/support';
+import { SupportContactFields } from '../support/SupportContactFields';
 import { useErAction } from './useErAction';
 
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
@@ -19,7 +22,9 @@ interface FillDetailsDialogProps {
 
 /** Fill in the details of an emergency placeholder patient: name and phone are needed, the rest is optional. */
 export const FillDetailsDialog: React.FC<FillDetailsDialogProps> = ({ visit, onClose, onSaved }) => {
-  const { refreshPatients, showToast } = useApp();
+  const { refreshPatients, showToast, user } = useApp();
+  const supportAllowed = canReadSupport(user?.role ?? '');
+  const [contact, setContact] = useState<SupportContactDraft>(EMPTY_CONTACT_DRAFT);
   const uid = useId();
   const boxRef = useRef<HTMLDivElement>(null);
   const { busy, error, setError, run } = useErAction();
@@ -74,7 +79,7 @@ export const FillDetailsDialog: React.FC<FillDetailsDialogProps> = ({ visit, onC
   const phoneProblem = phone.trim() !== '' && !mobile;
   const ageNumber = Number(age);
   const ageProblem = age.trim() !== '' && !(Number.isInteger(ageNumber) && ageNumber >= 0 && ageNumber <= 130);
-  const ready = name.trim().length >= 2 && !!mobile && !ageProblem;
+  const ready = name.trim().length >= 2 && !!mobile && !ageProblem && !(supportAllowed && contactDraftProblem(contact));
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -90,8 +95,18 @@ export const FillDetailsDialog: React.FC<FillDetailsDialogProps> = ({ visit, onC
       })
     );
     if (!saved) return;
+    // Contact and consent have their own route: saved after the patient. A failure keeps the details.
+    let contactFailure: string | null = null;
+    if (supportAllowed && contactDraftTouched(contact)) {
+      try {
+        await supportService.saveContact(visit.patientId, contactDraftInput(contact, contactVia(user?.role ?? '')));
+      } catch (err) {
+        contactFailure = errorMessage(err);
+      }
+    }
     await refreshPatients().catch(() => undefined);
     showToast(`Details saved for ${visit.number}`);
+    if (contactFailure) showToast(`Patient saved; contact and consent were not saved: ${contactFailure}`, 'warning');
     onSaved();
     onClose();
   };
@@ -168,6 +183,7 @@ export const FillDetailsDialog: React.FC<FillDetailsDialogProps> = ({ visit, onC
               <label className="form-label" htmlFor={`${uid}-address`}>Address (optional)</label>
               <input id={`${uid}-address`} className="input-field" autoComplete="off" maxLength={300} value={address} onChange={(e) => setAddress(e.target.value)} />
             </div>
+            {supportAllowed && <SupportContactFields value={contact} onChange={setContact} />}
           </div>
           {error && (
             <p className="admit-error" role="alert">

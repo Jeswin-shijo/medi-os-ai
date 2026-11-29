@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useApp } from '../../context/appContextCore';
 import { Patient } from '../../types';
-import { patientService } from '../../services';
+import { patientService, supportService } from '../../services';
 import { errorMessage } from '../../services/api';
 import { usePatientChart, labHighlightsOf } from '../../hooks/usePatientChart';
 import { ageFromDobInput, displayDate, dobFromInput, isoDay } from '../../utils/clinicDate';
@@ -42,15 +42,31 @@ import {
   UserRound,
   Printer,
   BedDouble,
+  Scissors,
+  CalendarClock,
+  LogOut,
+  MessageSquarePlus,
   type LucideIcon
 } from 'lucide-react';
 import { split, tableMin } from '../../utils/layout';
 import { REQUEST_ROLES, followRequest } from '../../utils/beds';
+import { PatientRunningBill } from '../revenue/PatientRunningBill';
+import { canSeeRevenueTotal } from '../../utils/revenue';
 import { LabOrderFlow } from '../lab/LabPatientTests';
 import { canOrderLab } from '../../utils/lab';
+import { PatientContactLine } from '../support/PatientContactLine';
+import { NewInquiryDialog } from '../support/NewInquiryDialog';
+import { SupportContactFields } from '../support/SupportContactFields';
+import { EMPTY_CONTACT_DRAFT, canReadSupport, contactDraftInput, contactDraftProblem, contactDraftTouched, contactVia, type SupportContactDraft } from '../../utils/support';
 import { MedicineOrderFlow } from '../pharmacy/PharmacyPatientMedicines';
 import { canOrderPharmacy } from '../../utils/pharmacy';
 import { RequestBedDialog } from '../beds/RequestBedDialog';
+import { BookProcedureDialog } from '../scheduling/BookProcedureDialog';
+import { OrderFollowUpDialog } from '../scheduling/OrderFollowUpDialog';
+import { canClinicalScheduling, followUpToast } from '../../utils/scheduling';
+import { OrderDischargeFlow } from '../discharge/OrderDischargeFlow';
+import { PatientDischargeLine } from '../discharge/PatientDischargeLine';
+import { canOrderDischarge } from '../../utils/discharge';
 
 const PAGE_TABS = [
   'All Patients',
@@ -84,7 +100,7 @@ const splitVisit = (value: string) => {
 };
 
 const statusClass = (s: Patient['status']) =>
-  s === 'Today' ? 'today' : s === 'Admitted' ? 'admitted' : s === 'Follow-up' ? 'follow-up' : 'scheduled';
+  s === 'Today' ? 'today' : s === 'Admitted' ? 'admitted' : s === 'Follow-up' ? 'follow-up' : s === 'Deceased' ? 'deceased' : s === 'Left without discharge' ? 'left-without' : 'scheduled';
 
 // Small popover menu used by the row "⋯", panel "⋮", Import and More buttons.
 interface MenuItem {
@@ -101,7 +117,7 @@ const PopMenu: React.FC<{ items: MenuItem[]; align?: 'left' | 'right'; up?: bool
       [align]: 0,
       ...(up ? { bottom: 'calc(100% + 6px)' } : { top: 'calc(100% + 6px)' }),
       minWidth: 190,
-      background: '#ffffff',
+      background: 'var(--bg-card-raised)',
       border: '1px solid var(--border-color)',
       borderRadius: 'var(--radius-md)',
       boxShadow: 'var(--shadow-lg)',
@@ -138,7 +154,7 @@ const FilterBox: React.FC<{ label: string; value: string; options: string[]; onC
       padding: '5px 10px 0',
       border: '1px solid var(--border-color)',
       borderRadius: 'var(--radius-sm)',
-      background: '#ffffff',
+      background: 'var(--bg-input)',
       display: 'flex',
       flexDirection: 'column',
       cursor: 'pointer',
@@ -178,7 +194,7 @@ const cellLine: React.CSSProperties = { fontSize: 12.5, lineHeight: '19px', colo
 const miniCard: React.CSSProperties = {
   border: '1px solid var(--border-color)',
   borderRadius: 'var(--radius-md)',
-  background: '#ffffff'
+  background: 'var(--bg-card)'
 };
 
 const sectionTitle: React.CSSProperties = { fontSize: 12.5, fontWeight: 600, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: 8 };
@@ -195,7 +211,12 @@ export const PatientsScreen: React.FC = () => {
   const [openMenu, setOpenMenu] = useState<string | null>(null);
   const [admitPatient, setAdmitPatient] = useState<Patient | null>(null);
   const [labPatient, setLabPatient] = useState<Patient | null>(null);
+  const [procPatient, setProcPatient] = useState<Patient | null>(null);
+  const [followPatient, setFollowPatient] = useState<Patient | null>(null);
   const [medPatient, setMedPatient] = useState<Patient | null>(null);
+  const [dischargePatient, setDischargePatient] = useState<Patient | null>(null);
+  const [inquiryPatient, setInquiryPatient] = useState<Patient | null>(null);
+  const [newContact, setNewContact] = useState<SupportContactDraft>(EMPTY_CONTACT_DRAFT);
 
   // Filters
   const [department, setDepartment] = useState('All');
@@ -254,6 +275,10 @@ export const PatientsScreen: React.FC = () => {
     e.preventDefault();
     const age = Number.parseInt(newAge, 10);
     if (!newName.trim() || !newPhone.trim()) return;
+    if (contactDraftProblem(newContact)) {
+      showToast(contactDraftProblem(newContact) ?? '', 'warning');
+      return;
+    }
     if (!Number.isFinite(age) || age < 0 || age > 130) {
       showToast('Enter the patient\'s age in years.', 'warning');
       return;
@@ -276,9 +301,20 @@ export const PatientsScreen: React.FC = () => {
         conditions: newConditions.split(',').map((c) => c.trim()).filter(Boolean),
         allergies: []
       });
+      // Contact and consent have their own route: saved after the patient. A failure keeps the patient.
+      const wantsContact = canReadSupport(user?.role ?? '') && contactDraftTouched(newContact);
+      let contactFailure: string | null = null;
+      if (wantsContact) {
+        try {
+          await supportService.saveContact(added.id, contactDraftInput(newContact, contactVia(user?.role ?? '')));
+        } catch (err) {
+          contactFailure = errorMessage(err);
+        }
+      }
       await refreshPatients();
       handleSelectPatient(added);
       setIsAddPatientOpen(false);
+      setNewContact(EMPTY_CONTACT_DRAFT);
       // A fresh form for the next patient: a date of birth left over would verify the wrong person by phone.
       setNewName('');
       setNewAge('');
@@ -289,6 +325,7 @@ export const PatientsScreen: React.FC = () => {
       setNewDepartment('General Medicine');
       setNewConditions('');
       showToast(`Patient ${added.name} registered (UHID ${added.uhid})`);
+      if (contactFailure) showToast(`Patient saved; contact and consent were not saved: ${contactFailure}`, 'warning');
     } catch (err) {
       showToast(`Could not register patient: ${errorMessage(err)}`, 'error');
     }
@@ -368,7 +405,10 @@ export const PatientsScreen: React.FC = () => {
     { label: 'Book Appointment', icon: CalendarPlus, onClick: () => openFor(p, 'appointments') },
     ...(canOrderLab(user?.role ?? '') ? [{ label: 'Order tests', icon: FlaskConical, onClick: () => setLabPatient(p) }] : []),
     ...(canOrderPharmacy(user?.role ?? '') ? [{ label: 'Order medicines', icon: Pill, onClick: () => setMedPatient(p) }] : []),
-    ...(canAdmit && p.status !== 'Admitted' ? [{ label: 'Admit to a bed', icon: BedDouble, onClick: () => setAdmitPatient(p) }] : [])
+    ...(canClinicalScheduling(user?.role ?? '') ? [{ label: 'Book procedure', icon: Scissors, onClick: () => setProcPatient(p) }, { label: 'Order follow-up', icon: CalendarClock, onClick: () => setFollowPatient(p) }] : []),
+    ...(canAdmit && p.status !== 'Admitted' ? [{ label: 'Admit to a bed', icon: BedDouble, onClick: () => setAdmitPatient(p) }] : []),
+    ...(canOrderDischarge(user?.role ?? '') && p.status === 'Admitted' ? [{ label: 'Order discharge', icon: LogOut, onClick: () => setDischargePatient(p) }] : []),
+    ...(canReadSupport(user?.role ?? '') ? [{ label: 'New inquiry', icon: MessageSquarePlus, onClick: () => setInquiryPatient(p) }] : [])
   ];
 
   const summaryText =
@@ -398,7 +438,7 @@ export const PatientsScreen: React.FC = () => {
         subtitle="View, search and manage all your patients"
         actions={
           <>
-            <button className="btn-primary" onClick={() => setIsAddPatientOpen(true)}>
+            <button className="btn-primary" onClick={() => { setNewContact(EMPTY_CONTACT_DRAFT); setIsAddPatientOpen(true); }}>
               <Plus size={18} />
               <span>Add New Patient</span>
             </button>
@@ -446,7 +486,7 @@ export const PatientsScreen: React.FC = () => {
         <div className="medios-card" style={{ padding: '14px 10px 10px', minWidth: 0, display: 'flex', flexDirection: 'column' }}>
           {/* Filter row */}
           <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 8, padding: '0 0 0 2px' }}>
-            <div style={{ position: 'relative', width: 222, flexShrink: 0, height: 40, display: 'flex', border: '1px solid var(--border-color)', borderRadius: 'var(--radius-sm)', background: '#ffffff' }}>
+            <div style={{ position: 'relative', width: 222, flexShrink: 0, height: 40, display: 'flex', border: '1px solid var(--border-color)', borderRadius: 'var(--radius-sm)', background: 'var(--bg-input)' }}>
               <input
                 type="text"
                 placeholder="Search by name, UHID, phone..."
@@ -462,7 +502,7 @@ export const PatientsScreen: React.FC = () => {
               </span>
             </div>
             <FilterBox label="Department" value={department} options={departments} width={84} onChange={(val) => { setDepartment(val); setPage(1); }} />
-            <FilterBox label="Status" value={statusFilter} options={['All', 'Today', 'Admitted', 'Follow-up', 'Discharged']} width={66} onChange={(val) => { setStatusFilter(val); setPage(1); }} />
+            <FilterBox label="Status" value={statusFilter} options={['All', 'Today', 'Admitted', 'Follow-up', 'Discharged', 'Deceased', 'Left without discharge']} width={statusFilter === 'Left without discharge' ? 152 : 66} onChange={(val) => { setStatusFilter(val); setPage(1); }} />
             <FilterBox
               label="Date Range"
               value={dateRange}
@@ -477,7 +517,7 @@ export const PatientsScreen: React.FC = () => {
             <FilterBox label="Risk" value={riskFilter} options={['All', 'High', 'Medium', 'Low']} width={56} onChange={(val) => { setRiskFilter(val); setPage(1); }} />
             <button
               onClick={() => showToast('Advanced filters: blood group, insurance, age band — coming soon', 'info')}
-              style={{ width: 80, height: 46, flexShrink: 0, border: '1px solid var(--border-color)', borderRadius: 'var(--radius-sm)', background: '#ffffff', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 2, fontSize: 'var(--fs-xs)', color: 'var(--text-primary)' }}
+              style={{ width: 80, height: 46, flexShrink: 0, border: '1px solid var(--border-color)', borderRadius: 'var(--radius-sm)', background: 'var(--bg-card-raised)', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 2, fontSize: 'var(--fs-xs)', color: 'var(--text-primary)' }}
             >
               <Funnel size={13} />
               <span>More Filters</span>
@@ -591,7 +631,7 @@ export const PatientsScreen: React.FC = () => {
                         {visit.time && <div style={{ ...cellLine, fontSize: 'var(--fs-sm)', color: 'var(--text-secondary)' }}>{visit.time}</div>}
                       </td>
                       <td style={tdStyle}>
-                        <span className={`status-pill ${statusClass(pat.status)}`} style={{ height: 24, padding: '0 11px', fontSize: 'var(--fs-sm)' }}>
+                        <span className={`status-pill ${statusClass(pat.status)}`} style={{ minHeight: 24, padding: '0 11px', fontSize: 'var(--fs-sm)' }}>
                           {pat.status}
                         </span>
                       </td>
@@ -706,6 +746,9 @@ export const PatientsScreen: React.FC = () => {
                       { label: 'Book Appointment', icon: CalendarPlus, onClick: () => openFor(selectedPatient, 'appointments') },
                       ...(canOrderLab(user?.role ?? '') ? [{ label: 'Order tests', icon: FlaskConical, onClick: () => setLabPatient(selectedPatient) }] : []),
                       ...(canOrderPharmacy(user?.role ?? '') ? [{ label: 'Order medicines', icon: Pill, onClick: () => setMedPatient(selectedPatient) }] : []),
+                      ...(canClinicalScheduling(user?.role ?? '') ? [{ label: 'Book procedure', icon: Scissors, onClick: () => setProcPatient(selectedPatient) }, { label: 'Order follow-up', icon: CalendarClock, onClick: () => setFollowPatient(selectedPatient) }] : []),
+                      ...(canOrderDischarge(user?.role ?? '') && selectedPatient.status === 'Admitted' ? [{ label: 'Order discharge', icon: LogOut, onClick: () => setDischargePatient(selectedPatient) }] : []),
+                      ...(canReadSupport(user?.role ?? '') ? [{ label: 'New inquiry', icon: MessageSquarePlus, onClick: () => setInquiryPatient(selectedPatient) }] : []),
                       { label: 'Patient Documents', icon: FileText, onClick: () => openFor(selectedPatient, 'documents') },
                       { label: 'Print Summary', icon: Printer, onClick: () => showToast(`Preparing summary of ${selectedPatient.name} for print…`) }
                     ]}
@@ -748,10 +791,20 @@ export const PatientsScreen: React.FC = () => {
 
             {drawerSubtab === 'Overview' && (
               <>
+                {/* Running bill: a read-only line for admin, front desk, doctor and nurse */}
+                {canSeeRevenueTotal(user?.role ?? '') && (
+                  <div style={{ ...miniCard, padding: '6px 10px' }}>
+                    <PatientRunningBill patientId={selectedPatient.id} variant="line" />
+                  </div>
+                )}
+                {/* Discharge: one line while a plan is in progress (admin, doctor, nurse, front desk) */}
+                <PatientDischargeLine patientId={selectedPatient.id} boxStyle={{ ...miniCard, padding: '6px 10px' }} />
+                {/* Patient Support: language, who gets family updates and consent (admin, doctor, nurse, front desk) */}
+                <PatientContactLine patientId={selectedPatient.id} boxStyle={{ ...miniCard, padding: '6px 10px' }} />
                 {/* AI summary + vitals */}
                 <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 170px', gap: 8 }}>
                   <div style={{ ...miniCard, overflow: 'hidden' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '5px 8px 5px 8px', background: 'linear-gradient(90deg, var(--purple-light), #eef3fe)' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '5px 8px 5px 8px', background: 'linear-gradient(90deg, var(--purple-light), var(--blue-light))' }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 7, color: 'var(--purple-dark)', fontWeight: 600, fontSize: 12.5 }}>
                         <AiSparkle size={16} />
                         <span>AI Patient Summary</span>
@@ -818,7 +871,7 @@ export const PatientsScreen: React.FC = () => {
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
                     {activeMeds.slice(0, 3).map((m) => (
                       <div key={m.id} style={{ display: 'flex', alignItems: 'center', gap: 12, height: 26, padding: '0 12px 0 8px', border: '1px solid var(--border-subtle)', borderRadius: 'var(--radius-sm)' }}>
-                        <CircleCheck size={15} color="#ffffff" fill="var(--green-emerald)" strokeWidth={2.4} />
+                        <CircleCheck size={15} color="var(--ink-on-bright)" fill="var(--green-emerald)" strokeWidth={2.4} />
                         <span style={{ flex: 1, fontSize: 12.5, color: 'var(--text-primary)' }}>{m.medicine}</span>
                         <span style={{ fontSize: 'var(--fs-xs)', color: 'var(--text-muted)' }}>{m.frequency}</span>
                       </div>
@@ -1118,6 +1171,8 @@ export const PatientsScreen: React.FC = () => {
                   <label className="form-label">Known Conditions (comma-separated)</label>
                   <input type="text" className="input-field" placeholder="e.g. Hypertension, Type 2 Diabetes" value={newConditions} onChange={(e) => setNewConditions(e.target.value)} />
                 </div>
+
+                {canReadSupport(user?.role ?? '') && <SupportContactFields value={newContact} onChange={setNewContact} />}
               </div>
 
               <div className="modal-footer">
@@ -1135,6 +1190,19 @@ export const PatientsScreen: React.FC = () => {
 
       {labPatient && user && <LabOrderFlow patient={labPatient} role={user.role} onClose={() => setLabPatient(null)} />}
       {medPatient && <MedicineOrderFlow patient={medPatient} onClose={() => setMedPatient(null)} />}
+      {dischargePatient && <OrderDischargeFlow patient={dischargePatient} onClose={() => setDischargePatient(null)} />}
+      {inquiryPatient && (
+        <NewInquiryDialog patientId={inquiryPatient.id} onClose={() => setInquiryPatient(null)} onDone={(t) => showToast(`Inquiry ${t.number} ${t.state === 'resolved' ? 'filed as resolved' : 'opened'}`, 'success')} />
+      )}
+      {procPatient && (
+        <BookProcedureDialog
+          initialPatient={procPatient}
+          lockPatient
+          onClose={() => setProcPatient(null)}
+          onDone={(proc, testsNote) => showToast(testsNote ? `${proc.number} booked. ${testsNote}` : `${proc.number} requested: ${proc.procedureName}`)}
+        />
+      )}
+      {followPatient && <OrderFollowUpDialog initialPatient={followPatient} lockPatient onClose={() => setFollowPatient(null)} onDone={(r) => showToast(followUpToast(r))} />}
       {admitPatient && (
         <RequestBedDialog
           patient={admitPatient}

@@ -12,6 +12,10 @@ import { CoordinatorSettings } from '../agents/CoordinatorSettings';
 import { ErSettings } from '../er/ErSettings';
 import { LabSettings } from '../lab/LabSettings';
 import { PharmacySettings } from '../pharmacy/PharmacySettings';
+import { SchedulingSettings } from '../scheduling/SchedulingSettings';
+import { RevenueSettings } from '../revenue/RevenueSettings';
+import { DischargeSettings } from '../discharge/DischargeSettings';
+import { SupportSettings } from '../support/SupportSettings';
 import {
   Settings as SettingsIcon,
   Building2,
@@ -38,12 +42,12 @@ import {
   Camera,
   Trash2,
   Hospital,
+  TabletSmartphone,
   ImageOff,
   UserRound,
   Bot,
   BedDouble,
   Sparkles,
-  ChevronDown,
   MessageSquareDashed,
   RefreshCcw,
   Clock3,
@@ -59,21 +63,34 @@ import {
   Lightbulb,
   Shrink,
   SlidersHorizontal,
-  LucideIcon
+  LucideIcon,
+  CalendarClock,
+  CalendarCheck2,
+  HeartHandshake,
+  IndianRupee
 } from 'lucide-react';
 import { cols } from '../../utils/layout';
+import { Field, SectionTitle, Select, Toggle, type ToggleProps } from '../settings/controls';
+import { INPUT } from '../settings/styles';
+import { DepartmentsPanel } from '../settings/DepartmentsPanel';
+import { ReceptionPanel } from '../settings/ReceptionPanel';
 
 type SettingsTab =
   | 'general'
   | 'hospital'
   | 'users'
   | 'departments'
+  | 'reception'
   | 'clinical'
   | 'ai'
   | 'coordinator'
   | 'er'
   | 'lab'
   | 'pharmacy'
+  | 'discharge'
+  | 'patient-support'
+  | 'scheduling'
+  | 'revenue'
   | 'integrations'
   | 'notifications'
   | 'security'
@@ -87,12 +104,17 @@ const TABS: { id: SettingsTab; label: string; icon: LucideIcon }[] = [
   { id: 'hospital', label: 'Hospital', icon: Building2 },
   { id: 'users', label: 'Users & Roles', icon: Users },
   { id: 'departments', label: 'Departments', icon: ClipboardPlus },
+  { id: 'reception', label: 'Reception Kiosk', icon: TabletSmartphone },
   { id: 'clinical', label: 'Clinical Settings', icon: Diamond },
   { id: 'ai', label: 'AI Assistant', icon: BrainCircuit },
   { id: 'coordinator', label: 'Coordinator', icon: Workflow },
   { id: 'er', label: 'ER', icon: Siren },
   { id: 'lab', label: 'Lab', icon: FlaskConical },
   { id: 'pharmacy', label: 'Pharmacy', icon: Pill },
+  { id: 'discharge', label: 'Discharge', icon: CalendarCheck2 },
+  { id: 'patient-support', label: 'Patient Support', icon: HeartHandshake },
+  { id: 'scheduling', label: 'Scheduling', icon: CalendarClock },
+  { id: 'revenue', label: 'Revenue', icon: IndianRupee },
   { id: 'integrations', label: 'Integrations', icon: Share2 },
   { id: 'notifications', label: 'Notifications', icon: Bell },
   { id: 'security', label: 'Security', icon: ShieldCheck },
@@ -101,67 +123,8 @@ const TABS: { id: SettingsTab; label: string; icon: LucideIcon }[] = [
 ];
 
 // ---------------------------------------------------------------------------
-// Small building blocks (compact form controls as in the design)
+// Small building blocks used only here (the shared form controls are in ../settings/controls)
 // ---------------------------------------------------------------------------
-
-const INPUT: React.CSSProperties = { height: 32, fontSize: 12.5, padding: '0 11px' };
-const SELECT_BASE: React.CSSProperties = { ...INPUT, appearance: 'none', WebkitAppearance: 'none', paddingRight: 32, cursor: 'pointer' };
-
-const SectionTitle: React.FC<{ icon: LucideIcon; color: string; title: string; fill?: boolean; subtitle?: string; right?: React.ReactNode }> = ({ icon: Icon, color, title, fill, subtitle, right }) => (
-  <div style={{ display: 'flex', alignItems: 'center', gap: 12, minHeight: 28 }}>
-    <Icon size={24} color={color} strokeWidth={2.1} fill={fill ? color : 'none'} style={{ flexShrink: 0 }} />
-    <div style={{ flex: 1, minWidth: 0 }}>
-      <h2 style={{ fontSize: 'var(--fs-h3)', fontWeight: 700, color: 'var(--text-primary)', lineHeight: '22px' }}>{title}</h2>
-      {subtitle && <p style={{ fontSize: 'var(--fs-sm)', color: 'var(--text-secondary)', marginTop: 1 }}>{subtitle}</p>}
-    </div>
-    {right}
-  </div>
-);
-
-const Field: React.FC<{ label: string; children: React.ReactNode; style?: React.CSSProperties }> = ({ label, children, style }) => (
-  <div style={style}>
-    <label className="form-label" style={{ fontSize: 12.5, marginBottom: 4, lineHeight: '15px' }}>{label}</label>
-    {children}
-  </div>
-);
-
-interface SelectProps {
-  value: string | number;
-  onChange: (value: string) => void;
-  options: (string | { value: string | number; label: string })[];
-  leading?: React.ReactNode;
-  style?: React.CSSProperties;
-}
-
-/** Native select with the design's chevron (and an optional leading icon). */
-const Select: React.FC<SelectProps> = ({ value, onChange, options, leading, style }) => (
-  <div style={{ position: 'relative' }}>
-    {leading && (
-      <span style={{ position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)', display: 'flex', pointerEvents: 'none' }}>{leading}</span>
-    )}
-    <select
-      className="form-select"
-      style={{ ...SELECT_BASE, paddingLeft: leading ? 38 : 11, ...style }}
-      value={value}
-      onChange={e => onChange(e.target.value)}
-    >
-      {options.map(o => {
-        const opt = typeof o === 'string' ? { value: o, label: o } : o;
-        return <option key={opt.value} value={opt.value}>{opt.label}</option>;
-      })}
-    </select>
-    <ChevronDown size={15} color="var(--text-primary)" strokeWidth={2.2} style={{ position: 'absolute', right: 11, top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none' }} />
-  </div>
-);
-
-type ToggleProps = { checked: boolean; onChange: (checked: boolean) => void; disabled?: boolean };
-
-const Toggle: React.FC<ToggleProps & { label: string }> = ({ checked, onChange, label, disabled }) => (
-  <label className="switch-label" aria-label={label} style={disabled ? { opacity: 0.5, cursor: 'not-allowed' } : undefined}>
-    <input type="checkbox" checked={checked} disabled={disabled} onChange={e => onChange(e.target.checked)} />
-    <span className="switch-slider"></span>
-  </label>
-);
 
 const ToggleRow: React.FC<ToggleProps & { icon: LucideIcon; label: string; height?: number; gap?: number }> = ({ icon: Icon, label, checked, onChange, disabled, height = 28, gap = 12 }) => (
   <div style={{ display: 'flex', alignItems: 'center', gap, height }}>
@@ -243,7 +206,7 @@ export const SettingsScreen: React.FC = () => {
       // The call agent, token queue and Coordinator sections, and the two Bed Agent switches, are saved where
       // they are edited; never send back a stale copy of them.
       const { bedAutoAllocate: _autoAllocate, bedSuggestions: _suggestions, ...ai } = settings.ai;
-      const { coordinator: _coordinator, er: _er, lab: _lab, pharmacy: _pharmacy, ...rest } = settings as SettingsState & { coordinator?: unknown; er?: unknown; lab?: unknown; pharmacy?: unknown };
+      const { coordinator: _coordinator, er: _er, lab: _lab, pharmacy: _pharmacy, scheduling: _scheduling, revenue: _revenue, discharge: _discharge, support: _support, ...rest } = settings as SettingsState & { revenue?: unknown; coordinator?: unknown; er?: unknown; lab?: unknown; pharmacy?: unknown; scheduling?: unknown; discharge?: unknown; support?: unknown };
       const saved = await settingsService.saveSettings({ ...rest, ai, callAgent: undefined, queue: undefined });
       setSettings(saved);
       setSessionTimeout(saved.security.sessionTimeout);
@@ -354,13 +317,13 @@ export const SettingsScreen: React.FC = () => {
       <ScreenHeader
         title="Settings"
         subtitle="Manage your account, hospital settings, AI preferences and system configurations"
-        actions={activeTab === 'coordinator' || activeTab === 'er' || activeTab === 'lab' || activeTab === 'pharmacy' ? undefined : activeTab === 'general' ? (savedBadge || undefined) : <>{savedBadge}{saveButton}</>}
+        actions={activeTab === 'coordinator' || activeTab === 'er' || activeTab === 'lab' || activeTab === 'pharmacy' || activeTab === 'scheduling' || activeTab === 'revenue' || activeTab === 'discharge' || activeTab === 'patient-support' ? undefined : activeTab === 'general' || activeTab === 'departments' || activeTab === 'reception' ? (savedBadge || undefined) : <>{savedBadge}{saveButton}</>}
       />
 
       {/* Settings tabs */}
       <div className="medios-card" style={{ padding: 0, overflow: 'hidden', marginTop: -3 }}>
         <div className="page-tabs" style={{ gap: 2 }}>
-          {TABS.filter(tab => (tab.id !== 'coordinator' && tab.id !== 'er' && tab.id !== 'lab' && tab.id !== 'pharmacy') || user?.role === 'admin').map(tab => {
+          {TABS.filter(tab => (tab.id !== 'coordinator' && tab.id !== 'er' && tab.id !== 'lab' && tab.id !== 'pharmacy' && tab.id !== 'scheduling' && tab.id !== 'revenue' && tab.id !== 'discharge' && tab.id !== 'patient-support') || user?.role === 'admin').map(tab => {
             const Icon = tab.icon;
             const isActive = activeTab === tab.id;
             return (
@@ -762,41 +725,9 @@ export const SettingsScreen: React.FC = () => {
       )}
 
       {/* ===================== DEPARTMENTS ===================== */}
-      {activeTab === 'departments' && (
-        <div className="medios-card" style={{ padding: '14px 18px 18px' }}>
-          <SectionTitle
-            icon={ClipboardPlus}
-            color="var(--blue-text)"
-            title="Hospital Clinical Departments"
-            subtitle="Active OPD units, IPD wards, doctor rosters, and service specialties"
-            right={<button className="btn-primary" onClick={() => showToast('Add department form opened')}><Plus size={15} /> Add Department</button>}
-          />
-          <div className="divider" style={{ margin: '14px 0 16px' }} />
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: 14 }}>
-            {[
-              { name: 'General Medicine', head: 'Dr. Shajin', staff: '8 Doctors', activePatients: 42 },
-              { name: 'Cardiology', head: 'Dr. Venkat Raman', staff: '4 Doctors', activePatients: 28 },
-              { name: 'Radiology & Imaging', head: 'Dr. Ravi Kumar', staff: '3 Specialists', activePatients: 19 },
-              { name: 'Pathology & Lab', head: 'Dr. Meena Swaminathan', staff: '6 Technicians', activePatients: 64 },
-              { name: 'Pediatrics', head: 'Dr. Anita Thomas', staff: '5 Doctors', activePatients: 21 },
-              { name: 'Orthopedics', head: 'Dr. K. Chandran', staff: '4 Surgeons', activePatients: 15 }
-            ].map(dept => (
-              <div key={dept.name} style={BOX}>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
-                  <span style={{ fontWeight: 700, fontSize: 'var(--fs-h4)', color: 'var(--text-primary)' }}>{dept.name}</span>
-                  <span className="badge-pill badge-green">Active</span>
-                </div>
-                <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--text-secondary)', marginBottom: 4 }}>Head: <strong style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{dept.head}</strong></div>
-                <div style={{ fontSize: 'var(--fs-sm)', color: 'var(--text-muted)', marginBottom: 12 }}>Staff: {dept.staff}</div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingTop: 10, borderTop: '1px solid var(--border-subtle)', fontSize: 'var(--fs-sm)' }}>
-                  <span style={{ color: 'var(--text-secondary)' }}>Today's Patients: <strong style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{dept.activePatients}</strong></span>
-                  <button className="btn-secondary btn-sm" onClick={() => showToast(`Configuring ${dept.name}`)}>Configure</button>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
+      {activeTab === 'departments' && <DepartmentsPanel />}
+
+      {activeTab === 'reception' && <ReceptionPanel />}
 
       {/* ===================== CLINICAL SETTINGS ===================== */}
       {activeTab === 'clinical' && (
@@ -948,6 +879,10 @@ export const SettingsScreen: React.FC = () => {
       {activeTab === 'er' && user?.role === 'admin' && <ErSettings />}
       {activeTab === 'lab' && user?.role === 'admin' && <LabSettings />}
       {activeTab === 'pharmacy' && user?.role === 'admin' && <PharmacySettings />}
+      {activeTab === 'scheduling' && user?.role === 'admin' && <SchedulingSettings />}
+      {activeTab === 'revenue' && user?.role === 'admin' && <RevenueSettings />}
+      {activeTab === 'discharge' && user?.role === 'admin' && <DischargeSettings />}
+      {activeTab === 'patient-support' && user?.role === 'admin' && <SupportSettings />}
 
       {/* ===================== INTEGRATIONS ===================== */}
       {activeTab === 'integrations' && (
@@ -958,15 +893,15 @@ export const SettingsScreen: React.FC = () => {
             {[
               { title: 'PACS / DICOM Imaging Server', status: 'Connected', sub: 'dcm4chee Server v5.24 • IP: 192.168.1.120' },
               { title: 'LIMS Lab Analyzer Interface', status: 'Connected', sub: 'Roche Cobas 6000 & Sysmex XN-1000 HL7 Stream' },
-              { title: 'WhatsApp Business API', status: 'Connected', sub: 'Automated prescription & reminder delivery' },
+              { title: 'WhatsApp Business API', status: 'Sample mode · not connected', sub: 'Automated prescription & reminder delivery' },
               { title: 'ABDM / ABHA Digital Mission', status: 'Connected', sub: 'National Health ID & M1/M2/M3 Milestones' },
-              { title: 'SMS Gateway (Twilio / Gupshup)', status: 'Connected', sub: 'High-priority OTP & appointment alerts' },
+              { title: 'SMS Gateway (Twilio / Gupshup)', status: 'Sample mode · not connected', sub: 'High-priority OTP & appointment alerts' },
               { title: 'Razorpay / Insurance TPA Portal', status: 'Configured', sub: 'Instant OPD payments and cashless TPA sync' }
             ].map(integ => (
               <div key={integ.title} style={BOX}>
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
                   <span style={{ fontWeight: 600, fontSize: 13, color: 'var(--text-primary)' }}>{integ.title}</span>
-                  <span className="badge-pill badge-green">{integ.status}</span>
+                  <span className={`badge-pill ${integ.status.startsWith('Sample') ? '' : 'badge-green'}`}>{integ.status}</span>
                 </div>
                 <p style={{ fontSize: 'var(--fs-sm)', color: 'var(--text-secondary)', marginBottom: 12 }}>{integ.sub}</p>
                 <button className="btn-secondary btn-sm" style={{ width: '100%' }} onClick={() => showToast(`Managing ${integ.title}`)}>

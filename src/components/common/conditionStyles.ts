@@ -20,8 +20,8 @@ export const CONDITION_TONES: Record<ConditionTone, { bg: string; fg: string }> 
   blue: { bg: 'var(--blue-light)', fg: 'var(--blue-text)' },
   purple: { bg: 'var(--purple-light)', fg: 'var(--purple-dark)' },
   green: { bg: 'var(--green-light)', fg: 'var(--green-dark)' },
-  amber: { bg: '#fdf3cf', fg: '#8a6100' },
-  pink: { bg: '#fde6f3', fg: '#b0186f' },
+  amber: { bg: 'var(--orange-light)', fg: 'var(--orange-amber)' },
+  pink: { bg: 'color-mix(in srgb, var(--pink-accent) 15%, var(--bg-card))', fg: 'var(--pink-accent)' },
   gray: { bg: 'var(--gray-pill-bg)', fg: 'var(--gray-pill-text)' }
 };
 

@@ -1,5 +1,5 @@
 import React from 'react';
-import { PhoneCall, PhoneIncoming, PhoneOff, PhoneMissed, CalendarCheck, CalendarClock, CircleAlert } from 'lucide-react';
+import { PhoneCall, PhoneIncoming, PhoneOff, PhoneMissed, CalendarCheck, CalendarClock, CircleAlert, HeartPulse } from 'lucide-react';
 import { AgentCall, AppointmentConfirmation, CallStatus } from '../../types';
 import { OUTCOME_META, Tone } from '../../utils/callAgent';
 
@@ -46,7 +46,8 @@ export const CallResultBadge: React.FC<{ call: Pick<AgentCall, 'status' | 'outco
 const PURPOSE_META: Record<AgentCall['purpose'], { label: string; color: string; icon: typeof PhoneCall }> = {
   confirmation: { label: 'Confirmation', color: 'var(--blue-text)', icon: CalendarCheck },
   booking: { label: 'Booking', color: 'var(--purple-dark)', icon: CalendarClock },
-  inbound: { label: 'Inbound', color: 'var(--green-dark)', icon: PhoneIncoming }
+  inbound: { label: 'Inbound', color: 'var(--green-dark)', icon: PhoneIncoming },
+  checkup: { label: 'Check-up', color: 'var(--agent-support)', icon: HeartPulse }
 };
 
 export const PurposeBadge: React.FC<{ purpose: AgentCall['purpose'] }> = ({ purpose }) => {

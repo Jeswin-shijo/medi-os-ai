@@ -33,10 +33,14 @@ import { TasksAlertsScreen } from './components/screens/TasksAlertsScreen';
 import { MessagesScreen } from './components/screens/MessagesScreen';
 import { SettingsScreen } from './components/screens/SettingsScreen';
 import { CoordinatorScreen } from './components/screens/CoordinatorScreen';
+import { AgentSwarmScreen } from './components/screens/AgentSwarmScreen';
 import { ErAgentScreen } from './components/screens/ErAgentScreen';
 import { LabAgentScreen } from './components/screens/LabAgentScreen';
 import { PharmacyAgentScreen } from './components/screens/PharmacyAgentScreen';
-import { AgentPlaceholderScreen } from './components/screens/AgentPlaceholderScreen';
+import { SchedulingAgentScreen } from './components/screens/SchedulingAgentScreen';
+import { RevenueAgentScreen } from './components/screens/RevenueAgentScreen';
+import { DischargeAgentScreen } from './components/screens/DischargeAgentScreen';
+import { PatientSupportAgentScreen } from './components/screens/PatientSupportAgentScreen';
 import { LoginScreen } from './components/screens/LoginScreen';
 
 const MainLayout: React.FC = () => {
@@ -58,6 +62,8 @@ const MainLayout: React.FC = () => {
         return <BedsScreen />;
       case 'bed-agent':
         return <BedAgentScreen />;
+      case 'agent-swarm':
+        return <AgentSwarmScreen />;
       case 'coordinator':
         return <CoordinatorScreen />;
       case 'er-agent':
@@ -67,13 +73,13 @@ const MainLayout: React.FC = () => {
       case 'pharmacy-agent':
         return <PharmacyAgentScreen />;
       case 'discharge-agent':
-        return <AgentPlaceholderScreen agent="discharge" />;
+        return <DischargeAgentScreen />;
       case 'scheduling-agent':
-        return <AgentPlaceholderScreen agent="scheduling" />;
+        return <SchedulingAgentScreen />;
       case 'revenue-agent':
-        return <AgentPlaceholderScreen agent="revenue" />;
+        return <RevenueAgentScreen />;
       case 'patient-support-agent':
-        return <AgentPlaceholderScreen agent="patient-support" />;
+        return <PatientSupportAgentScreen />;
       case 'call-agent':
         return <CallAgentScreen />;
       case 'consultation':

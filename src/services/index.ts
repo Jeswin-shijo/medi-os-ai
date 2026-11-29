@@ -58,6 +58,7 @@ import {
   SuggestBedsRequest,
   BedRequest,
   BedRequestQuery,
+  LeavingSoonBed,
   CreateBedRequestBody,
   BedOverview,
   SnapshotRange,
@@ -110,7 +111,113 @@ import {
   Ladder,
   RequestType,
   RuleView,
-  StaffUser
+  StaffUser,
+  Department,
+  OpDoctor,
+  OpSession,
+  SchedulingAppointment,
+  SchedulingBoard,
+  SchedulingBookInput,
+  SchedulingCatalogue,
+  SchedulingConfig,
+  SchedulingConsult,
+  SchedulingConsultInput,
+  SchedulingConsultStatus,
+  SchedulingDoctor,
+  SchedulingFollowUpInput,
+  SchedulingLeave,
+  SchedulingMoveInput,
+  SchedulingOnDuty,
+  SchedulingOverview,
+  SchedulingProcedure,
+  SchedulingProcedureInput,
+  SchedulingProcedureStatus,
+  SchedulingRoom,
+  SchedulingRoomBlock,
+  SchedulingRoster,
+  SchedulingRosterEntry,
+  SchedulingRosterEntryInput,
+  SchedulingSeriesPoint,
+  SchedulingSeriesRange,
+  SchedulingSlot,
+  SchedulingStaff,
+  SchedulingStaffInput,
+  SchedulingSummary,
+  SchedulingWaitItem,
+  SchedulingWaitStatus,
+  RevenueBill,
+  RevenueBillFilter,
+  RevenueBillView,
+  RevenueChargeInput,
+  RevenueChargeLine,
+  RevenueConfig,
+  RevenueCorrection,
+  RevenueCorrectionInput,
+  RevenueEstimate,
+  RevenueEstimateRow,
+  RevenueFinalWarning,
+  RevenueOverview,
+  RevenuePendingApproval,
+  RevenuePatientTotal,
+  RevenuePayMode,
+  RevenuePayment,
+  RevenuePaymentInput,
+  RevenuePaymentRow,
+  RevenuePriceCategory,
+  RevenuePriceInput,
+  RevenuePriceItem,
+  RevenueReceipt,
+  RevenueRefund,
+  RevenueSeriesPoint,
+  RevenueSeriesRange,
+  RevenueText,
+  Saved,
+  ReceptionSettings,
+  OpVisit,
+  OpVisitFilter,
+  DischargeConfig,
+  DischargeDetail,
+  DischargeGatePass,
+  DischargeLeftRow,
+  DischargeLeftWithoutInput,
+  DischargeLineKey,
+  DischargeOrderInput,
+  DischargeOrderPatch,
+  DischargeOverview,
+  DischargePatientLine,
+  DischargeQueueFilter,
+  DischargeQueueRow,
+  DischargeSummaryRow,
+  DischargeSummarySave,
+  DischargeSummaryView,
+  DischargeText,
+  DischargeTickInput,
+  PharmacyLineInput,
+  CheckupAnswersInput,
+  CheckupDetail,
+  CheckupRow,
+  CheckupTab,
+  PatientUpdateView,
+  SupportConfig,
+  SupportContactInput,
+  SupportContactView,
+  SupportFaqInput,
+  SupportFaqPatch,
+  SupportFaqView,
+  SupportFeedbackInput,
+  SupportFeedbackQuery,
+  SupportFeedbackView,
+  SupportOverview,
+  SupportTemplatePatch,
+  SupportTemplateView,
+  SupportText,
+  SupportTicketDetail,
+  SupportTicketInput,
+  SupportTicketQuery,
+  SupportTicketRow,
+  SupportTicketState,
+  SupportTicketType,
+  SupportUpdateQuery
 } from '../types';
 import { api, refreshSession, session, SessionPayload } from './api';
 import { displayDate, displayTime } from '../utils/clinicDate';
@@ -265,7 +372,8 @@ export const billingService = {
 
 // Follow-up Service
 export const followUpService = {
-  getFollowUps: () => api<FollowUpItem[]>('/follow-ups'),
+  /** Every follow-up, or one patient's by UHID. */
+  getFollowUps: (q: { uhid?: string } = {}) => api<FollowUpItem[]>('/follow-ups', { query: { uhid: q.uhid } }),
   updateStatus: (id: string, status: FollowUpItem['status']) =>
     api<FollowUpItem>(`/follow-ups/${id}/status`, { method: 'PATCH', body: { status } }),
   addFollowUp: (item: Omit<FollowUpItem, 'id'>) => api<FollowUpItem>('/follow-ups', { method: 'POST', body: item }),
@@ -331,7 +439,8 @@ export const settingsService = {
   /** The API merges each section sent over the stored one, key by key, so a section may carry only the keys that change. */
   saveSettings: (settings: SettingsPatch) => api<SettingsState>('/settings', { method: 'PUT', body: settings }),
   saveCallAgent: (callAgent: Partial<CallAgentSettings>) => api<SettingsState>('/settings', { method: 'PUT', body: { callAgent } }),
-  saveQueue: (queue: Partial<QueueSettings>) => api<SettingsState>('/settings', { method: 'PUT', body: { queue } })
+  saveQueue: (queue: Partial<QueueSettings>) => api<SettingsState>('/settings', { method: 'PUT', body: { queue } }),
+  saveReception: (reception: Partial<ReceptionSettings>) => api<SettingsState>('/settings', { method: 'PUT', body: { reception } })
 };
 
 // AI Call Agent: the backend places calls through a voice provider and applies each
@@ -368,6 +477,8 @@ export interface IssueTokenRequest {
   appointmentId?: string;
   priority?: boolean;
   note?: string;
+  /** The doctor's line to join; when omitted, the appointment's own doctor, else the default doctor. */
+  doctorId?: string;
 }
 
 /** What a call changed: the room's previous token (completed) and the one now called. */
@@ -448,6 +559,8 @@ export const bedRequestService = {
     return api<BedRequest[]>(`/beds/requests${qs ? `?${qs}` : ''}`);
   },
   get: (id: string) => api<BedRequest>(`/beds/requests/${enc(id)}`),
+  /** For a waiting request: beds whose patient has a discharge order and that the rules would offer once free (nothing is held). */
+  leavingSoon: (id: string) => api<LeavingSoonBed[]>(`/beds/requests/${enc(id)}/leaving-soon`),
   cancel: (id: string) => api<BedRequest>(`/beds/requests/${enc(id)}/cancel`, POST),
   /** `confirm` true adds a need found in the notes; false dismisses it. */
   notesNeed: (id: string, need: Need, confirm: boolean) =>
@@ -578,4 +691,309 @@ export const pharmacyAgentService = {
   settings: () => api<PharmacySettings>('/pharmacy/settings'),
   /** Admin only: `targets` and/or `nearExpiryDays`. */
   saveSettings: (body: { targets?: Partial<Record<keyof PharmacyTargets, Partial<Record<'stat' | 'urgent' | 'routine', number>>>>; nearExpiryDays?: number }) => api<PharmacySettings>('/pharmacy/settings', { method: 'PUT', body })
+};
+
+// Outpatient catalog: the departments and doctors the reception kiosk offers.
+export type DepartmentInput = Omit<Department, 'id'>;
+export type DepartmentChanges = Partial<Omit<DepartmentInput, 'code'>>;
+export type OpDoctorInput = Omit<OpDoctor, 'id' | 'avgConsultMinutes' | 'active' | 'userId'> &
+  Partial<Pick<OpDoctor, 'avgConsultMinutes' | 'active' | 'userId'>>;
+export type OpDoctorChanges = Partial<Omit<OpDoctorInput, 'sessions'>> & { sessions?: OpSession[] };
+
+export const opdService = {
+  departments: (opts: { activeOnly?: boolean } = {}) =>
+    api<Department[]>('/opd/departments', { query: { active: opts.activeOnly ? 'true' : undefined } }),
+  doctors: (opts: { department?: string; activeOnly?: boolean } = {}) =>
+    api<OpDoctor[]>('/opd/doctors', { query: { department: opts.department, active: opts.activeOnly ? 'true' : undefined } }),
+  createDepartment: (input: DepartmentInput) => api<Department>('/opd/departments', { method: 'POST', body: input }),
+  updateDepartment: (id: string, changes: DepartmentChanges) => api<Department>(`/opd/departments/${enc(id)}`, { method: 'PATCH', body: changes }),
+  createDoctor: (input: OpDoctorInput) => api<OpDoctor>('/opd/doctors', { method: 'POST', body: input }),
+  updateDoctor: (id: string, changes: OpDoctorChanges) => api<OpDoctor>(`/opd/doctors/${enc(id)}`, { method: 'PATCH', body: changes }),
+  suggestPrefix: (departmentCode: string) => api<{ tokenPrefix: string }>('/opd/doctors/suggest-prefix', { query: { department: departmentCode } })
+};
+
+
+// Scheduling Agent: one method per route under /api/scheduling. Times are on the clinic clock.
+export const schedulingService = {
+  overview: (day?: string) => api<SchedulingOverview>('/scheduling/overview', { query: { day } }),
+  snapshots: (range: SchedulingSeriesRange = '24h') => api<{ range: SchedulingSeriesRange; points: SchedulingSeriesPoint[] }>('/scheduling/snapshots', { query: { range } }),
+  /** "Summarise today": the AI sees counts only. */
+  summary: () => api<SchedulingSummary>('/scheduling/summary', { method: 'POST' }),
+  catalogue: () => api<SchedulingCatalogue>('/scheduling/catalogue'),
+
+  // Doctors and appointments
+  /** Pickers pass `activeOnly: true`. */
+  doctors: (opts: { activeOnly?: boolean } = {}) =>
+    api<{ doctors: SchedulingDoctor[] }>('/scheduling/doctors', { query: { activeOnly: opts.activeOnly ? 'true' : undefined } }).then((r) => r.doctors),
+  /** Admin: slot length and leave. A doctor: leave on their own profile. */
+  setDoctorProfile: (id: string, body: { slotMinutes?: number; leave?: (Pick<SchedulingLeave, 'from' | 'to'> & { reason?: string })[] }) =>
+    api<SchedulingDoctor>(`/scheduling/doctors/${enc(id)}/profile`, { method: 'PUT', body }),
+  doctorSlots: (id: string, opts: { from?: string; count?: number } = {}) =>
+    api<{ slots: SchedulingSlot[] }>(`/scheduling/doctors/${enc(id)}/slots`, { query: { from: opts.from, count: opts.count } }).then((r) => r.slots),
+  appointments: (date: string, doctorId?: string) =>
+    api<{ appointments: SchedulingAppointment[] }>('/scheduling/appointments', { query: { date, doctorId } }).then((r) => r.appointments),
+  book: (body: SchedulingBookInput) => api<SchedulingAppointment>('/scheduling/appointments', { method: 'POST', body }),
+  moveAppointment: (id: string, body: SchedulingMoveInput) => api<SchedulingAppointment>(`/scheduling/appointments/${enc(id)}/move`, { method: 'PATCH', body }),
+  cancelAppointment: (id: string, reason: string) => api<SchedulingAppointment>(`/scheduling/appointments/${enc(id)}/cancel`, { method: 'PATCH', body: { reason } }),
+  wantsEarlier: (id: string) => api<SchedulingWaitItem>(`/scheduling/appointments/${enc(id)}/wants-earlier`, { method: 'POST' }),
+
+  // Procedures
+  procedures: (opts: { status?: SchedulingProcedureStatus; day?: string; patientId?: string } = {}) =>
+    api<{ procedures: SchedulingProcedure[] }>('/scheduling/procedures', { query: { status: opts.status, day: opts.day, patientId: opts.patientId } }).then((r) => r.procedures),
+  board: (day: string) => api<SchedulingBoard>('/scheduling/procedures/board', { query: { day } }),
+  requestProcedure: (body: SchedulingProcedureInput) => api<SchedulingProcedure>('/scheduling/procedures', { method: 'POST', body }),
+  activateCathLab: (patientId: string, note?: string) => api<SchedulingProcedure>('/scheduling/procedures/activate-cath-lab', { method: 'POST', body: { patientId, note } }),
+  startProcedure: (id: string) => api<SchedulingProcedure>(`/scheduling/procedures/${enc(id)}/start`, { method: 'POST' }),
+  finishProcedure: (id: string, note?: string) => api<SchedulingProcedure>(`/scheduling/procedures/${enc(id)}/done`, { method: 'POST', body: { note } }),
+  cancelProcedure: (id: string, reason: string) => api<SchedulingProcedure>(`/scheduling/procedures/${enc(id)}/cancel`, { method: 'POST', body: { reason } }),
+
+  // Consults
+  consults: (status?: SchedulingConsultStatus | 'open', patientId?: string) => api<{ consults: SchedulingConsult[] }>('/scheduling/consults', { query: { status, patientId } }).then((r) => r.consults),
+  requestConsult: (body: SchedulingConsultInput) => api<SchedulingConsult>('/scheduling/consults', { method: 'POST', body }),
+  acceptConsult: (id: string) => api<SchedulingConsult>(`/scheduling/consults/${enc(id)}/accept`, { method: 'POST' }),
+  seenConsult: (id: string) => api<SchedulingConsult>(`/scheduling/consults/${enc(id)}/seen`, { method: 'POST' }),
+  repageConsult: (id: string, userId: string) => api<SchedulingConsult>(`/scheduling/consults/${enc(id)}/repage`, { method: 'POST', body: { userId } }),
+  cancelConsult: (id: string, reason: string) => api<SchedulingConsult>(`/scheduling/consults/${enc(id)}/cancel`, { method: 'POST', body: { reason } }),
+
+  // Roster and staff
+  roster: (from: string) => api<SchedulingRoster>('/scheduling/roster', { query: { from } }),
+  /** Admin only. */
+  setRosterEntry: (body: SchedulingRosterEntryInput) => api<SchedulingRosterEntry>('/scheduling/roster/entries', { method: 'PUT', body }),
+  removeRosterEntry: (id: string) => api<{ ok?: boolean }>(`/scheduling/roster/entries/${enc(id)}`, { method: 'DELETE' }),
+  copyWeek: (from: string, to: string) => api<{ copied: number; skipped: number }>('/scheduling/roster/copy-week', { method: 'POST', body: { from, to } }),
+  staff: () => api<{ staff: SchedulingStaff[] }>('/scheduling/staff').then((r) => r.staff),
+  /** Admin only: creates a staff member, or updates the one with `id`. */
+  saveStaff: (body: SchedulingStaffInput) => api<SchedulingStaff>('/scheduling/staff', { method: 'PUT', body }),
+  /** Admin only: logins not linked to another staff member; `staffId` keeps that member's own login in the list. */
+  staffLogins: (staffId?: string) => api<{ logins: { id: string; name: string; email: string; role: string }[] }>('/scheduling/staff/logins', { query: { staffId } }).then((r) => r.logins),
+  dutyNow: () => api<{ onDuty: SchedulingOnDuty[] }>('/scheduling/duty-now').then((r) => r.onDuty),
+
+  // Rooms
+  rooms: () => api<{ rooms: SchedulingRoom[] }>('/scheduling/rooms').then((r) => r.rooms),
+  /** Admin only. `from` and `to` are moments like 2026-10-05T14:30. */
+  blockRoom: (key: string, body: { from: string; to: string; reason?: string }) => api<SchedulingRoomBlock>(`/scheduling/rooms/${enc(key)}/blocks`, { method: 'POST', body }),
+  removeRoomBlock: (id: string) => api<{ ok?: boolean }>(`/scheduling/rooms/blocks/${enc(id)}`, { method: 'DELETE' }),
+
+  // Waitlist and follow-ups
+  waitlist: (status: SchedulingWaitStatus = 'open') => api<{ items: SchedulingWaitItem[] }>('/scheduling/waitlist', { query: { status } }).then((r) => r.items),
+  bookOffered: (id: string, index: number) => api<SchedulingWaitItem>(`/scheduling/waitlist/${enc(id)}/book`, { method: 'POST', body: { index } }),
+  findOtherTimes: (id: string) => api<SchedulingWaitItem>(`/scheduling/waitlist/${enc(id)}/find`, { method: 'POST' }),
+  cancelWaiting: (id: string, reason: string) => api<SchedulingWaitItem>(`/scheduling/waitlist/${enc(id)}/cancel`, { method: 'POST', body: { reason } }),
+  orderFollowUp: (body: SchedulingFollowUpInput) =>
+    api<{ followUpId: string; status: 'booked' | 'waitlisted'; appointmentId?: string; date?: string; time?: string; waitItemId?: string }>('/scheduling/followups', { method: 'POST', body }),
+
+  // Settings
+  settings: () => api<SchedulingConfig>('/scheduling/settings'),
+  /** Admin only: any of the sections of SchedulingConfig. */
+  saveSettings: (body: Partial<SchedulingConfig>) => api<SchedulingConfig>('/scheduling/settings', { method: 'PUT', body })
+};
+
+
+// Revenue Agent: one method per route under /api/revenue. Money is whole rupees; times are on the clinic clock.
+export const revenueService = {
+  /** `day` is a clinic day as YYYY-MM-DD; it defaults to today. */
+  overview: (day?: string) => api<RevenueOverview>('/revenue/overview', { query: { day } }),
+  snapshots: (range: RevenueSeriesRange = '24h') => api<{ range: RevenueSeriesRange; points: RevenueSeriesPoint[] }>('/revenue/snapshots', { query: { range } }),
+  /** "Explain this bill": the AI sees category totals and counts only. */
+  explain: (billId: string) => api<RevenueText>(`/revenue/explain/${enc(billId)}`, { method: 'POST' }),
+  /** "Summarise today": the AI sees totals and counts only. */
+  summary: () => api<RevenueText>('/revenue/summary', { method: 'POST' }),
+
+  // Bills
+  bills: (filter: RevenueBillFilter = {}) => api<RevenueBill[]>('/revenue/bills', { query: { state: filter.state, kind: filter.kind, q: filter.q } }),
+  bill: (id: string) => api<RevenueBillView>(`/revenue/bills/${enc(id)}`),
+  /** Write routes return the saved record keyed `id` (Saved<T>); reads are keyed `_id`. A desk charge returns the line itself. */
+  addCharge: (id: string, body: RevenueChargeInput) => api<Saved<RevenueChargeLine>>(`/revenue/bills/${enc(id)}/charges`, { method: 'POST', body }),
+  recordPayment: (id: string, body: RevenuePaymentInput) => api<Saved<RevenuePayment>>(`/revenue/bills/${enc(id)}/payments`, { method: 'POST', body }),
+  requestFinal: (id: string) => api<{ requested: boolean }>(`/revenue/bills/${enc(id)}/final/request`, { method: 'POST' }),
+  prepareFinal: (id: string) => api<{ warnings: RevenueFinalWarning[]; view: RevenueBillView }>(`/revenue/bills/${enc(id)}/final/prepare`, { method: 'POST' }),
+  settle: (id: string) => api<Saved<RevenueBill>>(`/revenue/bills/${enc(id)}/settle`, { method: 'POST' }),
+  /** An admin's own request applies at once; anyone else's waits in Approvals. */
+  requestCorrection: (id: string, body: RevenueCorrectionInput) => api<Saved<RevenueCorrection> | null>(`/revenue/bills/${enc(id)}/corrections`, { method: 'POST', body }),
+  requestRefund: (id: string) => api<Saved<RevenueRefund>>(`/revenue/bills/${enc(id)}/refund`, { method: 'POST' }),
+
+  /** Corrections and refunds waiting for an admin, newest first. A desk user reads; an admin decides through the Coordinator. */
+  pendingApprovals: () => api<RevenuePendingApproval[]>('/revenue/approvals'),
+
+  // Estimates
+  /** The estimate of every bill not yet settled, of any kind, newest first, each with its bill. */
+  estimates: () => api<RevenueEstimateRow[]>('/revenue/estimates'),
+  estimate: (billId: string) => api<RevenueEstimate | null>(`/revenue/estimates/${enc(billId)}`),
+  editEstimate: (id: string, body: { days?: number; extra?: { name: string; amount: number }[] }) => api<RevenueEstimate>(`/revenue/estimates/${enc(id)}`, { method: 'PUT', body }),
+
+  // Payments and refunds
+  /** A clinic day's payments, newest first (`day` defaults to today). */
+  payments: (day?: string) => api<RevenuePaymentRow[]>('/revenue/payments', { query: { day } }),
+  /** Admin only. */
+  cancelPayment: (id: string, reason: string) => api<Saved<RevenuePayment>>(`/revenue/payments/${enc(id)}/cancel`, { method: 'POST', body: { reason } }),
+  receipt: (id: string) => api<RevenueReceipt>(`/revenue/payments/${enc(id)}/receipt`),
+  payRefund: (id: string, body: { mode: RevenuePayMode; reference?: string }) => api<Saved<RevenueRefund>>(`/revenue/refunds/${enc(id)}/pay`, { method: 'POST', body }),
+
+  // Price list and settings
+  priceList: (filter: { category?: RevenuePriceCategory; q?: string } = {}) => api<RevenuePriceItem[]>('/revenue/price-list', { query: { category: filter.category, q: filter.q } }),
+  /** Admin only. */
+  savePrice: (body: RevenuePriceInput) => api<RevenuePriceItem>('/revenue/price-list', { method: 'PUT', body }),
+  settings: () => api<RevenueConfig>('/revenue/settings'),
+  /** Admin only. */
+  saveSettings: (body: Partial<RevenueConfig>) => api<RevenueConfig>('/revenue/settings', { method: 'PUT', body }),
+
+  // Running total (admin, front desk, doctor, nurse): one line, never a bill
+  patientTotal: (patientId: string) => api<RevenuePatientTotal | null>(`/revenue/patients/${enc(patientId)}/total`)
+};
+
+// Reception: the front desk's side of the kiosk (cash at the counter, the day's visits).
+export const receptionService = {
+  status: () => api<{ paymentProvider: 'sample' | 'none'; smsProvider: 'sample' | 'none' }>('/reception/status'),
+  visits: (query: { status?: OpVisitFilter; date?: string } = {}) => api<OpVisit[]>('/reception/visits', { query }),
+  confirmCash: (id: string) => api<OpVisit>(`/reception/visits/${enc(id)}/confirm-cash`, { method: 'POST' }),
+  cancel: (id: string) => api<OpVisit>(`/reception/visits/${enc(id)}/cancel`, { method: 'POST' })
+};
+
+// Discharge Agent: one method per route under /api/discharge (28). A change to a plan or an order answers with that
+// plan's checklist panel (DischargeDetail), so the page shows what the server now holds; the summary routes answer with
+// the summary, the gate pass with what it prints. Times are on the clinic clock, except the clocks' due times.
+export const dischargeService = {
+  // The page (admin, doctor, nurse, front desk)
+  /** The five cards and "Today and tomorrow". */
+  overview: () => api<DischargeOverview>('/discharge/overview'),
+  /** Every plan in progress, filtered by ward, doctor, status or search. */
+  queue: (filter: DischargeQueueFilter = {}) => api<DischargeQueueRow[]>('/discharge/queue', { query: { ward: filter.ward, doctor: filter.doctor, status: filter.status, q: filter.q } }),
+  /** The checklist panel of a plan. */
+  detail: (planId: string) => api<DischargeDetail>(`/discharge/plans/${enc(planId)}`),
+  /** The checklist panel found by the admission (404 when it has no plan, such as a sample one). */
+  byAdmission: (admissionId: string) => api<DischargeDetail>(`/discharge/admissions/${enc(admissionId)}`),
+  /** "Discharge: 5 of 7 done"; null with no plan in progress. */
+  patientLine: (patientId: string) => api<DischargePatientLine | null>(`/discharge/patients/${enc(patientId)}/line`),
+  /** Unsigned summaries of orders in progress, oldest draft first. */
+  toSign: () => api<DischargeSummaryRow[]>('/discharge/summaries/to-sign'),
+  /** The stays that ended today, newest first. */
+  leftToday: () => api<DischargeLeftRow[]>('/discharge/left-today'),
+  /** "Summarise today": the AI sees counts only. */
+  daySummary: () => api<DischargeText>('/discharge/day-summary', POST),
+
+  // Plans
+  /** Doctor or admin. `targetDay` is YYYY-MM-DD, today or later. */
+  setTarget: (planId: string, targetDay: string, note?: string) => api<DischargeDetail>(`/discharge/plans/${enc(planId)}/target`, { method: 'PATCH', body: { targetDay, note } }),
+  /** Doctor or admin: places the take-home medicines and books the follow-up. */
+  order: (planId: string, body: DischargeOrderInput) => api<DischargeDetail>(`/discharge/plans/${enc(planId)}/order`, { method: 'POST', body }),
+  /** Nurse or admin. */
+  leftWithoutDischarge: (planId: string, body: DischargeLeftWithoutInput) => api<DischargeDetail>(`/discharge/plans/${enc(planId)}/left-without-discharge`, { method: 'POST', body }),
+
+  // Orders
+  /** Doctor or admin: the live safety flags of take-home medicines for the plan's patient (nothing is saved). */
+  check: (planId: string, lines: PharmacyLineInput[]) => api<PharmacyCheckResult>('/discharge/orders/check', { method: 'POST', body: { planId, lines } }),
+  /** Doctor or admin, while the patient is still in the bed: only what is sent changes. */
+  edit: (orderId: string, body: DischargeOrderPatch) => api<DischargeDetail>(`/discharge/orders/${enc(orderId)}`, { method: 'PATCH', body }),
+  /** Doctor or admin; the reason stays on the order. */
+  cancel: (orderId: string, reason: string) => api<DischargeDetail>(`/discharge/orders/${enc(orderId)}/cancel`, { method: 'POST', body: { reason } }),
+  /** Doctor or admin: open the discharge window now. */
+  startNow: (orderId: string) => api<DischargeDetail>(`/discharge/orders/${enc(orderId)}/start-now`, POST),
+  /** A doctor's line or "not needed" needs a doctor or admin; a nurse's line a nurse or admin. */
+  tick: (orderId: string, key: DischargeLineKey, body: DischargeTickInput) => api<DischargeDetail>(`/discharge/orders/${enc(orderId)}/lines/${enc(key)}`, { method: 'POST', body }),
+  /** Doctor or admin: never a request with a critical result to acknowledge. */
+  followUpLater: (orderId: string, requestId: string) => api<DischargeDetail>(`/discharge/orders/${enc(orderId)}/lab/${enc(requestId)}/follow-up-later`, POST),
+  /** Admin only: the bill line done when the stay has no bill at all. */
+  overrideBill: (orderId: string, reason: string) => api<DischargeDetail>(`/discharge/orders/${enc(orderId)}/bill-override`, { method: 'POST', body: { reason } }),
+
+  // The summary
+  /** Drafted first if there is none. */
+  summary: (orderId: string) => api<DischargeSummaryView>(`/discharge/orders/${enc(orderId)}/summary`),
+  /** Doctor or admin: 409 SUMMARY_CHANGED unless `seen` is the version the editor loaded. */
+  saveSummary: (orderId: string, body: DischargeSummarySave) => api<DischargeSummaryView>(`/discharge/orders/${enc(orderId)}/summary`, { method: 'PUT', body }),
+  /** Doctor or admin: 409 SUMMARY_CHANGED unless `seen` is the version the editor loaded. */
+  signSummary: (orderId: string, seen: string) => api<DischargeSummaryView>(`/discharge/orders/${enc(orderId)}/summary/sign`, { method: 'POST', body: { seen } }),
+  /** Doctor or admin: Edit and re-sign (the signed document is archived). */
+  unlockSummary: (orderId: string) => api<DischargeSummaryView>(`/discharge/orders/${enc(orderId)}/summary/unlock`, POST),
+  /** Doctor or admin: only unsigned and not written by hand. */
+  redraftCourse: (orderId: string) => api<DischargeSummaryView>(`/discharge/orders/${enc(orderId)}/summary/redraft-course`, POST),
+
+  // Leaving (nurse, front desk, admin)
+  /** Once Ready; a later print, and one after leaving, is a reprint. */
+  gatePass: (orderId: string) => api<DischargeGatePass>(`/discharge/orders/${enc(orderId)}/gate-pass`, POST),
+  /** After the gate pass (Home, Transfer, Against advice). */
+  left: (orderId: string) => api<DischargeDetail>(`/discharge/orders/${enc(orderId)}/left`, POST),
+  /** Died. */
+  bodyReleased: (orderId: string) => api<DischargeDetail>(`/discharge/orders/${enc(orderId)}/body-released`, POST),
+
+  // Settings
+  settings: () => api<DischargeConfig>('/discharge/settings'),
+  /** Admin only. */
+  saveSettings: (body: Partial<DischargeConfig>) => api<DischargeConfig>('/discharge/settings', { method: 'PUT', body })
+};
+
+// Patient Support Agent: one method per route under /api/support (29). Every read is for admin, doctor, nurse and front
+// desk; pharmacist and lab get 403 on every route. A change to a ticket or a check-up answers with its detail, so the page
+// shows what the server now holds. Times are real time, except a check-up's leftAt, dueDay and nextTryAt (clinic clock).
+export const supportService = {
+  // The page
+  /** The cards, the queues, the workflow and the rule insights. */
+  overview: () => api<SupportOverview>('/support/overview'),
+  /** "Summarise today": the AI sees counts only. */
+  daySummary: () => api<SupportText>('/support/day-summary', POST),
+
+  // Tickets
+  /** Newest first. */
+  tickets: (q: SupportTicketQuery = {}) =>
+    api<SupportTicketRow[]>('/support/tickets', {
+      query: { shown: q.shown, state: q.state, ticketType: q.ticketType, owner: q.owner, q: q.q, today: q.today ? 'true' : undefined, limit: q.limit }
+    }),
+  /** With its notes and the call transcript. */
+  ticket: (id: string) => api<SupportTicketDetail>(`/support/tickets/${enc(id)}`),
+  /** A ticket taken at the desk (its source is always `desk`). */
+  openTicket: (body: SupportTicketInput) => api<SupportTicketRow>('/support/tickets', { method: 'POST', body }),
+  /** The first note of a round is its first response. */
+  addNote: (id: string, body: string) => api<SupportTicketDetail>(`/support/tickets/${enc(id)}/notes`, { method: 'POST', body: { body } }),
+  setTicketState: (id: string, state: SupportTicketState) => api<SupportTicketDetail>(`/support/tickets/${enc(id)}/state`, { method: 'POST', body: { state } }),
+  /** To the owner of another type: a new round with a fresh due time. */
+  handOn: (id: string, ticketType: SupportTicketType, note?: string) =>
+    api<SupportTicketDetail>(`/support/tickets/${enc(id)}/hand-on`, { method: 'POST', body: { ticketType, note } }),
+  resolveTicket: (id: string, resolution: string) => api<SupportTicketDetail>(`/support/tickets/${enc(id)}/resolve`, { method: 'POST', body: { resolution } }),
+
+  // Family updates
+  /** Newest first; `to` is masked unless the reader is an admin. */
+  updates: (q: SupportUpdateQuery = {}) =>
+    api<PatientUpdateView[]>('/support/updates', { query: { status: q.status, reason: q.reason, trigger: q.trigger, patientId: q.patientId, limit: q.limit } }),
+  /** Front desk or admin: an update held only by the automatic switch. */
+  sendUpdate: (id: string) => api<PatientUpdateView>(`/support/updates/${enc(id)}/send`, POST),
+  /** Front desk or admin: a held update. */
+  dismissUpdate: (id: string) => api<PatientUpdateView>(`/support/updates/${enc(id)}/dismiss`, POST),
+
+  // Check-up calls
+  checkups: (tab: CheckupTab = 'to-do') => api<CheckupRow[]>('/support/checkups', { query: { tab } }),
+  /** With its questions (in the patient's language) and answers. */
+  checkup: (id: string) => api<CheckupDetail>(`/support/checkups/${enc(id)}`),
+  /** The answers of a call made by hand. */
+  submitCheckup: (id: string, body: CheckupAnswersInput) => api<CheckupDetail>(`/support/checkups/${enc(id)}/answers`, { method: 'POST', body }),
+  checkupNoAnswer: (id: string) => api<CheckupDetail>(`/support/checkups/${enc(id)}/no-answer`, POST),
+  /** Doctor or admin: a Needs doctor or Sent to ER check-up. */
+  reviewCheckup: (id: string, note: string) => api<CheckupDetail>(`/support/checkups/${enc(id)}/review`, { method: 'POST', body: { note } }),
+
+  // Feedback
+  /** Newest first. */
+  feedback: (q: SupportFeedbackQuery = {}) =>
+    api<SupportFeedbackView[]>('/support/feedback', { query: { days: q.days, complaintsOnly: q.complaintsOnly ? 'true' : undefined, limit: q.limit } }),
+  /** A rating taken at the desk; 1 or 2, or the complaint tick, opens a complaint ticket. */
+  recordFeedback: (body: SupportFeedbackInput) => api<SupportFeedbackView>('/support/feedback', { method: 'POST', body }),
+
+  // Templates and hospital facts
+  templates: () => api<SupportTemplateView[]>('/support/templates'),
+  faqs: () => api<SupportFaqView[]>('/support/faqs'),
+  /** The approved facts that match the words. */
+  searchFaqs: (q: string) => api<SupportFaqView[]>('/support/faqs/search', { query: { q } }),
+  /** Admin only. */
+  saveTemplate: (key: string, body: SupportTemplatePatch) => api<SupportTemplateView>(`/support/templates/${enc(key)}`, { method: 'PUT', body }),
+  /** Admin only. */
+  saveFaq: (topic: string, body: SupportFaqPatch) => api<SupportFaqView>(`/support/faqs/${enc(topic)}`, { method: 'PUT', body }),
+  /** Admin only. */
+  addFaq: (body: SupportFaqInput) => api<SupportFaqView>('/support/faqs', { method: 'POST', body }),
+
+  // Contact and consent
+  contact: (patientId: string) => api<SupportContactView>(`/support/patients/${enc(patientId)}/contact`),
+  saveContact: (patientId: string, body: SupportContactInput) =>
+    api<SupportContactView>(`/support/patients/${enc(patientId)}/contact`, { method: 'PUT', body }),
+
+  // Settings
+  settings: () => api<SupportConfig>('/support/settings'),
+  /** Admin only: only the values sent change. */
+  saveSettings: (body: Partial<SupportConfig>) => api<SupportConfig>('/support/settings', { method: 'PUT', body })
 };

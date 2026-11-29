@@ -1,7 +1,7 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useApp } from '../../context/appContextCore';
 import { TaskAlertItem } from '../../types';
-import { labAgentService, taskService } from '../../services';
+import { labAgentService, revenueService, schedulingService, taskService } from '../../services';
 import { errorMessage } from '../../services/api';
 import { useLoader } from '../../hooks/useLoader';
 import { useEscalationAck } from '../../hooks/useEscalationAck';
@@ -11,7 +11,12 @@ import { AckDialog } from '../lab/LabCritical';
 import { LAB_TAB_KEY, canAckLab, canReadLab } from '../../utils/lab';
 import type { LabCriticalRow } from '../../types';
 import { QueryAnswerDialog } from '../pharmacy/QueryAnswerDialog';
+import { SCHEDULING_TAB_KEY, canClinicalScheduling, canReadScheduling } from '../../utils/scheduling';
+import { canReadRevenue, stageRevenueBill } from '../../utils/revenue';
 import { PHARMACY_TAB_KEY, canOrderPharmacy, canReadPharmacy } from '../../utils/pharmacy';
+import { canReadDischarge, dischargeLinkOrder, dischargeLinkPlan } from '../../utils/discharge';
+import { canReadSupport, stageSupportCheckup, stageSupportTicket, supportLinkCheckup, supportLinkTicket } from '../../utils/support';
+import { useOpenDischarge } from '../discharge/useOpenDischarge';
 import {
   createLucideIcon,
   Plus,
@@ -108,19 +113,39 @@ const isLabLine = (t: TaskAlertItem) => !!t.link?.startsWith('lab-line:');
 /** A pharmacy query alert. It closes only when the doctor answers the query, so it has no tick box and no plain Acknowledge. */
 const isPharmacyLine = (t: TaskAlertItem) => !!t.link?.startsWith('pharmacy-line:');
 /** A Coordinator escalation that closes with the plain Acknowledge (never a lab-critical one). */
-const plainEscalation = (t: TaskAlertItem) => !!t.escalation && !isLabLine(t) && !isPharmacyLine(t);
+/** A scheduling consult page: Accept (while paged), Seen (once accepted) and Open in Scheduling; it has no checkbox. */
+const isSchedulingConsult = (t: TaskAlertItem) => !!t.link?.startsWith('scheduling-consult:');
+
+/** A Revenue deposit, top-up, final-bill or refund task. It closes only when the money event happens (paid, met, settled), so it has no tick box and no plain Acknowledge. */
+const isRevenueLink = (t: TaskAlertItem) => !!t.link?.startsWith('revenue-bill:') || !!t.link?.startsWith('revenue-refund:');
+
+/**
+ * A Discharge alert: the morning reminder (`discharge-plan:<planId>:reminder`) or an order's clock escalation
+ * (`discharge-order:<orderId>[:summary]`). It closes on the Discharge page, so it has no tick box and no plain
+ * Acknowledge. The Left-without-discharge escalation carries no `discharge-` link: it stays a plain escalation.
+ */
+const isDischargeLink = (t: TaskAlertItem) => !!t.link?.startsWith('discharge-');
+
+/**
+ * A Patient Support alert: an urgent ticket or a clock escalation (`support-ticket:<ticketId>:urgent | <round>`) or a
+ * check-up call (`support-checkup:<checkupId>[:er | :doctor]`). It closes on the Patient Support page, so it has no tick
+ * box and no plain Acknowledge.
+ */
+const isSupportLink = (t: TaskAlertItem) => !!t.link?.startsWith('support-');
+
+const plainEscalation = (t: TaskAlertItem) => !!t.escalation && !isLabLine(t) && !isPharmacyLine(t) && !isSchedulingConsult(t) && !isRevenueLink(t) && !isDischargeLink(t) && !isSupportLink(t);
 
 const KPIS = [
-  { tab: 'My Tasks', tint: 'sky', tile: '#d4e6fe', icon: ClipboardList, iconColor: 'var(--blue-text)', label: 'Pending Tasks', subColor: 'var(--text-secondary)' },
-  { tab: 'Critical', tint: 'red', tile: '#fedde6', icon: TriangleAlert, iconColor: 'var(--red-rose)', valueColor: 'var(--red-dark)', label: 'Critical Alerts', labelWeight: 600, subColor: 'var(--red-dark)' },
-  { tab: 'Follow-ups', tint: 'orange', tile: '#fdeadb', icon: Clock, iconColor: '#e8680d', label: 'Follow-ups Due', subColor: 'var(--orange-dark)' },
-  { tab: 'Lab Alerts', tint: 'green', tile: '#d6f3e9', icon: FlaskConical, iconColor: 'var(--green-emerald)', label: 'Lab Results Pending', subColor: 'var(--green-dark)' },
-  { tab: 'Imaging Alerts', tint: 'purple', tile: '#e9dcfe', icon: ImageIcon, iconColor: '#7c2fe0', label: 'Imaging Results', subColor: 'var(--purple-dark)' }
+  { tab: 'My Tasks', tint: 'sky', tile: 'var(--blue-light)', icon: ClipboardList, iconColor: 'var(--blue-text)', label: 'Pending Tasks', subColor: 'var(--text-secondary)' },
+  { tab: 'Critical', tint: 'red', tile: 'var(--red-light)', icon: TriangleAlert, iconColor: 'var(--red-rose)', valueColor: 'var(--red-dark)', label: 'Critical Alerts', labelWeight: 600, subColor: 'var(--red-dark)' },
+  { tab: 'Follow-ups', tint: 'orange', tile: 'var(--orange-light)', icon: Clock, iconColor: 'var(--orange-amber)', label: 'Follow-ups Due', subColor: 'var(--orange-dark)' },
+  { tab: 'Lab Alerts', tint: 'green', tile: 'var(--green-light)', icon: FlaskConical, iconColor: 'var(--green-emerald)', label: 'Lab Results Pending', subColor: 'var(--green-dark)' },
+  { tab: 'Imaging Alerts', tint: 'purple', tile: 'var(--purple-light)', icon: ImageIcon, iconColor: 'var(--purple-ai)', label: 'Imaging Results', subColor: 'var(--purple-dark)' }
 ] as const;
 
 const CRITICAL_META: Record<string, { icon: LucideIcon | React.FC<{ size?: number }>; fill?: boolean; badgeBg: string; badgeColor: string }> = {
-  Lab: { icon: TriangleAlert, badgeBg: '#fbdde6', badgeColor: 'var(--red-dark)' },
-  Imaging: { icon: XRayAlertIcon, badgeBg: '#fbdcec', badgeColor: '#c0267a' },
+  Lab: { icon: TriangleAlert, badgeBg: 'var(--red-light)', badgeColor: 'var(--red-dark)' },
+  Imaging: { icon: XRayAlertIcon, badgeBg: 'color-mix(in srgb, var(--pink-accent) 15%, var(--bg-card))', badgeColor: 'var(--pink-accent)' },
   Medication: { icon: TriangleAlert, badgeBg: 'var(--orange-light)', badgeColor: 'var(--orange-dark)' },
   Vitals: { icon: Heart, fill: true, badgeBg: 'var(--blue-light)', badgeColor: 'var(--blue-text)' }
 };
@@ -160,7 +185,7 @@ const cell: React.CSSProperties = { padding: '0 4px', borderBottom: '1px solid v
 const headCell: React.CSSProperties = { padding: '0 4px', height: 30, fontSize: 12, fontWeight: 600, color: 'var(--text-primary)', textAlign: 'left', whiteSpace: 'nowrap', background: 'var(--bg-body)', borderBottom: 'none' };
 const line1: React.CSSProperties = { fontSize: 12, fontWeight: 500, color: 'var(--text-primary)', lineHeight: 1.4 };
 const line2: React.CSSProperties = { fontSize: 11.5, color: 'var(--text-secondary)', lineHeight: 1.4, whiteSpace: 'nowrap' };
-const pill: React.CSSProperties = { fontSize: 11, height: 22, padding: '0 8px', border: '1px solid rgba(15, 26, 61, 0.06)' };
+const pill: React.CSSProperties = { fontSize: 11, height: 22, padding: '0 8px', border: '1px solid var(--border-subtle)' };
 const checkbox: React.CSSProperties = { width: 15, height: 15, accentColor: 'var(--blue-primary)', cursor: 'pointer', verticalAlign: 'middle' };
 const ctrlBtn: React.CSSProperties = { height: 33, padding: '0 16px', fontWeight: 400 };
 
@@ -261,6 +286,151 @@ export const TasksAlertsScreen: React.FC = () => {
         Open in Pharmacy Agent
       </button>
     ) : null;
+  // A revenue alert (deposit, top-up, final bill, refund): "Open bill" for the desk (admin, front desk); nobody ticks it off.
+  const canOpenBill = canReadRevenue(user?.role ?? '');
+  const [openingBill, setOpeningBill] = useState<string | null>(null);
+  const openBill = async (task: TaskAlertItem) => {
+    const link = task.link ?? '';
+    let billId = /^revenue-bill:([a-f\d]{24}):/.exec(link)?.[1] ?? null;
+    setOpeningBill(task.id);
+    try {
+      if (!billId) {
+        // A refund task points at the refund; the Revenue overview knows which bill it belongs to.
+        const ov = await revenueService.overview();
+        billId = ov.needsAction.find((r) => r.need === 'refund' && r.title === task.title)?.billId ?? null;
+      }
+    } catch {
+      // The Running bills tab opens without a bill chosen.
+    }
+    stageRevenueBill(billId);
+    setOpeningBill(null);
+    setActiveScreen('revenue-agent');
+  };
+  const billAction = (task: TaskAlertItem) =>
+    task.status === 'Completed' || !canOpenBill ? null : (
+      <button type="button" className="text-link" style={{ fontSize: 12, whiteSpace: 'nowrap' }} disabled={openingBill === task.id} aria-label={`Open the bill: ${task.title}`} onClick={() => void openBill(task)}>
+        Open bill
+      </button>
+    );
+  // A discharge alert: "Open discharge" for the Discharge roles, on the plan's checklist when the link names it (the
+  // reminder), or on the checklist of the order's row (a clock escalation; the Overview alone once the order is no
+  // longer in the queue); nobody ticks it off.
+  const canOpenDischarge = canReadDischarge(user?.role ?? '');
+  const openDischarge = useOpenDischarge();
+  const dischargeAction = (task: TaskAlertItem) =>
+    task.status === 'Completed' || !canOpenDischarge ? null : (
+      <button type="button" className="text-link" style={{ fontSize: 12, whiteSpace: 'nowrap' }} aria-label={`Open discharge: ${task.title}`} onClick={() => openDischarge(dischargeLinkPlan(task.link), dischargeLinkOrder(task.link))}>
+        Open discharge
+      </button>
+    );
+  // A Patient Support alert: "Open ticket" or "Open check-up" for the roles that can read the page; nobody ticks it off.
+  const canOpenSupport = canReadSupport(user?.role ?? '');
+  const supportAction = (task: TaskAlertItem) => {
+    if (task.status === 'Completed' || !canOpenSupport) return null;
+    const ticketId = supportLinkTicket(task.link);
+    const checkupId = supportLinkCheckup(task.link);
+    if (!ticketId && !checkupId) return null;
+    return (
+      <button
+        type="button"
+        className="text-link"
+        style={{ fontSize: 12, whiteSpace: 'nowrap' }}
+        aria-label={`${ticketId ? 'Open ticket' : 'Open check-up'}: ${task.title}`}
+        onClick={() => {
+          if (ticketId) stageSupportTicket(ticketId);
+          else stageSupportCheckup(checkupId);
+          setActiveScreen('patient-support-agent');
+        }}
+      >
+        {ticketId ? 'Open ticket' : 'Open check-up'}
+      </button>
+    );
+  };
+  // A scheduling-consult alert: Accept (admin, doctor) calls the consult route; others open the Consults tab.
+  const canAccept = canClinicalScheduling(user?.role ?? '');
+  const canOpenScheduling = canReadScheduling(user?.role ?? '');
+  const [accepting, setAccepting] = useState<string | null>(null);
+  const [acceptErrors, setAcceptErrors] = useState<Record<string, string>>({});
+  // Each open consult's status (paged or accepted), so Accept shows only while a consult is still paged and Seen only after it is accepted.
+  const [consultStatus, setConsultStatus] = useState<Record<string, string>>({});
+  const loadConsultStatus = async () => {
+    try {
+      const list = await schedulingService.consults('open');
+      setConsultStatus(Object.fromEntries(list.map((c) => [c.id, c.status])));
+    } catch {
+      // Without it the buttons stay hidden and Open in Scheduling remains.
+    }
+  };
+  const consultKey = tasks.filter((t) => isSchedulingConsult(t) && t.status !== 'Completed').map((t) => t.link).join('|');
+  useEffect(() => {
+    if (!consultKey || !canOpenScheduling) return;
+    let alive = true;
+    schedulingService
+      .consults('open')
+      .then((list) => alive && setConsultStatus(Object.fromEntries(list.map((c) => [c.id, c.status]))))
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, [consultKey, canOpenScheduling]);
+  const runConsult = async (task: TaskAlertItem, kind: 'accept' | 'seen') => {
+    if (accepting) return;
+    setAccepting(`${kind}-${task.id}`);
+    setAcceptErrors((m) => {
+      const { [task.id]: _gone, ...rest } = m;
+      return rest;
+    });
+    const id = task.link!.slice('scheduling-consult:'.length);
+    try {
+      await (kind === 'accept' ? schedulingService.acceptConsult(id) : schedulingService.seenConsult(id));
+      showToast(kind === 'accept' ? 'Consult accepted' : 'Consult marked seen');
+      setTasks(await taskService.getTasks());
+      await loadConsultStatus();
+    } catch (err) {
+      setAcceptErrors((m) => ({ ...m, [task.id]: errorMessage(err) }));
+      void loadConsultStatus();
+    } finally {
+      setAccepting(null);
+    }
+  };
+  const openScheduling = () => {
+    try {
+      sessionStorage.setItem(SCHEDULING_TAB_KEY, 'consults');
+    } catch {
+      // The Scheduling Agent opens on its last tab instead.
+    }
+    setActiveScreen('scheduling-agent');
+  };
+  const consultAction = (task: TaskAlertItem) => {
+    if (task.status === 'Completed') return null;
+    const status = consultStatus[task.link!.slice('scheduling-consult:'.length)];
+    return (
+      <>
+        <span style={{ display: 'inline-flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+          {canAccept && status === 'paged' && (
+            <button type="button" className="btn-outline-blue cs-ack" style={{ height: 30, padding: '0 12px' }} disabled={accepting !== null} aria-label={`Accept the consult: ${task.title}`} onClick={() => void runConsult(task, 'accept')}>
+              {accepting === `accept-${task.id}` ? 'Accepting…' : 'Accept'}
+            </button>
+          )}
+          {canAccept && status === 'accepted' && (
+            <button type="button" className="btn-outline-blue cs-ack" style={{ height: 30, padding: '0 12px' }} disabled={accepting !== null} aria-label={`Mark the consult seen: ${task.title}`} onClick={() => void runConsult(task, 'seen')}>
+              {accepting === `seen-${task.id}` ? 'Saving…' : 'Seen'}
+            </button>
+          )}
+          {canOpenScheduling && (
+            <button type="button" className="text-link" style={{ fontSize: 12, whiteSpace: 'nowrap' }} onClick={openScheduling}>
+              Open in Scheduling
+            </button>
+          )}
+        </span>
+        {acceptErrors[task.id] && (
+          <span className="cs-ack-err" role="alert">
+            {acceptErrors[task.id]}
+          </span>
+        )}
+      </>
+    );
+  };
   const escalationLine = (task: TaskAlertItem) =>
     task.escalation ? (
       <>
@@ -316,7 +486,7 @@ export const TasksAlertsScreen: React.FC = () => {
 
   const q = search.toLowerCase();
   // Open escalations are pinned first; everything else keeps the server's order (newest first).
-  const openEscalation = (t: TaskAlertItem) => (!!t.escalation || isLabLine(t) || isPharmacyLine(t)) && t.status !== 'Completed';
+  const openEscalation = (t: TaskAlertItem) => (!!t.escalation || isLabLine(t) || isPharmacyLine(t) || isSchedulingConsult(t) || isRevenueLink(t) || isDischargeLink(t) || isSupportLink(t)) && t.status !== 'Completed';
   const pinned = [...tasks.filter(openEscalation), ...tasks.filter((t) => !openEscalation(t))];
   const filteredTasks = pinned.filter((t) => {
     if (q && !t.title.toLowerCase().includes(q) && !t.patientName.toLowerCase().includes(q)) return false;
@@ -347,7 +517,7 @@ export const TasksAlertsScreen: React.FC = () => {
   const currentPage = Math.min(page, pageCount);
   const pageTasks = filteredTasks.slice((currentPage - 1) * pageSize, currentPage * pageSize);
   // Escalation alerts close only through Acknowledge (their toggle returns 409), so the bulk toggle skips them.
-  const toggleable = pageTasks.filter((t) => !t.escalation && !isLabLine(t) && !isPharmacyLine(t));
+  const toggleable = pageTasks.filter((t) => !t.escalation && !isLabLine(t) && !isPharmacyLine(t) && !isSchedulingConsult(t) && !isRevenueLink(t) && !isDischargeLink(t) && !isSupportLink(t));
   const allPageDone = toggleable.length > 0 && toggleable.every((t) => t.status === 'Completed');
 
   const toggleAllOnPage = async () => {
@@ -422,7 +592,7 @@ export const TasksAlertsScreen: React.FC = () => {
       />
 
       {/* Tabs + view controls */}
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '6px 12px', marginTop: -6, borderBottom: '1px solid var(--border-color)', background: 'rgba(255,255,255,0.45)', borderRadius: '8px 8px 0 0' }}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '6px 12px', marginTop: -6, borderBottom: '1px solid var(--border-color)', background: 'color-mix(in srgb, var(--bg-card) 45%, transparent)', borderRadius: '8px 8px 0 0' }}>
         <div style={{ display: 'flex', alignItems: 'stretch', overflowX: 'auto', scrollbarWidth: 'none', flex: '1 1 340px', minWidth: 0 }}>
           {TABS.map((tab) => {
             const active = activeTab === tab;
@@ -602,7 +772,7 @@ export const TasksAlertsScreen: React.FC = () => {
                     return (
                       <tr key={task.id} style={{ height: 54, opacity: isDone ? 0.6 : 1 }}>
                         <td style={{ ...cell, paddingLeft: 8 }}>
-                          {task.escalation || isLabLine(task) || isPharmacyLine(task) ? null : <input type="checkbox" style={checkbox} checked={isDone} onChange={() => toggleTask(task.id)} aria-label={`Mark ${task.title} complete`} />}
+                          {task.escalation || isLabLine(task) || isPharmacyLine(task) || isSchedulingConsult(task) || isRevenueLink(task) || isDischargeLink(task) || isSupportLink(task) ? null : <input type="checkbox" style={checkbox} checked={isDone} onChange={() => toggleTask(task.id)} aria-label={`Mark ${task.title} complete`} />}
                         </td>
                         <td style={{ ...cell, paddingLeft: 8 }}>
                           <TypeIcon size={19} color={meta.color} style={{ display: 'block' }} />
@@ -614,6 +784,10 @@ export const TasksAlertsScreen: React.FC = () => {
                           {plainEscalation(task) && <div style={{ marginTop: 6 }}>{ackButton(task)}</div>}
                           {isLabLine(task) && <div style={{ marginTop: 6 }}>{labAction(task)}</div>}
                           {isPharmacyLine(task) && <div style={{ marginTop: 6 }}>{pharmacyAction(task)}</div>}
+                          {isSchedulingConsult(task) && <div style={{ marginTop: 6 }}>{consultAction(task)}</div>}
+                          {isRevenueLink(task) && <div style={{ marginTop: 6 }}>{billAction(task)}</div>}
+                          {isDischargeLink(task) && <div style={{ marginTop: 6 }}>{dischargeAction(task)}</div>}
+                          {isSupportLink(task) && <div style={{ marginTop: 6 }}>{supportAction(task)}</div>}
                         </td>
                         <td style={cell}>
                           <div style={line1}>{task.patientName}</div>
@@ -640,7 +814,7 @@ export const TasksAlertsScreen: React.FC = () => {
                         </td>
                         <td style={cell}>
                           <div style={{ display: 'flex', alignItems: 'center', gap: 22, paddingLeft: 6 }}>
-                            {isLabLine(task) || isPharmacyLine(task) || (plainEscalation(task) && !requestId(task)) ? null : rowAction(task)}
+                            {isLabLine(task) || isPharmacyLine(task) || isSchedulingConsult(task) || isRevenueLink(task) || isDischargeLink(task) || isSupportLink(task) || (plainEscalation(task) && !requestId(task)) ? null : rowAction(task)}
                             <button style={{ color: 'var(--text-primary)', display: 'inline-flex', padding: 2 }} aria-label="More actions" onClick={() => showToast(`More actions for "${task.title}"`, 'info')}>
                               <EllipsisVertical size={16} />
                             </button>
@@ -679,7 +853,7 @@ export const TasksAlertsScreen: React.FC = () => {
                           <div style={{ display: 'flex', gap: 6, alignItems: 'flex-start' }}>
                             <TypeIcon size={15} color={meta.color} style={{ flexShrink: 0, marginTop: 2 }} />
                             <span style={{ ...line1, flex: 1 }}>{task.title}</span>
-                            {!task.escalation && !isLabLine(task) && !isPharmacyLine(task) && <input type="checkbox" style={checkbox} checked={task.status === 'Completed'} onChange={() => toggleTask(task.id)} aria-label={`Mark ${task.title} complete`} />}
+                            {!task.escalation && !isLabLine(task) && !isPharmacyLine(task) && !isSchedulingConsult(task) && !isRevenueLink(task) && !isDischargeLink(task) && !isSupportLink(task) && <input type="checkbox" style={checkbox} checked={task.status === 'Completed'} onChange={() => toggleTask(task.id)} aria-label={`Mark ${task.title} complete`} />}
                           </div>
                           <span style={line2}>
                             {task.patientName} • {task.dueDateTime}
@@ -688,6 +862,10 @@ export const TasksAlertsScreen: React.FC = () => {
                           {plainEscalation(task) && <div>{ackButton(task)}</div>}
                           {isLabLine(task) && <div>{labAction(task)}</div>}
                           {isPharmacyLine(task) && <div>{pharmacyAction(task)}</div>}
+                          {isSchedulingConsult(task) && <div>{consultAction(task)}</div>}
+                          {isRevenueLink(task) && <div>{billAction(task)}</div>}
+                          {isDischargeLink(task) && <div>{dischargeAction(task)}</div>}
+                          {isSupportLink(task) && <div>{supportAction(task)}</div>}
                           {requestId(task) && (
                             <button type="button" className="text-link" style={{ fontSize: 12, alignSelf: 'flex-start' }} onClick={() => openBedRequest(requestId(task)!)}>
                               Open request
@@ -780,7 +958,7 @@ export const TasksAlertsScreen: React.FC = () => {
           </div>
 
           {/* Critical Alerts */}
-          <div className="medios-card" style={{ padding: '12px 12px 10px 12px', backgroundColor: '#fef4f7', borderColor: '#f8d7df' }}>
+          <div className="medios-card" style={{ padding: '12px 12px 10px 12px', backgroundColor: 'var(--red-light)', borderColor: 'var(--red-border)' }}>
             <div className="card-header-row" style={{ marginBottom: 6 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 9, color: 'var(--red-dark)', fontWeight: 700, fontSize: 15.5 }}>
                 <TriangleAlert size={22} fill="var(--red-rose)" color="#ffffff" strokeWidth={2.2} />
@@ -812,6 +990,10 @@ export const TasksAlertsScreen: React.FC = () => {
                     {plainEscalation(ca.task) && ackButton(ca.task)}
                     {isLabLine(ca.task) && labAction(ca.task)}
                     {isPharmacyLine(ca.task) && pharmacyAction(ca.task)}
+                    {isSchedulingConsult(ca.task) && consultAction(ca.task)}
+                    {isRevenueLink(ca.task) && billAction(ca.task)}
+                    {isDischargeLink(ca.task) && dischargeAction(ca.task)}
+                    {isSupportLink(ca.task) && supportAction(ca.task)}
                     {ca.request && (
                       <button type="button" className="text-link" style={{ fontSize: 12, flexShrink: 0 }} onClick={() => openBedRequest(ca.request!)}>
                         Open request

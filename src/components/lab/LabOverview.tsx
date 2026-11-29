@@ -1,28 +1,21 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { AlertTriangle } from 'lucide-react';
-import type { CoordinatorEvent, LabCollectionItem, LabCriticalRow, LabOverview as LabOverviewData, LabRequestView } from '../../types';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { BadgeCheck, CheckCheck, CircleX, Clock3, FlaskConical, Gauge, Plus, Siren, TestTube, TimerReset, UserRound } from 'lucide-react';
+import type { CoordinatorEvent, LabCollectionItem, LabCriticalRow, LabOverview as LabOverviewData, LabRequestView, LabSeriesPoint } from '../../types';
+import { labAgentService } from '../../services';
 import { displayTime } from '../../utils/clinicDate';
-import { tableMin } from '../../utils/layout';
-import {
-  ORDER_FILTERS,
-  PRIORITY_LABEL,
-  PRIORITY_TONE,
-  criticalFirstText,
-  criticalWho,
-  dueText,
-  locationText,
-  matchesOrderFilter,
-  minutesText,
-  minutesUntil,
-  percentText,
-  requestStatus,
-  type OrderFilter
-} from '../../utils/lab';
+import { ORDER_FILTERS, criticalFirstText, dueText, matchesOrderFilter, minutesText, minutesUntil, percentText, requestStatus, type OrderFilter } from '../../utils/lab';
+import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { LabOverviewCards } from './LabOverviewCards';
-import { LabWorkflowDiagram } from './LabWorkflowDiagram';
+import { LabFlowCard } from './LabFlowCard';
+import { LivePill } from '../beds/LivePill';
+import { GlowLineChart, type LineSeries } from '../agents/GlowLineChart';
 
-const RECENT_ROWS = 10;
-const QUEUE_ROWS = 8;
+const RECENT_ROWS = 12;
+const QUEUE_ROWS = 12;
+/** Phones and narrow tablets show this many rows first. */
+const SHORT_LIST = 8;
+/** Hourly snapshots change slowly: the chart refetches at most this often. */
+const SERIES_MIN_MS = 60_000;
 
 interface LabOverviewProps {
   overview: LabOverviewData | null;
@@ -30,10 +23,16 @@ interface LabOverviewProps {
   collection: LabCollectionItem[] | null;
   critical: LabCriticalRow[] | null;
   error: string | null;
+  live: boolean;
   lastEvent: CoordinatorEvent | null;
   onRetry(): void;
-  /** "See all" on the collection preview. */
+  /** "View all" links, to the tab that holds the full list. */
+  onSeeOrders(): void;
   onSeeCollection(): void;
+  onSeeCritical(): void;
+  onSeeAnalytics(): void;
+  /** Shown to the roles that may order. */
+  onNewOrder?: () => void;
 }
 
 const Failed: React.FC<{ error: string; onRetry(): void }> = ({ error, onRetry }) => (
@@ -45,8 +44,8 @@ const Failed: React.FC<{ error: string; onRetry(): void }> = ({ error, onRetry }
   </p>
 );
 
-/** The Overview tab: the cards, recent orders, the collection preview, the workflow, turnaround, performance and criticals. */
-export const LabOverview: React.FC<LabOverviewProps> = ({ overview, requests, collection, critical, error, lastEvent, onRetry, onSeeCollection }) => {
+/** Mockup 06: five figures, then recent orders, the workflow and the collection queue, then turnaround, metrics and criticals. */
+export const LabOverview: React.FC<LabOverviewProps> = ({ overview, requests, collection, critical, error, live, lastEvent, onRetry, onSeeOrders, onSeeCollection, onSeeCritical, onSeeAnalytics, onNewOrder }) => {
   // Deadlines pass with the clock, not only with data: re-check every 30 seconds.
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -61,45 +60,77 @@ export const LabOverview: React.FC<LabOverviewProps> = ({ overview, requests, co
           Showing the last figures loaded. {error}
         </p>
       )}
-      {overview ? <LabOverviewCards cards={overview.cards} /> : error ? <div className="medios-card"><Failed error={error} onRetry={onRetry} /></div> : <div className="medios-card data-empty">Loading the lab…</div>}
+      {overview ? (
+        <LabOverviewCards cards={overview.cards} />
+      ) : error ? (
+        <div className="medios-card">
+          <Failed error={error} onRetry={onRetry} />
+        </div>
+      ) : (
+        <div className="medios-card data-empty">Loading the lab…</div>
+      )}
 
-      <RecentOrders requests={requests} error={error} onRetry={onRetry} />
-      <CollectionPreview collection={collection} error={error} onRetry={onRetry} now={now} onSeeAll={onSeeCollection} />
-
-      <div className="cols-2 bagent-grid er-lower">
-        <section className="medios-card bagent-card er-side" aria-label="Workflow">
-          <div className="card-header-row">
-            <h3 className="card-title">Lab workflow</h3>
-          </div>
-          <LabWorkflowDiagram lastEvent={lastEvent} />
-        </section>
-        <PerformanceCard performance={overview?.performance} />
-      </div>
-      <div className="cols-2 bagent-grid er-lower">
-        <TatCard rows={overview?.tatByTest} />
-        <CriticalCard rows={critical} error={error} onRetry={onRetry} now={now} />
+      <div className="labov-grid">
+        <RecentOrders requests={requests} error={error} live={live} onRetry={onRetry} onSeeAll={onSeeOrders} onNewOrder={onNewOrder} />
+        <LabFlowCard overview={overview} requests={requests} collection={collection} critical={critical} lastEvent={lastEvent} />
+        <CollectionQueue collection={collection} error={error} onRetry={onRetry} now={now} onSeeAll={onSeeCollection} />
+        <TatCard rows={overview?.tatByTest} live={live} onSeeAll={onSeeAnalytics} />
+        <PerformanceCard performance={overview?.performance} live={live} lastEvent={lastEvent} onSeeAll={onSeeAnalytics} />
+        <CriticalCard rows={critical} error={error} onRetry={onRetry} now={now} onSeeAll={onSeeCritical} />
       </div>
     </div>
   );
 };
 
-const RecentOrders: React.FC<{ requests: LabRequestView[] | null; error: string | null; onRetry(): void }> = ({ requests, error, onRetry }) => {
+/** A request's status in one or two words for a tight table; the tooltip keeps the full words. */
+const shortStatus = (r: LabRequestView) => {
+  const s = requestStatus(r);
+  return { ...s, short: s.label.startsWith('Critical') ? 'Critical' : s.label, full: s.label };
+};
+
+const RecentOrders: React.FC<{ requests: LabRequestView[] | null; error: string | null; live: boolean; onRetry(): void; onSeeAll(): void; onNewOrder?: () => void }> = ({
+  requests,
+  error,
+  live,
+  onRetry,
+  onSeeAll,
+  onNewOrder
+}) => {
   const [filter, setFilter] = useState<OrderFilter>('all');
+  const narrow = useMediaQuery('(max-width: 900px)');
   const all = useMemo(() => requests ?? [], [requests]);
   const shown = useMemo(() => all.filter((r) => matchesOrderFilter(r, filter)), [all, filter]);
   const countOf = (f: OrderFilter) => all.filter((r) => matchesOrderFilter(r, f)).length;
+  const rows = shown.slice(0, narrow ? SHORT_LIST : RECENT_ROWS);
   return (
-    <section className="medios-card bagent-card lab-card" aria-label="Recent orders">
+    <section className="medios-card bagent-card lab-card labov-orders" aria-label="Recent lab orders">
       <div className="card-header-row">
-        <div className="bagent-title-group">
-          <h3 className="card-title">Recent orders</h3>
-          <span className="bagent-hint">Live, newest first</span>
+        <div className="bagent-title-group co-title-live">
+          <h3 className="card-title">Recent Lab Orders</h3>
+          <LivePill live={live} />
+        </div>
+        <div className="er-card-actions">
+          {onNewOrder && (
+            <button type="button" className="btn-outline-blue btn-sm" onClick={onNewOrder}>
+              <Plus size={14} aria-hidden="true" />
+              New order
+            </button>
+          )}
+          <button type="button" className="text-link" onClick={onSeeAll}>
+            View all
+          </button>
         </div>
       </div>
       <div className="bagent-filters" role="group" aria-label="Filter orders">
         {ORDER_FILTERS.map((f) => (
-          <button key={f.id} type="button" className={`chip-btn${f.id === 'critical' ? ' critical' : ''}${filter === f.id ? ' active' : ''}`} aria-pressed={filter === f.id} onClick={() => setFilter(f.id)}>
-            {f.label} {requests ? countOf(f.id) : ''}
+          <button
+            key={f.id}
+            type="button"
+            className={`chip-btn${f.id === 'critical' ? ' er-chip is-red' : ''}${filter === f.id ? ' active' : ''}`}
+            aria-pressed={filter === f.id}
+            onClick={() => setFilter(f.id)}
+          >
+            {f.label} {requests ? `(${countOf(f.id)})` : ''}
           </button>
         ))}
       </div>
@@ -108,253 +139,370 @@ const RecentOrders: React.FC<{ requests: LabRequestView[] | null; error: string 
       ) : shown.length === 0 ? (
         <p className="data-empty">{all.length ? 'No orders match this filter.' : 'No lab orders yet. New orders show up here.'}</p>
       ) : (
-        <>
-          <div className="table-scroll" style={tableMin(640)}>
-            <table className="data-table lab-table">
-              <thead>
-                <tr>
-                  <th scope="col">Order</th>
-                  <th scope="col">Patient</th>
-                  <th scope="col">Tests</th>
-                  <th scope="col">Priority</th>
-                  <th scope="col">Ordered</th>
-                  <th scope="col">Status</th>
-                </tr>
-              </thead>
-              <tbody>
-                {shown.slice(0, RECENT_ROWS).map((r) => {
-                  const status = requestStatus(r);
-                  const tests = r.lines.map((l) => l.label).join(', ');
-                  return (
-                    <tr key={r.id}>
-                      <td className="lab-num">{r.number}</td>
-                      <td>
-                        <span className="er-name">{r.patientName}</span>
-                        <span className="er-sub lab-block">{r.patientUhid}{r.done ? '' : ` · ${locationText(r.location)}`}</span>
-                      </td>
-                      <td className="lab-tests" data-tip={tests}>{tests}</td>
-                      <td><span className={`status-pill sm ${PRIORITY_TONE[r.priority]}`}>{PRIORITY_LABEL[r.priority]}</span></td>
-                      <td className="lab-time">{displayTime(new Date(r.orderedAt))}</td>
-                      <td><span className={`status-pill sm ${status.tone}`}>{status.label}</span></td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-          {shown.length > RECENT_ROWS && <p className="er-hint lab-more">Showing the latest {RECENT_ROWS} of {shown.length}. The Orders tab will list them all.</p>}
-        </>
+        <div className="labov-scroll">
+          <table className="labov-table">
+            <thead>
+              <tr>
+                <th scope="col">Time</th>
+                <th scope="col">Patient</th>
+                <th scope="col">Test order</th>
+                <th scope="col" className="labov-area">
+                  Area
+                </th>
+                <th scope="col">Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((r) => {
+                const st = shortStatus(r);
+                const tests = r.lines.map((l) => l.label).join(', ');
+                return (
+                  <tr key={r.id} className={st.short === 'Critical' ? 'is-critical' : undefined}>
+                    <td className="labov-time">{displayTime(new Date(r.orderedAt))}</td>
+                    <td>
+                      <span className="labov-who" data-tip={`${r.patientName} · ${r.patientUhid} · ${r.number}`}>
+                        <UserRound size={14} strokeWidth={2} aria-hidden="true" />
+                        <span>{r.patientName}</span>
+                      </span>
+                    </td>
+                    <td>
+                      <span className="labov-clip" data-tip={tests}>
+                        {tests}
+                      </span>
+                    </td>
+                    <td className="labov-area">{r.location.area}</td>
+                    <td>
+                      <span className={`status-pill sm ${st.tone}`} data-tip={st.full !== st.short ? st.full : undefined}>
+                        {st.short}
+                      </span>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
       )}
     </section>
   );
 };
 
-const CollectionPreview: React.FC<{ collection: LabCollectionItem[] | null; error: string | null; onRetry(): void; now: number; onSeeAll(): void }> = ({ collection, error, onRetry, now, onSeeAll }) => (
-  <section className="medios-card bagent-card lab-card" aria-label="Sample collection queue">
-    <div className="card-header-row">
-      <div className="bagent-title-group">
-        <h3 className="card-title">Sample collection queue</h3>
-        <span className="bagent-hint">{collection ? `${collection.length} waiting` : ''}</span>
-      </div>
-      {collection && collection.length > 0 && (
-        <button type="button" className="btn-secondary btn-sm" onClick={onSeeAll}>
-          See all
+type CollectFilter = 'all' | 'due' | 'delayed' | 'later';
+
+const CollectionQueue: React.FC<{ collection: LabCollectionItem[] | null; error: string | null; onRetry(): void; now: number; onSeeAll(): void }> = ({
+  collection,
+  error,
+  onRetry,
+  now,
+  onSeeAll
+}) => {
+  const [filter, setFilter] = useState<CollectFilter>('all');
+  const narrow = useMediaQuery('(max-width: 900px)');
+  const stateOf = (s: LabCollectionItem): Exclude<CollectFilter, 'all'> => {
+    if (s.notBefore && new Date(s.notBefore).getTime() > now) return 'later';
+    return s.overdue || minutesUntil(s.collectBy, now) < 0 ? 'delayed' : 'due';
+  };
+  const list = collection ?? [];
+  const countOf = (f: CollectFilter) => (f === 'all' ? list.length : list.filter((s) => stateOf(s) === f).length);
+  const shown = filter === 'all' ? list : list.filter((s) => stateOf(s) === filter);
+  const rows = shown.slice(0, narrow ? SHORT_LIST : QUEUE_ROWS);
+  const chips: { id: CollectFilter; label: string }[] = [
+    { id: 'all', label: 'All' },
+    { id: 'due', label: 'Due' },
+    { id: 'delayed', label: 'Delayed' },
+    { id: 'later', label: 'Later' }
+  ];
+  return (
+    <section className="medios-card bagent-card lab-card labov-collect" aria-label="Sample collection queue">
+      <div className="card-header-row">
+        <h3 className="card-title">Sample Collection Queue{collection ? ` (${collection.length})` : ''}</h3>
+        <button type="button" className="text-link" onClick={onSeeAll}>
+          View all
         </button>
-      )}
-    </div>
-    {!collection ? (
-      error ? <Failed error={error} onRetry={onRetry} /> : <p className="data-empty">Loading the collection queue…</p>
-    ) : collection.length === 0 ? (
-      <p className="data-empty">No samples are waiting to be collected.</p>
-    ) : (
-      <div className="table-scroll" style={tableMin(640)}>
-        <table className="data-table lab-table">
-          <thead>
-            <tr>
-              <th scope="col">Sample</th>
-              <th scope="col">Patient</th>
-              <th scope="col">Tests</th>
-              <th scope="col">Tube</th>
-              <th scope="col">Priority</th>
-              <th scope="col">Collect by</th>
-            </tr>
-          </thead>
-          <tbody>
-            {collection.slice(0, QUEUE_ROWS).map((s) => {
-              const left = minutesUntil(s.collectBy, now);
-              const late = left < 0;
-              return (
-                <tr key={s.sampleId} className={s.overdue || late ? 'is-late' : undefined}>
-                  <td className="lab-num">
-                    {s.sampleNumber}
-                    <span className="lab-block lab-deadline-narrow">
-                      {late ? (
-                        <span className="status-pill sm red lab-delayed">
-                          <AlertTriangle size={12} aria-hidden="true" />
-                          {-left} min late
+      </div>
+      <div className="bagent-filters" role="group" aria-label="Filter samples">
+        {chips.map((c) => (
+          <button
+            key={c.id}
+            type="button"
+            className={`chip-btn${c.id === 'delayed' ? ' er-chip is-red' : ''}${filter === c.id ? ' active' : ''}`}
+            aria-pressed={filter === c.id}
+            onClick={() => setFilter(c.id)}
+          >
+            {c.label} {collection ? `(${countOf(c.id)})` : ''}
+          </button>
+        ))}
+      </div>
+      {!collection ? (
+        error ? <Failed error={error} onRetry={onRetry} /> : <p className="data-empty">Loading the collection queue…</p>
+      ) : shown.length === 0 ? (
+        <p className="data-empty">{list.length ? 'No samples in this group.' : 'No samples are waiting to be collected.'}</p>
+      ) : (
+        <div className="labov-scroll">
+          <table className="labov-table">
+            <thead>
+              <tr>
+                <th scope="col">Collect by</th>
+                <th scope="col">Patient</th>
+                <th scope="col">Test</th>
+                <th scope="col" className="labov-area">
+                  Location
+                </th>
+                <th scope="col">Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((s) => {
+                const state = stateOf(s);
+                const left = minutesUntil(s.collectBy, now);
+                return (
+                  <tr key={s.sampleId} className={state === 'delayed' ? 'is-late' : undefined}>
+                    <td className="labov-time">{displayTime(new Date(s.collectBy))}</td>
+                    <td>
+                      <span className="labov-who" data-tip={`${s.patientName} · ${s.patientUhid} · ${s.sampleNumber}`}>
+                        <UserRound size={14} strokeWidth={2} aria-hidden="true" />
+                        <span>{s.patientName}</span>
+                      </span>
+                    </td>
+                    <td>
+                      <span className="labov-clip" data-tip={`${s.tests.join(', ')} · ${s.tubeLabel}`}>
+                        {s.tests.join(', ')}
+                      </span>
+                    </td>
+                    <td className="labov-area">{s.location.ward ?? s.location.area}</td>
+                    <td>
+                      {state === 'delayed' ? (
+                        <span className="status-pill sm red" data-tip={`${-left} min past the collection time`}>
+                          Delayed
+                        </span>
+                      ) : state === 'later' ? (
+                        <span className="status-pill sm gray" data-tip={s.notBefore ? `A repeat: not before ${displayTime(new Date(s.notBefore))}` : undefined}>
+                          Later
                         </span>
                       ) : (
-                        <span className="er-hint">{left} min left</span>
+                        <span className="status-pill sm orange" data-tip={`${left} min left`}>
+                          Pending
+                        </span>
                       )}
-                    </span>
-                  </td>
-                  <td>
-                    <span className="er-name">{s.patientName}</span>
-                    <span className="er-sub lab-block">{s.patientUhid} · {locationText(s.location)}</span>
-                  </td>
-                  <td className="lab-tests" data-tip={s.tests.join(', ')}>{s.tests.join(', ')}</td>
-                  <td>{s.tubeLabel}</td>
-                  <td><span className={`status-pill sm ${PRIORITY_TONE[s.priority]}`}>{PRIORITY_LABEL[s.priority]}</span></td>
-                  <td>
-                    <span className="lab-time">{displayTime(new Date(s.collectBy))}</span>{' '}
-                    {late ? (
-                      <span className="status-pill sm red lab-delayed" data-tip={`${-left} min past the collection time`}>
-                        <AlertTriangle size={12} aria-hidden="true" />
-                        Delayed
-                      </span>
-                    ) : (
-                      <span className="er-hint">{left} min left</span>
-                    )}
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
-    )}
-  </section>
-);
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
+  );
+};
 
-const TatCard: React.FC<{ rows: LabOverviewData['tatByTest'] | undefined }> = ({ rows }) => (
-  <section className="medios-card bagent-card er-side" aria-label="Turnaround by test">
+const TatCard: React.FC<{ rows: LabOverviewData['tatByTest'] | undefined; live: boolean; onSeeAll(): void }> = ({ rows, live, onSeeAll }) => (
+  <section className="medios-card bagent-card lab-card labov-tat" aria-label="Test turnaround time">
     <div className="card-header-row">
-      <h3 className="card-title">Turnaround by test</h3>
-      <span className="bagent-hint">Today</span>
+      <div className="bagent-title-group co-title-live">
+        <h3 className="card-title">Test Turnaround Time (TAT)</h3>
+        <LivePill live={live} />
+      </div>
+      <button type="button" className="text-link" onClick={onSeeAll}>
+        View all
+      </button>
     </div>
     {!rows ? (
       <p className="data-empty">Loading…</p>
     ) : rows.length === 0 ? (
       <p className="data-empty">No results released yet today.</p>
     ) : (
-      <div className="table-scroll" style={tableMin(360)}>
-        <table className="data-table lab-table">
-          <thead>
-            <tr>
-              <th scope="col">Test</th>
-              <th scope="col">Avg</th>
-              <th scope="col">Target</th>
-              <th scope="col">Result</th>
+      <table className="labov-table labov-tat-table">
+        <thead>
+          <tr>
+            <th scope="col">Test name</th>
+            <th scope="col">Avg TAT</th>
+            <th scope="col">Target</th>
+            <th scope="col">Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r) => (
+            <tr key={r.test}>
+              <td>
+                <span className="labov-who">
+                  <span className={`labov-test-icon${r.onTime === false ? ' is-late' : ''}`} aria-hidden="true">
+                    <FlaskConical size={12} strokeWidth={2.2} />
+                  </span>
+                  <span>{r.label}</span>
+                </span>
+              </td>
+              <td className="labov-time">{minutesText(r.avgMin)}</td>
+              <td className="labov-time">{r.targetMin} min</td>
+              <td>
+                {r.onTime === null ? (
+                  <span className="er-ok">—</span>
+                ) : r.onTime ? (
+                  <span className="labov-ok">
+                    <BadgeCheck size={14} aria-hidden="true" />
+                    On time
+                  </span>
+                ) : (
+                  <span className="labov-bad">
+                    <CircleX size={14} aria-hidden="true" />
+                    Late
+                  </span>
+                )}
+              </td>
             </tr>
-          </thead>
-          <tbody>
-            {rows.map((r) => (
-              <tr key={r.test}>
-                <td>{r.label}</td>
-                <td className="lab-time">{minutesText(r.avgMin)}</td>
-                <td className="lab-time">{r.targetMin} min</td>
-                <td>
-                  {r.onTime === null ? <span className="er-ok">—</span> : <span className={`status-pill sm ${r.onTime ? 'green' : 'red'}`}>{r.onTime ? 'On time' : 'Late'}</span>}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+          ))}
+        </tbody>
+      </table>
     )}
   </section>
 );
 
-const PerformanceCard: React.FC<{ performance: LabOverviewData['performance'] | undefined }> = ({ performance }) => {
-  const hours = performance?.ordersByHour ?? [];
-  const peak = Math.max(1, ...hours);
-  const total = hours.reduce((a, b) => a + b, 0);
+const Metric: React.FC<{ icon: typeof Clock3; tone: string; value: string; label: string }> = ({ icon: Icon, tone, value, label }) => (
+  <li className="er-perf-tile" style={{ '--kpi': tone } as React.CSSProperties}>
+    <Icon size={20} strokeWidth={1.9} className="er-perf-icon" aria-hidden="true" />
+    <span className="er-perf-text">
+      <span className="er-perf-value">{value}</span>
+      <span className="er-perf-label">{label}</span>
+    </span>
+  </li>
+);
+
+const PerformanceCard: React.FC<{ performance: LabOverviewData['performance'] | undefined; live: boolean; lastEvent: CoordinatorEvent | null; onSeeAll(): void }> = ({
+  performance,
+  live,
+  lastEvent,
+  onSeeAll
+}) => {
+  // Today's counts by hour, from the Lab's hourly history; refetched with Lab events, at most once a minute.
+  const [points, setPoints] = useState<LabSeriesPoint[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  const lastFetch = useRef(0);
+  const eventId = lastEvent?.id ?? '';
+  // An answer is kept even when newer data arrives meanwhile (only an unmount drops it); refetches are at most once a minute.
+  const mounted = useRef(true);
+  useEffect(() => {
+    // Set on every mount: development mounts twice, and the first unmount would otherwise leave it false.
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+  useEffect(() => {
+    const wait = Math.max(0, lastFetch.current + SERIES_MIN_MS - Date.now());
+    const timer = window.setTimeout(() => {
+      lastFetch.current = Date.now();
+      labAgentService
+        .snapshots('24h')
+        .then((r) => {
+          if (!mounted.current) return;
+          setPoints(r.points);
+          setFailed(false);
+        })
+        .catch(() => mounted.current && setFailed(true));
+    }, wait);
+    return () => window.clearTimeout(timer);
+  }, [eventId]);
+  const series: LineSeries[] = points
+    ? [
+        { key: 'orders', label: 'Orders', color: 'var(--flow-blue)', values: points.map((p) => p.ordersToday) },
+        { key: 'collected', label: 'Collected', color: 'var(--green-emerald)', values: points.map((p) => p.samplesCollected) },
+        { key: 'processing', label: 'In processing', color: 'var(--orange-amber)', values: points.map((p) => p.inProcessing) },
+        { key: 'completed', label: 'Completed', color: 'var(--agent-lab)', values: points.map((p) => p.resultsCompleted) }
+      ]
+    : [];
   return (
-    <section className="medios-card bagent-card er-side" aria-label="Performance today">
+    <section className="medios-card bagent-card lab-card labov-perf er-perfcard" aria-label="Lab performance today">
       <div className="card-header-row">
-        <h3 className="card-title">Performance today</h3>
+        <div className="bagent-title-group co-title-live">
+          <h3 className="card-title">Lab Performance Metrics (Today)</h3>
+          <LivePill live={live} />
+        </div>
+        <button type="button" className="text-link" onClick={onSeeAll}>
+          View reports
+        </button>
       </div>
       {!performance ? (
         <p className="data-empty">Loading…</p>
       ) : (
         <>
-          <dl className="er-perf lab-perf">
-            <div>
-              <dt>Avg turnaround</dt>
-              <dd>{minutesText(performance.avgTatMin)}</dd>
-            </div>
-            <div>
-              <dt>On-time results</dt>
-              <dd>{percentText(performance.onTimePct)}</dd>
-            </div>
-            <div>
-              <dt>Collected on time</dt>
-              <dd>{percentText(performance.collectionOnTimePct)}</dd>
-            </div>
-            <div>
-              <dt>Rejection rate</dt>
-              <dd>{percentText(performance.rejectionRate)}</dd>
-            </div>
-          </dl>
-          <p className="er-hint er-bars-title">Orders by hour ({total} today)</p>
-          <div className="er-bars" role="img" aria-label={`Orders by hour today: ${total} in all, the busiest hour had ${Math.max(...hours, 0)}`}>
-            {hours.map((n, h) => (
-              <span key={h} className="er-bar" title={`${String(h).padStart(2, '0')}:00 — ${n} ${n === 1 ? 'order' : 'orders'}`}>
-                <span className="er-bar-fill" style={{ height: `${n === 0 ? 2 : Math.max(8, (n / peak) * 100)}%` }} />
-              </span>
-            ))}
-          </div>
-          <div className="er-bars-axis er-hint" aria-hidden="true">
-            <span>00</span>
-            <span>06</span>
-            <span>12</span>
-            <span>18</span>
-            <span>23</span>
-          </div>
+          <ul className="er-perf-tiles is-four">
+            <Metric icon={Clock3} tone="var(--red-rose)" value={minutesText(performance.avgTatMin)} label="Avg TAT" />
+            <Metric icon={Gauge} tone="var(--agent-lab)" value={percentText(performance.onTimePct)} label="On-time reporting" />
+            <Metric icon={TestTube} tone="var(--flow-blue)" value={percentText(performance.collectionOnTimePct)} label="Collected on time" />
+            <Metric icon={CheckCheck} tone="var(--green-emerald)" value={percentText(performance.rejectionRate)} label="Rejection rate" />
+          </ul>
+          {failed && !points ? (
+            <p className="data-empty">The 24-hour history did not load.</p>
+          ) : points ? (
+            <>
+              <GlowLineChart times={points.map((p) => p.at)} series={series} height={150} label="Lab orders, samples collected, tests in processing and results completed today, hourly over the last 24 hours" />
+              <ul className="er-perf-legend" aria-hidden="true">
+                {series.map((s) => (
+                  <li key={s.key}>
+                    <span style={{ backgroundColor: s.color }} />
+                    {s.label}
+                  </li>
+                ))}
+              </ul>
+            </>
+          ) : (
+            <p className="data-empty">Loading the chart…</p>
+          )}
         </>
       )}
     </section>
   );
 };
 
-const CriticalCard: React.FC<{ rows: LabCriticalRow[] | null; error: string | null; onRetry(): void; now: number }> = ({ rows, error, onRetry, now }) => (
-  <section className="medios-card bagent-card er-side" aria-label="Critical results">
-    <div className="card-header-row">
-      <h3 className="card-title">Critical results</h3>
-    </div>
-    {!rows ? (
-      error ? <Failed error={error} onRetry={onRetry} /> : <p className="data-empty">Loading…</p>
-    ) : rows.length === 0 ? (
-      <p className="data-empty">No critical results need attention.</p>
-    ) : (
-      <ul className="lab-crit">
-        {rows.map((c) => {
-          const left = c.dueAt ? minutesUntil(c.dueAt, now) : null;
-          return (
-            <li key={c.lineId} className={`lab-crit-row${c.ackAt ? '' : ' is-open'}`}>
-              <div className="lab-crit-main">
-                <span className="er-name">{c.patientName || c.label}</span>
-                <span className="er-sub lab-block">{criticalWho({ ...c, patientName: undefined })}</span>
-                <span className="er-sub lab-block">
-                  {c.label}: {criticalFirstText(c)}
-                  {c.pendingAmendment && <span className="status-pill sm orange lab-tag">Amendment pending</span>}
-                </span>
-                <span className="er-sub lab-block">
-                  {c.requestNumber} · ordered by {c.orderedBy || '—'}
-                  {c.releasedAt ? ` · released ${displayTime(new Date(c.releasedAt))}` : ''}
-                </span>
-              </div>
-              {c.ackAt ? (
-                <span className="status-pill sm green">Acknowledged by {c.ackBy ?? '—'}</span>
-              ) : left !== null ? (
-                <span className={`status-pill sm ${left < 0 ? 'red' : 'orange'}`}>{dueText(left)}</span>
-              ) : (
-                <span className="status-pill sm red">Not acknowledged</span>
-              )}
-            </li>
-          );
-        })}
-      </ul>
-    )}
-  </section>
-);
+const CriticalCard: React.FC<{ rows: LabCriticalRow[] | null; error: string | null; onRetry(): void; now: number; onSeeAll(): void }> = ({ rows, error, onRetry, now, onSeeAll }) => {
+  const open = rows?.filter((c) => !c.ackAt).length ?? 0;
+  return (
+    <section className="medios-card bagent-card lab-card labov-crit" aria-label="Critical results and alerts">
+      <div className="card-header-row">
+        <h3 className="card-title">Critical Results & Alerts{rows ? ` (${rows.length})` : ''}</h3>
+        <button type="button" className="text-link" onClick={onSeeAll}>
+          View all
+        </button>
+      </div>
+      {!rows ? (
+        error ? <Failed error={error} onRetry={onRetry} /> : <p className="data-empty">Loading…</p>
+      ) : rows.length === 0 ? (
+        <p className="data-empty">No critical results need attention.</p>
+      ) : (
+        <>
+          {open > 0 && <p className="labov-crit-note">{open === 1 ? '1 waits' : `${open} wait`} for a doctor to acknowledge</p>}
+          <ul className="labov-crit-list">
+            {rows.map((c) => {
+              const left = c.dueAt ? minutesUntil(c.dueAt, now) : null;
+              return (
+                <li key={c.lineId} className={`labov-crit-row${c.ackAt ? ' is-acked' : ''}`}>
+                  <span className="labov-crit-icon" aria-hidden="true">
+                    <Siren size={16} strokeWidth={2} />
+                  </span>
+                  <span className="labov-crit-who">
+                    <span className="labov-crit-name">{c.patientName || c.patientUhid || c.requestNumber}</span>
+                    <span className="labov-crit-time">{c.releasedAt ? displayTime(new Date(c.releasedAt)) : c.requestNumber}</span>
+                  </span>
+                  <span className="labov-crit-what">
+                    <span className="labov-crit-value" data-tip={criticalFirstText(c)}>
+                      {criticalFirstText(c)}
+                    </span>
+                    <span className="labov-crit-sub">
+                      {c.ackAt ? `Acknowledged by ${c.ackBy ?? '—'}` : left !== null ? dueText(left) : 'Not acknowledged'}
+                      {c.orderedBy ? ` · ordered by ${c.orderedBy}` : ''}
+                    </span>
+                  </span>
+                  {!c.ackAt && left !== null && left < 0 && (
+                    <span className="labov-crit-flag" role="img" aria-label="Past the 15-minute acknowledgement time" data-tip="Past the 15-minute acknowledgement time">
+                      <TimerReset size={15} aria-hidden="true" />
+                    </span>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </>
+      )}
+    </section>
+  );
+};

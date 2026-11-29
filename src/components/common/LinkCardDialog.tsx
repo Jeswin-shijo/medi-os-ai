@@ -5,6 +5,7 @@ import { queueService } from '../../services';
 import { ApiError, errorMessage } from '../../services/api';
 import { PatientCard } from '../../types';
 import { normalizeCardId } from '../../hooks/useCardReader';
+import { displayDate } from '../../utils/clinicDate';
 import { Avatar } from './Avatar';
 
 interface Props {
@@ -150,18 +151,31 @@ export const LinkCardDialog: React.FC<Props> = ({ patient: initialPatient, cardI
             {patient && cards.length > 0 && (
               <div>
                 <div className="form-label">Linked cards</div>
-                {cards.map((c) => (
-                  <div key={c.id} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '5px 0', fontSize: 'var(--fs-sm)' }}>
-                    <CreditCard size={15} color="var(--text-muted)" />
-                    <span style={{ fontFamily: 'var(--font-mono)' }}>{c.cardId}</span>
-                    <span style={{ flex: 1, fontSize: 'var(--fs-2xs)', color: 'var(--text-muted)' }}>
-                      {c.lastUsedAt ? `last tapped ${new Date(c.lastUsedAt).toLocaleDateString()}` : 'not tapped yet'}
-                    </span>
-                    <button type="button" className="icon-btn" style={{ width: 28, height: 28 }} onClick={() => unlink(c)} title="Unlink (lost or handed back)" aria-label={`Unlink card ${c.cardId}`}>
-                      <Trash size={13} color="var(--red-dark)" />
-                    </button>
-                  </div>
-                ))}
+                {cards.map((c) => {
+                  const replaced = c.status === 'replaced';
+                  return (
+                    <div key={c.id} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '5px 0', fontSize: 'var(--fs-sm)' }}>
+                      <CreditCard size={15} color="var(--text-muted)" />
+                      <div style={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '4px 8px' }}>
+                        <span style={{ fontFamily: 'var(--font-mono)', color: replaced ? 'var(--text-muted)' : undefined }} title={c.cardId}>
+                          {cardHint(c.cardId)}
+                        </span>
+                        {replaced ? (
+                          <span className="status-pill gray sm">Replaced{c.replacedAt ? ` ${displayDate(new Date(c.replacedAt))}` : ''}</span>
+                        ) : (
+                          <span className="status-pill green sm">Active</span>
+                        )}
+                        {c.writtenAt && <span className="status-pill blue sm">Written</span>}
+                        <span style={{ fontSize: 'var(--fs-2xs)', color: 'var(--text-muted)' }}>
+                          {c.lastUsedAt ? `last tapped ${displayDate(new Date(c.lastUsedAt))}` : 'not tapped yet'}
+                        </span>
+                      </div>
+                      <button type="button" className="icon-btn" style={{ width: 28, height: 28 }} onClick={() => unlink(c)} title="Unlink (lost or handed back)" aria-label={`Unlink card ${c.cardId}`}>
+                        <Trash size={13} color="var(--red-dark)" />
+                      </button>
+                    </div>
+                  );
+                })}
               </div>
             )}
 
@@ -199,13 +213,14 @@ export const LinkCardDialog: React.FC<Props> = ({ patient: initialPatient, cardI
               </div>
             )}
           </div>
-          <div className="modal-footer">
+          <div className="modal-footer" style={{ flexWrap: 'wrap' }}>
             <button type="button" className="btn-secondary" onClick={onClose}>
               {tappedCard ? 'Cancel' : 'Done'}
             </button>
             <button type="submit" className="btn-primary" style={{ padding: '0 18px' }} disabled={!patient || normalizeCardId(cardNumber).length < 4 || busy || !!conflict}>
               Link card
             </button>
+            <p style={{ flexBasis: '100%', margin: 0, textAlign: 'right', fontSize: 'var(--fs-xs)', color: 'var(--text-muted)' }}>Linking a new card replaces the patient's old card.</p>
           </div>
         </form>
       </div>

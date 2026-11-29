@@ -25,6 +25,8 @@ type Phase =
   | { kind: 'checking' }
   | { kind: 'done'; result: KioskTapResult; printed: boolean }
   | { kind: 'unknown' }
+  /** A card that a newer one replaced: the server's message says what to do. */
+  | { kind: 'replaced'; message: string }
   | { kind: 'error'; message: string };
 
 const params = () => new URLSearchParams(window.location.hash.slice(1));
@@ -99,7 +101,7 @@ export default function KioskPage() {
 
   // A result or message clears itself, ready for the next patient.
   useEffect(() => {
-    if (phase.kind !== 'done' && phase.kind !== 'unknown' && phase.kind !== 'error') return;
+    if (phase.kind !== 'done' && phase.kind !== 'unknown' && phase.kind !== 'replaced' && phase.kind !== 'error') return;
     const timer = window.setTimeout(() => setPhase({ kind: 'idle' }), phase.kind === 'done' ? RESULT_MS : MESSAGE_MS);
     return () => window.clearTimeout(timer);
   }, [phase]);
@@ -146,12 +148,13 @@ export default function KioskPage() {
     } catch (err) {
       const error = err as KioskError;
       tones.play('no');
-      if (error.status === 404) setPhase({ kind: 'unknown' });
+      if (error.status === 404 && error.code === 'CARD_REPLACED') setPhase({ kind: 'replaced', message: error.message });
+      else if (error.status === 404) setPhase({ kind: 'unknown' });
       else if (error.status === 401) setPhase({ kind: 'revoked', message: error.message });
       else setPhase({ kind: 'error', message: error.message });
     }
   };
-  const ready = phase.kind === 'idle' || phase.kind === 'done' || phase.kind === 'unknown' || phase.kind === 'error';
+  const ready = phase.kind === 'idle' || phase.kind === 'done' || phase.kind === 'unknown' || phase.kind === 'replaced' || phase.kind === 'error';
   useCardReader(tap, ready);
 
   if (phase.kind === 'revoked') {
@@ -204,6 +207,14 @@ export default function KioskPage() {
             <CircleAlert className="kq-notice-icon" />
             <h1>We don't recognise this card</h1>
             <p>Please go to the front desk. They will link the card to your record.</p>
+          </div>
+        )}
+
+        {phase.kind === 'replaced' && (
+          <div className="kq-notice">
+            <CircleAlert className="kq-notice-icon" />
+            <h1>This card no longer works</h1>
+            <p>{phase.message}</p>
           </div>
         )}
 

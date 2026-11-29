@@ -85,7 +85,7 @@ const band: React.CSSProperties = {
   gap: 8,
   height: 33,
   padding: '0 12px 0 13px',
-  background: 'linear-gradient(180deg, #f4f8fe 0%, #eef4fc 100%)',
+  background: 'linear-gradient(180deg, var(--bg-card-raised) 0%, var(--bg-subtle) 100%)',
   borderBottom: '1px solid var(--border-subtle)',
   flexShrink: 0
 };
@@ -99,7 +99,7 @@ const bandTitle: React.CSSProperties = {
   whiteSpace: 'nowrap'
 };
 const innerCard: React.CSSProperties = {
-  background: '#ffffff',
+  background: 'var(--bg-card)',
   border: '1px solid var(--border-subtle)',
   borderRadius: 'var(--radius-md)',
   padding: '8px 11px 9px'
@@ -125,9 +125,9 @@ const softBlueBtn: React.CSSProperties = {
 };
 const smallBtn: React.CSSProperties = { height: 27, padding: '0 16px', fontSize: 11, gap: 7 };
 const aiBlock: React.CSSProperties = {
-  border: '1px solid #ebe5fb',
+  border: '1px solid var(--purple-border)',
   borderRadius: 'var(--radius-md)',
-  background: '#ffffff',
+  background: 'var(--bg-card)',
   overflow: 'hidden',
   flexShrink: 0
 };
@@ -137,7 +137,7 @@ const aiBlockHead: React.CSSProperties = {
   gap: 7,
   height: 25,
   padding: '0 10px',
-  background: 'linear-gradient(90deg, #f3eefe 0%, #f8f5ff 100%)',
+  background: 'linear-gradient(90deg, var(--purple-light) 0%, var(--bg-card) 100%)',
   color: 'var(--purple-dark)',
   fontSize: 11,
   fontWeight: 600
@@ -195,7 +195,7 @@ const SOAP_META: Record<SoapKey, { letter: string; title: string; hint: string; 
     title: 'Assessment',
     hint: '(Clinical Impression)',
     tileBg: 'var(--orange-light)',
-    tileFg: '#c2410c',
+    tileFg: 'var(--orange-dark)',
     aiLabel: 'Use AI Suggestions',
     aiToast: 'Assessment updated based on viral presentation'
   },
@@ -401,7 +401,7 @@ export const ConsultationScreen: React.FC = () => {
             minWidth: 0,
             border: '1px solid var(--border-color)',
             borderRadius: 'var(--radius-md)',
-            background: '#fbfcfe',
+            background: 'var(--bg-subtle)',
             padding: '3px 8px 5px 9px'
           }}
         >
@@ -420,7 +420,7 @@ export const ConsultationScreen: React.FC = () => {
               marginTop: 2,
               border: '1px solid var(--border-subtle)',
               borderRadius: 6,
-              background: '#ffffff',
+              background: 'var(--bg-input)',
               padding: isSubjective ? '1px 9px 3px' : '3px 9px'
             }}
           >
@@ -487,8 +487,8 @@ export const ConsultationScreen: React.FC = () => {
   const vitalCell = (label: React.ReactNode, value: React.ReactNode, unit: string, opts?: { alert?: boolean }) => (
     <div
       style={{
-        border: `1px solid ${opts?.alert ? '#fbe3e7' : 'var(--border-subtle)'}`,
-        background: opts?.alert ? '#fdf0f2' : '#ffffff',
+        border: `1px solid ${opts?.alert ? 'var(--red-border)' : 'var(--border-subtle)'}`,
+        background: opts?.alert ? 'var(--red-light)' : 'var(--bg-card)',
         borderRadius: 6,
         padding: '4px 9px',
         display: 'flex',
@@ -511,13 +511,13 @@ export const ConsultationScreen: React.FC = () => {
     color: 'var(--text-primary)',
     borderTop: '1px solid var(--border-color)',
     borderBottom: '1px solid var(--border-color)',
-    background: '#ffffff',
+    background: 'var(--bg-card)',
     whiteSpace: 'nowrap',
     verticalAlign: 'middle',
     lineHeight: '20px'
   };
   const rxHead: React.CSSProperties = { padding: '0 10px 3px', fontSize: 10.5, fontWeight: 600, textAlign: 'left', color: 'var(--text-primary)', whiteSpace: 'nowrap' };
-  const rxInput: React.CSSProperties = { height: 20, padding: '0 5px', fontSize: 10.5, border: '1px solid var(--border-strong)', borderRadius: 4, background: '#ffffff', width: '100%' };
+  const rxInput: React.CSSProperties = { height: 20, padding: '0 5px', fontSize: 10.5, border: '1px solid var(--border-strong)', borderRadius: 4, background: 'var(--bg-input)', width: '100%' };
 
   return (
     <div className="page-scroll-body">
@@ -579,7 +579,7 @@ export const ConsultationScreen: React.FC = () => {
         }}
       >
         {/* ===== Left: Patient Quick Info ===== */}
-        <div style={{ ...card, background: '#fbfcfe' }}>
+        <div style={{ ...card, background: 'var(--bg-subtle)' }}>
           <div style={band}>
             <span style={bandTitle}>
               <Cross size={15} color="var(--blue-text)" strokeWidth={2.2} />
@@ -696,7 +696,7 @@ export const ConsultationScreen: React.FC = () => {
               {!labResults.length && <p style={{ ...muted, padding: '3px 4px' }}>{chart ? 'No lab results on record.' : 'Loading…'}</p>}
               <button
                 onClick={() => setActiveScreen('lab-reports')}
-                style={{ ...softBlueBtn, width: '100%', height: 26, fontSize: 10.5, marginTop: 5, background: '#edf4fe' }}
+                style={{ ...softBlueBtn, width: '100%', height: 26, fontSize: 10.5, marginTop: 5, background: 'var(--blue-light)' }}
               >
                 Show More Reports
               </button>
@@ -754,7 +754,7 @@ export const ConsultationScreen: React.FC = () => {
 
         {/* ===== Center: Consultation Workspace + Prescription ===== */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8, minWidth: 0 }}>
-          <div style={{ ...card, background: '#fbfcfe' }}>
+          <div style={{ ...card, background: 'var(--bg-subtle)' }}>
             <div style={band}>
               <span style={{ ...bandTitle, fontSize: 13 }}>
                 <SquareActivity size={15} strokeWidth={2} />
@@ -803,7 +803,7 @@ export const ConsultationScreen: React.FC = () => {
                     padding: '0 8px 0 6px',
                     borderRadius: 5,
                     border: '1px solid var(--red-border)',
-                    background: '#ffffff',
+                    background: 'var(--bg-card-raised)',
                     color: 'var(--red-dark)',
                     fontSize: 10.5,
                     fontWeight: 500
@@ -945,7 +945,7 @@ export const ConsultationScreen: React.FC = () => {
                               right: 0,
                               top: 22,
                               zIndex: 5,
-                              background: '#ffffff',
+                              background: 'var(--bg-card-raised)',
                               border: '1px solid var(--border-color)',
                               borderRadius: 6,
                               boxShadow: 'var(--shadow-md)',
@@ -1021,7 +1021,7 @@ export const ConsultationScreen: React.FC = () => {
             <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 4, marginTop: 'auto', paddingTop: 5 }}>
               <button
                 className="btn-outline-blue"
-                style={{ height: 28, padding: '0 7px', fontSize: 10.5, gap: 4, background: '#f3f7fe', flexShrink: 0 }}
+                style={{ height: 28, padding: '0 7px', fontSize: 10.5, gap: 4, background: 'var(--blue-light)', flexShrink: 0 }}
                 onClick={() => setShowAddMedRow(true)}
               >
                 <Plus size={12} />
@@ -1052,7 +1052,7 @@ export const ConsultationScreen: React.FC = () => {
         </div>
 
         {/* ===== Right: AI Clinical Assistant ===== */}
-        <div style={{ ...card, background: '#fbfcfe' }}>
+        <div style={{ ...card, background: 'var(--bg-subtle)' }}>
           <div style={{ ...band, height: 40 }}>
             <span style={{ ...bandTitle, fontSize: 15, gap: 9 }}>
               <AiSparkle size={20} />
@@ -1272,7 +1272,7 @@ export const ConsultationScreen: React.FC = () => {
                   height: 38,
                   border: '1px solid var(--border-color)',
                   borderRadius: 7,
-                  background: '#ffffff',
+                  background: 'var(--bg-input)',
                   overflow: 'hidden'
                 }}
               >

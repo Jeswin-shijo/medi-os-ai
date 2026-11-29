@@ -1,7 +1,11 @@
+import { canReadRevenue } from '../../utils/revenue';
 import React, { useState, useEffect } from 'react';
 import { useApp } from '../../context/appContextCore';
 import { AgentCall, Appointment, QueueToken, SoapNote } from '../../types';
 import { appointmentService, callAgentService, consultationService, queueService } from '../../services';
+import { BookAppointmentDialog } from '../scheduling/BookAppointmentDialog';
+import { CancelAppointmentDialog } from '../scheduling/SchedulingAppointments';
+import { canBookScheduling } from '../../utils/scheduling';
 import { errorMessage } from '../../services/api';
 import { useLoader } from '../../hooks/useLoader';
 import { useCallRunner } from '../../hooks/useCallRunner';
@@ -43,7 +47,6 @@ import {
   Download,
   UserX,
   Timer,
-  X,
   Activity,
   PhoneCall,
   PhoneForwarded,
@@ -86,7 +89,7 @@ const STATUS_META: Record<Appointment['status'], { pill: string; dot: string }> 
   'Checked In': { pill: 'checked-in', dot: 'var(--green-emerald)' },
   Waiting: { pill: 'waiting', dot: 'var(--orange-amber)' },
   'In Consultation': { pill: 'in-consultation', dot: 'var(--blue-primary)' },
-  Scheduled: { pill: 'scheduled', dot: '#a3adbf' },
+  Scheduled: { pill: 'scheduled', dot: 'var(--text-muted)' },
   Completed: { pill: 'completed', dot: 'var(--green-emerald)' },
   Canceled: { pill: 'red', dot: 'var(--red-rose)' },
   'No Show': { pill: 'red', dot: 'var(--orange-amber)' }
@@ -139,7 +142,7 @@ const PopMenu: React.FC<{ items: MenuItem[]; up?: boolean; onClose: () => void }
       right: 0,
       ...(up ? { bottom: 'calc(100% + 6px)' } : { top: 'calc(100% + 6px)' }),
       minWidth: 180,
-      background: '#ffffff',
+      background: 'var(--bg-card-raised)',
       border: '1px solid var(--border-color)',
       borderRadius: 'var(--radius-md)',
       boxShadow: 'var(--shadow-lg)',
@@ -189,11 +192,14 @@ export const AppointmentsScreen: React.FC = () => {
   const { setActiveScreen, setActivePatient, showToast, patients, activePatient, user } = useApp();
   // Pharmacy and lab have no access to the AI call agent (as the API): no call data or call actions.
   const callsAllowed = canUseCallAgent(user?.role);
+  const booksAllowed = canBookScheduling(user?.role ?? '');
   const [appointments, setAppointments] = useState<Appointment[]>([]);
   const [selectedAptId, setSelectedAptId] = useState<string>('');
   const [patientVisits, setPatientVisits] = useState<{ uhid: string; visits: SoapNote[] } | null>(null);
   const [viewTab, setViewTab] = useState<ViewTab>('Daily View');
-  const [isAddAptModalOpen, setIsAddAptModalOpen] = useState(false);
+  const [bookDialog, setBookDialog] = useState<{ patient?: { id: string; name: string; uhid: string }; move?: Appointment } | null>(null);
+  const [cancelApt, setCancelApt] = useState<Appointment | null>(null);
+  const [doctorFilter, setDoctorFilter] = useState('All Doctors');
   const [isBookByCallOpen, setIsBookByCallOpen] = useState(false);
   const [aptCalls, setAptCalls] = useState<{ id: string; calls: AgentCall[] } | null>(null);
   const [callsVersion, setCallsVersion] = useState(0);
@@ -220,11 +226,6 @@ export const AppointmentsScreen: React.FC = () => {
   const [editingNote, setEditingNote] = useState(false);
   const [noteDraft, setNoteDraft] = useState('');
 
-  // Add Appointment State: bookings are for registered patients.
-  const [bookingUhid, setBookingUhid] = useState('');
-  const [time, setTime] = useState('11:00 AM');
-  const [type, setType] = useState('Follow-up');
-  const [condition, setCondition] = useState('');
 
   const { reload: reloadAppointments } = useLoader(() => appointmentService.getAppointments(), setAppointments, []);
   // Today's queue tokens, by appointment: checking in issues one.
@@ -274,12 +275,15 @@ export const AppointmentsScreen: React.FC = () => {
     if (typeFilter === 'Follow-up' && !apt.type.toLowerCase().includes('follow-up')) return false;
     if (typeFilter === 'Teleconsultation' && apt.type !== 'Teleconsultation') return false;
     if (typeFilter === 'Emergency' && !apt.type.toLowerCase().includes('emergency')) return false;
+    if (doctorFilter !== 'All Doctors' && (apt.doctorName ?? 'No doctor') !== doctorFilter) return false;
     if (statusFilter !== 'All' && apt.status !== statusFilter) return false;
     if (slotFilter.startsWith('Morning') && mins >= 13 * 60) return false;
     if (slotFilter.startsWith('Afternoon') && mins < 13 * 60) return false;
     if (q && !(apt.patientName.toLowerCase().includes(q) || apt.uhid.toLowerCase().includes(q) || apt.phone.replace(/\s/g, '').includes(q.replace(/\s/g, '')))) return false;
     return true;
   });
+
+  const doctorOptions = ['All Doctors', ...Array.from(new Set([...dayAppointments.map((a) => a.doctorName ?? 'No doctor'), ...(doctorFilter === 'All Doctors' ? [] : [doctorFilter])])).sort()];
 
   const pageCount = Math.max(1, Math.ceil(displayedAppointments.length / rowsPerPage));
   const currentPage = Math.min(page, pageCount);
@@ -320,10 +324,10 @@ export const AppointmentsScreen: React.FC = () => {
   const count = (s: Appointment['status']) => dayAppointments.filter((a) => a.status === s).length;
   const isToday = selectedDate === TODAY;
   const kpis = [
-    { label: 'Checked In', value: count('Checked In'), color: 'var(--green-dark)', bg: '#eefaf5', border: 'var(--green-border)', filter: 'Checked In' },
-    { label: 'Waiting', value: count('Waiting'), color: 'var(--orange-dark)', bg: '#fef5e8', border: 'var(--orange-border)', filter: 'Waiting' },
-    { label: 'In Consultation', value: count('In Consultation'), color: 'var(--blue-text)', bg: '#edf3fe', border: 'var(--blue-border)', filter: 'In Consultation' },
-    { label: 'Completed', value: count('Completed'), color: 'var(--purple-dark)', bg: '#f6f2fe', border: 'var(--purple-border)', filter: 'Completed' }
+    { label: 'Checked In', value: count('Checked In'), color: 'var(--green-dark)', bg: 'var(--green-light)', border: 'var(--green-border)', filter: 'Checked In' },
+    { label: 'Waiting', value: count('Waiting'), color: 'var(--orange-dark)', bg: 'var(--orange-light)', border: 'var(--orange-border)', filter: 'Waiting' },
+    { label: 'In Consultation', value: count('In Consultation'), color: 'var(--blue-text)', bg: 'var(--blue-light)', border: 'var(--blue-border)', filter: 'In Consultation' },
+    { label: 'Completed', value: count('Completed'), color: 'var(--purple-dark)', bg: 'var(--purple-light)', border: 'var(--purple-border)', filter: 'Completed' }
   ];
 
   const replaceAppointment = (updated: Appointment) => setAppointments((prev) => prev.map((a) => (a.id === updated.id ? updated : a)));
@@ -365,37 +369,9 @@ export const AppointmentsScreen: React.FC = () => {
     setActiveScreen(screen);
   };
 
-  const handleCreateAppointment = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const patient = patients.find((p) => p.uhid === bookingUhid);
-    if (!patient) return;
-
-    try {
-      const newApt = await appointmentService.addAppointment({
-        uhid: patient.uhid,
-        patientName: patient.name,
-        age: patient.age,
-        gender: patient.gender as Appointment['gender'],
-        phone: patient.phone,
-        time,
-        date: selectedDate,
-        type,
-        condition,
-        status: 'Scheduled',
-        notes: '',
-        tags: patient.conditions
-      });
-      setAppointments((prev) => [...prev, newApt]);
-      setSelectedAptId(newApt.id);
-      setIsAddAptModalOpen(false);
-      showToast(`Appointment booked for ${patient.name} at ${time}`);
-    } catch (err) {
-      showToast(`Could not book appointment: ${errorMessage(err)}`, 'error');
-    }
-  };
-
   const resetFilters = () => {
     setTypeFilter('All Types');
+    setDoctorFilter('All Doctors');
     setStatusFilter('All');
     setSlotFilter('All');
     setSearch('');
@@ -441,9 +417,9 @@ export const AppointmentsScreen: React.FC = () => {
   const rowMenu = (apt: Appointment): MenuItem[] => [
     ...(callsAllowed && apt.status === 'Scheduled' ? [{ label: 'AI confirmation call', icon: PhoneCall, onClick: () => confirmByCall(apt) }] : []),
     { label: 'Mark as Waiting', icon: Timer, onClick: () => handleUpdateStatus(apt.id, 'Waiting') },
-    { label: 'Reschedule', icon: CalendarClock, onClick: () => showToast(`Reschedule request sent to front desk for ${apt.patientName}`, 'info') },
+    ...(booksAllowed && apt.status === 'Scheduled' ? [{ label: 'Reschedule', icon: CalendarClock, onClick: () => setBookDialog({ move: apt }) }] : []),
     { label: 'Open EMR', icon: FolderOpen, onClick: () => openPatientScreen(apt, 'emr') },
-    { label: 'Cancel / No Show', icon: UserX, onClick: () => handleUpdateStatus(apt.id, 'Canceled') }
+    { label: 'Cancel / No Show', icon: UserX, onClick: () => (booksAllowed && apt.status === 'Scheduled' ? setCancelApt(apt) : handleUpdateStatus(apt.id, 'Canceled')) }
   ];
 
   const outlineBtn: React.CSSProperties = { height: 34, padding: '0 12px', fontSize: 'var(--fs-sm)', borderColor: 'var(--border-strong)' };
@@ -468,10 +444,8 @@ export const AppointmentsScreen: React.FC = () => {
             <button
               className="btn-primary"
               style={{ padding: '0 22px' }}
-              onClick={() => {
-                setBookingUhid(activePatient?.uhid ?? '');
-                setIsAddAptModalOpen(true);
-              }}
+              onClick={() => setBookDialog({ patient: activePatient ? { id: activePatient.id, name: activePatient.name, uhid: activePatient.uhid } : undefined })}
+              disabled={!booksAllowed}
             >
               <Plus size={18} />
               <span>Add Appointment</span>
@@ -514,7 +488,7 @@ export const AppointmentsScreen: React.FC = () => {
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexShrink: 0, marginLeft: 'auto' }}>
-          <div style={{ display: 'flex', alignItems: 'center', height: 40, border: '1px solid var(--border-color)', borderRadius: 'var(--radius-sm)', background: '#ffffff' }}>
+          <div style={{ display: 'flex', alignItems: 'center', height: 40, border: '1px solid var(--border-color)', borderRadius: 'var(--radius-sm)', background: 'var(--bg-card-raised)' }}>
             <button onClick={() => selectDate(shiftIso(selectedDate, -1))} style={{ width: 32, height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center' }} aria-label="Previous day">
               <ChevronLeft size={15} />
             </button>
@@ -579,7 +553,7 @@ export const AppointmentsScreen: React.FC = () => {
                         fontSize: 12,
                         fontWeight: selected ? 600 : 400,
                         background: selected ? 'var(--blue-primary)' : 'transparent',
-                        color: selected ? '#ffffff' : c.inMonth ? 'var(--text-primary)' : '#b3bccb'
+                        color: selected ? '#ffffff' : c.inMonth ? 'var(--text-primary)' : 'var(--text-muted)'
                       }}
                     >
                       {c.day}
@@ -631,9 +605,10 @@ export const AppointmentsScreen: React.FC = () => {
               </button>
             </div>
             <SelectBox label="Appointment Type" value={typeFilter} options={['All Types', 'OPD Consultation', 'Follow-up', 'Teleconsultation', 'Emergency']} onChange={(v) => { setTypeFilter(v); setPage(1); }} />
+            <SelectBox label="Doctor" value={doctorFilter} options={doctorOptions} onChange={(v) => { setDoctorFilter(v); setPage(1); }} />
             <SelectBox label="Patient Status" value={statusFilter} options={['All', 'Checked In', 'Waiting', 'In Consultation', 'Scheduled', 'Completed', 'Canceled', 'No Show']} onChange={(v) => { setStatusFilter(v); setPage(1); }} />
             <SelectBox label="Time Slot" value={slotFilter} options={['All', 'Morning (09:00 - 13:00)', 'Afternoon (13:00 - 17:00)']} onChange={(v) => { setSlotFilter(v); setPage(1); }} />
-            <div style={{ display: 'flex', height: 38, border: '1px solid var(--border-color)', borderRadius: 'var(--radius-sm)', background: '#ffffff', marginTop: 6 }}>
+            <div style={{ display: 'flex', height: 38, border: '1px solid var(--border-color)', borderRadius: 'var(--radius-sm)', background: 'var(--bg-input)', marginTop: 6 }}>
               <input
                 type="text"
                 value={search}
@@ -715,8 +690,8 @@ export const AppointmentsScreen: React.FC = () => {
               pageRows.map((apt, i) => {
                 const isSelected = selectedApt?.id === apt.id;
                 const meta = STATUS_META[apt.status];
-                const prevColor = i === 0 ? '#d5dce7' : STATUS_META[pageRows[i - 1].status].dot;
-                const lineColor = (c: string) => (c === '#a3adbf' ? '#d5dce7' : c);
+                const prevColor = i === 0 ? 'var(--border-strong)' : STATUS_META[pageRows[i - 1].status].dot;
+                const lineColor = (c: string) => (c === 'var(--text-muted)' ? 'var(--border-strong)' : c);
                 return (
                   <div
                     key={apt.id}
@@ -724,13 +699,13 @@ export const AppointmentsScreen: React.FC = () => {
                       setSelectedAptId(apt.id);
                       setEditingNote(false);
                     }}
-                    style={{ display: 'flex', alignItems: 'center', minHeight: 67, cursor: 'pointer', position: 'relative', background: isSelected ? '#f5f8fe' : 'transparent', borderRadius: 'var(--radius-sm)' }}
+                    style={{ display: 'flex', alignItems: 'center', minHeight: 67, cursor: 'pointer', position: 'relative', background: isSelected ? 'var(--bg-hover)' : 'transparent', borderRadius: 'var(--radius-sm)' }}
                   >
                     {/* timeline gutter */}
                     <div style={{ width: 16, alignSelf: 'stretch', position: 'relative', flexShrink: 0 }}>
                       <span style={{ position: 'absolute', left: 7, top: 0, height: '50%', width: 1.5, background: lineColor(prevColor) }} />
                       {i < pageRows.length - 1 && <span style={{ position: 'absolute', left: 7, top: '50%', bottom: 0, width: 1.5, background: lineColor(meta.dot) }} />}
-                      <span style={{ position: 'absolute', left: 3, top: 'calc(50% - 5px)', width: 10, height: 10, borderRadius: '50%', background: meta.dot, boxShadow: '0 0 0 2px #ffffff' }} />
+                      <span style={{ position: 'absolute', left: 3, top: 'calc(50% - 5px)', width: 10, height: 10, borderRadius: '50%', background: meta.dot, boxShadow: '0 0 0 2px var(--bg-card)' }} />
                     </div>
                     <span style={{ width: 63, paddingLeft: 7, fontSize: 12, color: 'var(--text-primary)', flexShrink: 0, whiteSpace: 'nowrap' }}>{apt.time}</span>
 
@@ -756,6 +731,12 @@ export const AppointmentsScreen: React.FC = () => {
                           <span>{apt.gender}</span>
                           <span style={{ width: 1, height: 10, background: 'var(--border-strong)' }} />
                           <span>{apt.uhid}</span>
+                          {apt.doctorName && (
+                            <>
+                              <span style={{ width: 1, height: 10, background: 'var(--border-strong)' }} />
+                              <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{apt.doctorName}</span>
+                            </>
+                          )}
                         </div>
                         <div style={{ fontSize: 12, color: 'var(--text-secondary)', lineHeight: '17px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{apt.condition}</div>
                       </div>
@@ -842,14 +823,14 @@ export const AppointmentsScreen: React.FC = () => {
                     borderRadius: 'var(--radius-sm)',
                     fontSize: 12.5,
                     border: `1px solid ${n === currentPage ? 'var(--blue-border)' : 'var(--border-color)'}`,
-                    background: n === currentPage ? 'var(--blue-light)' : '#ffffff',
+                    background: n === currentPage ? 'var(--blue-light)' : 'var(--bg-card-raised)',
                     color: n === currentPage ? 'var(--blue-text)' : 'var(--blue-text)'
                   }}
                 >
                   {n}
                 </button>
               ))}
-              <button onClick={() => setPage(Math.min(pageCount, currentPage + 1))} disabled={currentPage === pageCount} style={{ width: 28, height: 30, border: '1px solid var(--border-color)', borderRadius: 'var(--radius-sm)', background: '#ffffff', display: 'flex', alignItems: 'center', justifyContent: 'center' }} aria-label="Next page">
+              <button onClick={() => setPage(Math.min(pageCount, currentPage + 1))} disabled={currentPage === pageCount} style={{ width: 28, height: 30, border: '1px solid var(--border-color)', borderRadius: 'var(--radius-sm)', background: 'var(--bg-card-raised)', display: 'flex', alignItems: 'center', justifyContent: 'center' }} aria-label="Next page">
                 <ChevronRight size={15} />
               </button>
             </div>
@@ -937,6 +918,12 @@ export const AppointmentsScreen: React.FC = () => {
                     <SquareUserRound size={15} />
                     {selectedApt.type}
                   </span>
+                  {selectedApt.doctorName && (
+                    <span style={detailRow}>
+                      <Stethoscope size={15} />
+                      {selectedApt.doctorName}
+                    </span>
+                  )}
                   <span style={detailRow}>
                     <NotebookPen size={15} />
                     {selectedApt.condition || '—'}
@@ -1016,11 +1003,11 @@ export const AppointmentsScreen: React.FC = () => {
                 </div>
 
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1.2fr', gap: 14 }}>
-                  <button className="btn-outline-blue" style={{ height: 40, fontSize: 12.5, padding: 0, borderColor: 'var(--border-strong)' }} onClick={() => showToast(`Reschedule request sent to front desk for ${selectedApt.patientName}`, 'info')}>
+                  <button className="btn-outline-blue" style={{ height: 40, fontSize: 12.5, padding: 0, borderColor: 'var(--border-strong)' }} disabled={!booksAllowed || selectedApt.status !== 'Scheduled'} onClick={() => setBookDialog({ move: selectedApt })}>
                     <CalendarClock size={14} />
                     Reschedule
                   </button>
-                  <button className="btn-danger-soft" style={{ height: 40, fontSize: 12.5, padding: 0 }} onClick={() => handleUpdateStatus(selectedApt.id, 'Canceled')}>
+                  <button className="btn-danger-soft" style={{ height: 40, fontSize: 12.5, padding: 0 }} onClick={() => (booksAllowed && selectedApt.status === 'Scheduled' ? setCancelApt(selectedApt) : handleUpdateStatus(selectedApt.id, 'Canceled'))}>
                     Cancel
                   </button>
                   <button
@@ -1046,7 +1033,7 @@ export const AppointmentsScreen: React.FC = () => {
                   </div>
                   {previousVisits.map((p, i) => (
                     <div key={p.id ?? p.visitDate} style={{ display: 'grid', gridTemplateColumns: '18px 92px 94px 1fr', alignItems: 'center', height: 27, fontSize: 11.5, color: 'var(--text-secondary)', borderBottom: i < previousVisits.length - 1 ? '1px solid var(--border-subtle)' : 'none' }}>
-                      <span style={{ width: 7, height: 7, borderRadius: '50%', background: i === 0 ? '#5f7896' : 'var(--green-emerald)', boxShadow: `0 0 0 3px ${i === 0 ? '#e3e9f2' : 'var(--green-light)'}` }} />
+                      <span style={{ width: 7, height: 7, borderRadius: '50%', background: i === 0 ? 'var(--text-muted)' : 'var(--green-emerald)', boxShadow: `0 0 0 3px ${i === 0 ? 'var(--gray-pill-bg)' : 'var(--green-light)'}` }} />
                       <span>{p.visitDate}</span>
                       <span style={{ color: 'var(--text-primary)' }}>{p.visitType}</span>
                       <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.reason}</span>
@@ -1138,7 +1125,7 @@ export const AppointmentsScreen: React.FC = () => {
                       items={[
                         { label: 'Lab Reports', icon: FileText, onClick: () => openPatientScreen(selectedApt, 'lab-reports') },
                         { label: 'Patient Timeline', icon: History, onClick: () => openPatientScreen(selectedApt, 'timeline') },
-                        { label: 'Billing', icon: FolderOpen, onClick: () => openPatientScreen(selectedApt, 'billing') }
+                        ...(canReadRevenue(user?.role ?? '') ? [{ label: 'Billing', icon: FolderOpen, onClick: () => openPatientScreen(selectedApt, 'billing') }] : [])
                       ]}
                     />
                   )}
@@ -1151,75 +1138,29 @@ export const AppointmentsScreen: React.FC = () => {
 
       {callsAllowed && isBookByCallOpen && <BookByCallDialog uhid={activePatient?.uhid} onClose={() => setIsBookByCallOpen(false)} onSubmit={runCall} />}
 
-      {/* Add Appointment Modal */}
-      {isAddAptModalOpen && (
-        <div className="modal-overlay" onClick={() => setIsAddAptModalOpen(false)}>
-          <div className="modal-content-box" onClick={(e) => e.stopPropagation()}>
-            <div className="modal-header">
-              <h3>Schedule New Appointment</h3>
-              <button onClick={() => setIsAddAptModalOpen(false)} style={{ color: 'var(--text-muted)' }} aria-label="Close">
-                <X size={18} />
-              </button>
-            </div>
-            <form onSubmit={handleCreateAppointment}>
-              <div className="modal-body">
-                <div>
-                  <label className="form-label">Patient *</label>
-                  <select required className="form-select" value={bookingUhid} onChange={(e) => setBookingUhid(e.target.value)}>
-                    <option value="" disabled>
-                      Select a registered patient
-                    </option>
-                    {patients.map((p) => (
-                      <option key={p.uhid} value={p.uhid}>
-                        {p.name} · {p.uhid}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
-                  <div>
-                    <label className="form-label">Time Slot *</label>
-                    <select className="form-select" value={time} onChange={(e) => setTime(e.target.value)}>
-                      <option>09:00 AM</option>
-                      <option>09:30 AM</option>
-                      <option>10:00 AM</option>
-                      <option>10:30 AM</option>
-                      <option>11:00 AM</option>
-                      <option>11:30 AM</option>
-                      <option>02:00 PM</option>
-                      <option>04:30 PM</option>
-                    </select>
-                  </div>
-                  <div>
-                    <label className="form-label">Appointment Type</label>
-                    <select className="form-select" value={type} onChange={(e) => setType(e.target.value)}>
-                      <option>Follow-up</option>
-                      <option>General OPD</option>
-                      <option>Emergency</option>
-                      <option>Teleconsultation</option>
-                    </select>
-                  </div>
-                </div>
-
-                <div>
-                  <label className="form-label">Chief Complaint / Purpose</label>
-                  <input type="text" className="input-field" placeholder="e.g. Hypertension follow-up, Fever review" value={condition} onChange={(e) => setCondition(e.target.value)} />
-                </div>
-                <p style={{ fontSize: 'var(--fs-sm)', color: 'var(--text-secondary)' }}>Booking for {fmtDate(selectedDate)}. New patients are registered from the Patients screen.</p>
-              </div>
-
-              <div className="modal-footer">
-                <button type="button" className="btn-secondary" onClick={() => setIsAddAptModalOpen(false)}>
-                  Cancel
-                </button>
-                <button type="submit" className="btn-primary">
-                  Confirm Booking
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+      {bookDialog && (
+        <BookAppointmentDialog
+          initialPatient={bookDialog.patient}
+          move={bookDialog.move}
+          initialDate={bookDialog.move?.date ?? selectedDate}
+          onClose={() => setBookDialog(null)}
+          onDone={(apt, kind) => {
+            showToast(kind === 'moved' ? `${apt.patientName} moved to ${apt.time}` : `Appointment booked for ${apt.patientName} at ${apt.time}`);
+            setSelectedDate(apt.date);
+            setSelectedAptId(apt.id);
+            reloadAppointments();
+          }}
+        />
+      )}
+      {cancelApt && (
+        <CancelAppointmentDialog
+          appointment={cancelApt}
+          onClose={() => setCancelApt(null)}
+          onDone={() => {
+            showToast('Appointment cancelled');
+            reloadAppointments();
+          }}
+        />
       )}
     </div>
   );

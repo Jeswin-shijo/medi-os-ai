@@ -102,7 +102,7 @@ const CellSelect: React.FC<{ value: string; options: readonly string[]; onChange
           appearance: 'none',
           border: '1px solid var(--border-color)',
           borderRadius: 5,
-          background: '#ffffff',
+          background: 'var(--bg-input)',
           fontSize: 11.5,
           color: 'var(--text-primary)',
           cursor: 'pointer',
@@ -436,7 +436,7 @@ export const PrescriptionsScreen: React.FC = () => {
                       padding: '0 12px',
                       cursor: 'pointer',
                       borderRadius: selected ? 6 : 0,
-                      background: selected ? '#e6effd' : 'transparent',
+                      background: selected ? 'var(--blue-light)' : 'transparent',
                       boxShadow: selected ? 'inset 2px 0 0 var(--blue-primary)' : 'none',
                       borderBottom: selected ? '1px solid transparent' : '1px solid var(--border-subtle)'
                     }}
@@ -610,7 +610,7 @@ export const PrescriptionsScreen: React.FC = () => {
               <button
                 key={b.label}
                 className="btn-outline-blue"
-                style={{ flex: '1 1 auto', gap: 6, padding: '0 10px', fontSize: 11.5, background: b.label === 'Add Medicine' ? '#ffffff' : 'var(--bg-subtle)' }}
+                style={{ flex: '1 1 auto', gap: 6, padding: '0 10px', fontSize: 11.5, background: b.label === 'Add Medicine' ? 'var(--bg-card-raised)' : 'var(--bg-subtle)' }}
                 onClick={b.onClick}
               >
                 <Plus size={15} />
@@ -679,7 +679,7 @@ export const PrescriptionsScreen: React.FC = () => {
               <Send size={15} />
               <span>Send to Pharmacy</span>
             </button>
-            <button className="btn-whatsapp" style={{ ...barBtn, color: '#138a43', borderColor: '#cfe9d9' }} onClick={handleSendWhatsApp}>
+            <button className="btn-whatsapp" style={{ ...barBtn, color: 'var(--green-dark)', borderColor: 'var(--green-border)' }} onClick={handleSendWhatsApp}>
               <WhatsAppMark size={16} />
               <span>Send to Patient (WhatsApp)</span>
             </button>
@@ -803,7 +803,7 @@ export const PrescriptionsScreen: React.FC = () => {
                 <AiSparkle size={13} />
                 <span>Suggested Alternatives</span>
               </div>
-              <div style={{ background: '#ffffff', borderRadius: 6, border: '1px solid var(--border-subtle)' }}>
+              <div style={{ background: 'var(--bg-card)', borderRadius: 6, border: '1px solid var(--border-subtle)' }}>
                 {mockDrugAlternatives.map((alt, i) => (
                   <div
                     key={alt.original}
@@ -845,7 +845,7 @@ export const PrescriptionsScreen: React.FC = () => {
                     padding: '7px 10px',
                     borderRadius: 6,
                     border: `1px solid ${v.alert ? 'var(--red-border)' : 'var(--border-color)'}`,
-                    background: v.alert ? '#fdf2f3' : '#ffffff',
+                    background: v.alert ? 'var(--red-light)' : 'var(--bg-card)',
                     lineHeight: 1.35
                   }}
                 >

@@ -1,12 +1,13 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Network, Route, ShieldAlert, Workflow } from 'lucide-react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { CalendarRange, FileText, Layers, TriangleAlert, UsersRound } from 'lucide-react';
 import { useApp } from '../../context/appContextCore';
 import { coordinatorService } from '../../services';
 import { useCoordinatorList, useCoordinatorOverview, useCoordinatorStream } from '../../hooks/useCoordinator';
 import { REQUEST_ROLES, followRequest } from '../../utils/beds';
-import { cols, split } from '../../utils/layout';
+import { COORDINATOR_CASE_KEY, messageOwner } from '../../utils/coordinator';
+import { split } from '../../utils/layout';
 import type { CoordinatorCardData, AgentKey, CoordinatorCardKey, CoordinatorEvent, CoordinatorSeriesPoint, RequestType, SnapshotRange } from '../../types';
-import { ScreenHeader } from '../common/ScreenHeader';
+import { AgentHeader, ClinicClock } from '../agents/AgentHeader';
 import { LivePill } from '../beds/LivePill';
 import { StatCard } from '../beds/StatCard';
 import { RequestBedDialog } from '../beds/RequestBedDialog';
@@ -29,6 +30,8 @@ const LOG_LIMIT = 50;
 const WEEK_REFRESH_MS = 60_000;
 /** Dots on the diagram at once; more are dropped (the lists still show every message). */
 const MAX_PULSES = 6;
+/** A link on the diagram glows while its agent has had a message within this long. */
+const ACTIVE_MS = 60 * 60_000;
 const CARD_FIELD: Record<CoordinatorCardKey, keyof Omit<CoordinatorSeriesPoint, 'at'>> = {
   activeWorkflows: 'activeWorkflows',
   agentsCoordinated: 'agentsOnline',
@@ -125,7 +128,16 @@ export const CoordinatorScreen: React.FC = () => {
     if (!base || range !== '7d' || !week || weekFailed) return base;
     return { ...base, spark: bucket(week, CARD_FIELD[key]) };
   };
-  const [caseId, setCaseId] = useState<string | null>(null);
+  // A case the Agent Swarm OS hub asked to open (its Ask box or an escalation) opens once, then is forgotten.
+  const [caseId, setCaseId] = useState<string | null>(() => {
+    try {
+      const staged = sessionStorage.getItem(COORDINATOR_CASE_KEY);
+      sessionStorage.removeItem(COORDINATOR_CASE_KEY);
+      return staged;
+    } catch {
+      return null;
+    }
+  });
   const [requestTypes, setRequestTypes] = useState<RequestType[]>([]);
   const [requesting, setRequesting] = useState(false);
   const [prefill, setPrefill] = useState<{ id: string; uhid: string } | undefined>(undefined);
@@ -167,6 +179,24 @@ export const CoordinatorScreen: React.FC = () => {
     if (window.matchMedia('(max-width: 1100px)').matches) caseRef.current?.scrollIntoView({ block: 'start' });
   }, []);
   const cards = overview?.cards;
+  // Agents with a message in the last hour, from the routing log: their link on the diagram glows.
+  const logItems = log.items;
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const t = window.setInterval(() => setNow(Date.now()), 60_000);
+    return () => window.clearInterval(t);
+  }, []);
+  const activeAgents = useMemo(() => {
+    const since = now - ACTIVE_MS;
+    const seen = new Set<AgentKey>();
+    const byId = new Map(logItems.map((m) => [m.id, m]));
+    for (const m of logItems) {
+      if (new Date(m.createdAt).getTime() < since) continue;
+      seen.add(messageOwner(m, byId));
+      m.to.forEach((k) => seen.add(k));
+    }
+    return seen;
+  }, [logItems, now]);
 
   const content = (
     <div className="bagent-overview co-body">
@@ -177,11 +207,11 @@ export const CoordinatorScreen: React.FC = () => {
       )}
       {range === '7d' && weekFailed && <p className="co-note">7-day history unavailable</p>}
       {cards ? (
-        <div className="cols-4 bagent-grid">
-          <StatCard icon={Workflow} tone="blue" title="Active workflows" data={card('activeWorkflows') ?? cards.activeWorkflows} />
-          <StatCard icon={Network} tone="green" title="Agents coordinated" data={{ ...(card('agentsCoordinated') ?? cards.agentsCoordinated), total: cards.agentsCoordinated.total ?? 9 }} />
-          <StatCard icon={Route} tone="purple" title="Tasks routed today" data={card('tasksRouted') ?? cards.tasksRouted} />
-          <StatCard icon={ShieldAlert} tone="red" title="Escalations" data={card('escalations') ?? cards.escalations} goodWhenUp={false} />
+        <div className="cols-4 bagent-grid co-stats">
+          <StatCard icon={Layers} tone="blue" title="Active Workflows" data={card('activeWorkflows') ?? cards.activeWorkflows} />
+          <StatCard icon={UsersRound} tone="sky" title="Agents Coordinated" data={{ ...(card('agentsCoordinated') ?? cards.agentsCoordinated), total: cards.agentsCoordinated.total ?? 9 }} />
+          <StatCard icon={FileText} tone="indigo" title="Tasks Routed Today" data={card('tasksRouted') ?? cards.tasksRouted} />
+          <StatCard icon={TriangleAlert} tone="purple" title="Escalations" data={card('escalations') ?? cards.escalations} goodWhenUp={false} />
         </div>
       ) : (
         <div className="medios-card data-empty" role={error ? 'alert' : undefined}>
@@ -189,67 +219,79 @@ export const CoordinatorScreen: React.FC = () => {
         </div>
       )}
 
-      <div className="cols-3 bagent-grid co-trio" style={cols('minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1fr)')}>
-        <CoordinationQueue
-          messages={open.items}
-          loaded={!open.loading}
-          error={open.error}
-          selectedCaseId={caseId}
-          onOpenCase={openCase}
-          requestTypes={canRequest ? requestTypes : []}
-          onNewRequest={() => {
-            setPrefill(undefined);
-            setRequesting(true);
-          }}
-        />
-        <section className="medios-card bagent-card co-card" aria-label="Workflow diagram">
-          <div className="card-header-row">
-            <h3 className="card-title">Workflow diagram</h3>
+      <div className="co-grid">
+        <div className="co-left">
+          <div className="co-row-a">
+            <CoordinationQueue
+              messages={open.items}
+              loaded={!open.loading}
+              error={open.error}
+              selectedCaseId={caseId}
+              onOpenCase={openCase}
+              requestTypes={canRequest ? requestTypes : []}
+              onNewRequest={() => {
+                setPrefill(undefined);
+                setRequesting(true);
+              }}
+            />
+            <section className="medios-card bagent-card co-card co-flowcard" aria-label="Workflow orchestration">
+              <div className="card-header-row">
+                <h3 className="card-title">Workflow Orchestration</h3>
+                <span className="co-flow-legend">
+                  <span className="co-flow-key is-live">Active in the last hour</span>
+                  <span className="co-flow-key">Connected</span>
+                </span>
+              </div>
+              {overview ? (
+                <WorkflowDiagram agents={overview.agents} pulses={pulses} active={activeAgents} />
+              ) : (
+                <p className="data-empty" role={error ? 'alert' : undefined}>
+                  {error ?? 'Loading the diagram…'}
+                </p>
+              )}
+            </section>
           </div>
-          {overview ? (
-            <WorkflowDiagram agents={overview.agents} pulses={pulses} />
-          ) : (
-            <p className="data-empty" role={error ? 'alert' : undefined}>
-              {error ?? 'Loading the diagram…'}
-            </p>
-          )}
-        </section>
-        <div className="co-stack">
+          <div className="co-row-b">
+            <DecisionsLog messages={log.items} loaded={!log.loading} error={log.error} live={live} selectedCaseId={caseId} onOpenCase={openCase} />
+            <ApprovalsList version={approvalVersion} onOpenCase={openCase} />
+          </div>
+        </div>
+        <div className="co-right">
           <AgentStatusTable agents={overview?.agents ?? null} error={error} />
           <RulesPanel version={ruleVersion} />
+          <AskBox
+            canRequest={canRequest}
+            onOpenCase={openCase}
+            onOpenRequestForm={(patient) => {
+              setPrefill(patient);
+              setRequesting(true);
+            }}
+          />
         </div>
       </div>
-
-      <div className="cols-2 bagent-grid bagent-pair-always">
-        <DecisionsLog messages={log.items} loaded={!log.loading} error={log.error} selectedCaseId={caseId} onOpenCase={openCase} />
-        <ApprovalsList version={approvalVersion} onOpenCase={openCase} />
-      </div>
-
-      <AskBox
-        canRequest={canRequest}
-        onOpenCase={openCase}
-        onOpenRequestForm={(patient) => {
-          setPrefill(patient);
-          setRequesting(true);
-        }}
-      />
     </div>
   );
 
   return (
     <div className="page-scroll-body bagent co-screen">
-      <ScreenHeader
+      <AgentHeader
         title="Coordinator Agent"
         badge={<LivePill live={live} />}
         subtitle="Routes work between the agents, watches every deadline and escalates when something is stuck."
-        actions={
-          <select className="form-select co-range" aria-label="Time range" value={range} onChange={(e) => setRange(e.target.value as SnapshotRange)}>
-            {RANGES.map((r) => (
-              <option key={r.id} value={r.id}>
-                {r.label}
-              </option>
-            ))}
-          </select>
+        aside={
+          <>
+            <ClinicClock />
+            <label className="co-range-wrap">
+              <CalendarRange size={16} strokeWidth={1.9} aria-hidden="true" />
+              <select className="form-select co-range" aria-label="Time range" value={range} onChange={(e) => setRange(e.target.value as SnapshotRange)}>
+                {RANGES.map((r) => (
+                  <option key={r.id} value={r.id}>
+                    {r.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </>
         }
       />
 

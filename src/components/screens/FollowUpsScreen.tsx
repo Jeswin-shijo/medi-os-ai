@@ -13,6 +13,8 @@ import { BookByCallDialog } from '../common/BookByCallDialog';
 import { usePatientChart } from '../../hooks/usePatientChart';
 import { clinicNow } from '../../utils/clinicDate';
 import { canUseCallAgent } from '../../utils/callAgent';
+import { canClinicalScheduling, followUpToast } from '../../utils/scheduling';
+import { OrderFollowUpDialog } from '../scheduling/OrderFollowUpDialog';
 import {
   CalendarDays,
   CalendarCheck,
@@ -64,10 +66,10 @@ const STATUS_PILL: Record<FuStatus, string> = {
 };
 
 const TONES = {
-  red: { bg: '#fde8ea', border: '#f8c9cf', fg: 'var(--red-dark)' },
-  orange: { bg: '#fdf1d8', border: '#f6dca4', fg: '#b86e00' },
-  blue: { bg: '#e3edfd', border: '#c5d7fb', fg: 'var(--blue-text)' },
-  green: { bg: '#def5ea', border: '#b5e6cf', fg: 'var(--green-dark)' }
+  red: { bg: 'var(--red-light)', border: 'var(--red-border)', fg: 'var(--red-dark)' },
+  orange: { bg: 'var(--orange-light)', border: 'var(--orange-border)', fg: 'var(--orange-dark)' },
+  blue: { bg: 'var(--blue-light)', border: 'var(--blue-border)', fg: 'var(--blue-text)' },
+  green: { bg: 'var(--green-light)', border: 'var(--green-border)', fg: 'var(--green-dark)' }
 } as const;
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -115,6 +117,9 @@ export const FollowUpsScreen: React.FC = () => {
   // A booking call updates the follow-up with the booked slot.
   const runCall = useCallRunner(() => reload());
   const [bookingFor, setBookingFor] = useState<FollowUpItem | null>(null);
+  const canOrder = canClinicalScheduling(user?.role ?? '');
+  // null: closed; 'new': pick any patient; a follow-up row: that row's patient, locked.
+  const [ordering, setOrdering] = useState<'new' | FollowUpItem | null>(null);
   const [selectedId, setSelectedId] = useState('');
   const [weekOffset, setWeekOffset] = useState(0);
   const [subTab, setSubTab] = useState('follow-up-list');
@@ -245,16 +250,12 @@ export const FollowUpsScreen: React.FC = () => {
         title="Follow-ups"
         subtitle="Schedule, track and manage patient follow-ups with AI assistance"
         actions={
-          <>
-            <button className="btn-outline-blue" onClick={() => showToast('Opening follow-up scheduler')}>
-              <CalendarDays size={17} />
-              <span>Schedule Follow-up</span>
-            </button>
-            <button className="btn-primary" onClick={() => showToast('Follow-up scheduling form is not built yet', 'info')}>
+          canOrder ? (
+            <button className="btn-primary" onClick={() => setOrdering('new')}>
               <Plus size={18} />
-              <span>New Follow-up</span>
+              <span>Book follow-up</span>
             </button>
-          </>
+          ) : undefined
         }
       />
 
@@ -368,7 +369,7 @@ export const FollowUpsScreen: React.FC = () => {
                                   right: 10,
                                   top: 'calc(100% - 8px)',
                                   zIndex: 21,
-                                  background: '#ffffff',
+                                  background: 'var(--bg-card-raised)',
                                   border: '1px solid var(--border-color)',
                                   borderRadius: 8,
                                   boxShadow: 'var(--shadow-md)',
@@ -403,6 +404,20 @@ export const FollowUpsScreen: React.FC = () => {
                                   <Send size={13} />
                                   <span>Send Reminder</span>
                                 </button>
+                                {canOrder && patients.some((pt) => pt.uhid === item.uhid) && (
+                                  <button
+                                    onClick={() => {
+                                      setMenuFor(null);
+                                      setOrdering(item);
+                                    }}
+                                    style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 8, padding: '7px 10px', fontSize: 12, borderRadius: 6, textAlign: 'left' }}
+                                    onMouseEnter={(e) => (e.currentTarget.style.background = 'var(--bg-hover)')}
+                                    onMouseLeave={(e) => (e.currentTarget.style.background = 'transparent')}
+                                  >
+                                    <CalendarClock size={13} />
+                                    <span>Book follow-up</span>
+                                  </button>
+                                )}
                                 {callsAllowed && (
                                   <button
                                     onClick={() => {
@@ -452,7 +467,7 @@ export const FollowUpsScreen: React.FC = () => {
                         height: 24,
                         fontSize: 11.5,
                         borderColor: page === n ? 'var(--blue-primary)' : 'var(--border-color)',
-                        background: page === n ? 'var(--blue-light)' : '#ffffff',
+                        background: page === n ? 'var(--blue-light)' : 'var(--bg-card-raised)',
                         color: page === n ? 'var(--blue-text)' : 'var(--text-primary)'
                       }}
                       onClick={() => {
@@ -576,7 +591,7 @@ export const FollowUpsScreen: React.FC = () => {
               <span style={{ gridColumn: 'span 2' }}>{typeLabel}</span>
               <span>Status</span>
               {selectedItem.status === 'Scheduled' || selectedItem.status === 'Completed' ? (
-                <CircleCheck size={14} color="#ffffff" fill="var(--green-emerald)" />
+                <CircleCheck size={14} color="var(--ink-on-bright)" fill="var(--green-emerald)" />
               ) : selectedItem.status === 'Pending' ? (
                 <Clock size={14} color="var(--orange-amber)" strokeWidth={2.4} />
               ) : (
@@ -628,7 +643,7 @@ export const FollowUpsScreen: React.FC = () => {
                   }}
                 >
                   {v.done ? (
-                    <CircleCheck size={14} color="#ffffff" fill="var(--green-emerald)" strokeWidth={2.4} />
+                    <CircleCheck size={14} color="var(--ink-on-bright)" fill="var(--green-emerald)" strokeWidth={2.4} />
                   ) : (
                     <span style={{ width: 13, height: 13, borderRadius: '50%', border: '3.5px solid var(--orange-amber)', boxSizing: 'border-box' }} />
                   )}
@@ -665,7 +680,7 @@ export const FollowUpsScreen: React.FC = () => {
                         height: 15,
                         borderRadius: '50%',
                         background: REC_COLORS[i % REC_COLORS.length],
-                        color: '#ffffff',
+                        color: /emerald|amber|f08c1a/.test(REC_COLORS[i % REC_COLORS.length]) ? 'var(--ink-on-bright)' : '#ffffff',
                         fontSize: 9,
                         fontWeight: 600,
                         display: 'inline-flex',
@@ -685,6 +700,18 @@ export const FollowUpsScreen: React.FC = () => {
           </div>
         </div>
       </div>
+      {ordering && (
+        <OrderFollowUpDialog
+          initialPatient={ordering === 'new' ? undefined : patients.find((pt) => pt.uhid === ordering.uhid)}
+          lockPatient={ordering !== 'new'}
+          followUpId={ordering === 'new' ? undefined : ordering.id}
+          onClose={() => setOrdering(null)}
+          onDone={(r) => {
+            showToast(followUpToast(r));
+            reload();
+          }}
+        />
+      )}
       {callsAllowed && bookingFor && (
         <BookByCallDialog
           uhid={bookingFor.uhid}

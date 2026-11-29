@@ -20,6 +20,8 @@ export interface UseEr {
   eventVersion: number;
   /** The latest ER or bed event, for the diagram's pulse; null until one arrives. */
   lastEvent: CoordinatorEvent | null;
+  /** Goes up on every Lab event (and stream catch-up), so the Diagnostics tab can refetch the ER's tests. */
+  labVersion: number;
   /** Reload the board and overview now (after an action of this person's own). */
   reload: () => void;
 }
@@ -37,6 +39,7 @@ export function useEr(): UseEr {
   const [erEvents, setErEvents] = useState(0);
   const [manual, setManual] = useState(0);
   const [lastEvent, setLastEvent] = useState<CoordinatorEvent | null>(null);
+  const [labEvents, setLabEvents] = useState(0);
   const manualRef = useRef(false);
 
   const onEvent = useCallback((event: CoordinatorEvent) => {
@@ -44,6 +47,7 @@ export function useEr(): UseEr {
       setErEvents((n) => n + 1);
       setLastEvent(event);
     }
+    if (event.from === 'lab') setLabEvents((n) => n + 1);
   }, []);
   const { sync, live } = useCoordinatorStream({ onEvent });
   const version = sync + erEvents + manual;
@@ -109,5 +113,5 @@ export function useEr(): UseEr {
     if (complaintsFailed.current) setComplaintsTick((n) => n + 1);
   }, []);
 
-  return { board, overview, complaints, complaintsError, error, live, eventVersion: settledEvents, lastEvent, reload };
+  return { board, overview, complaints, complaintsError, error, live, eventVersion: settledEvents, lastEvent, labVersion: sync + labEvents, reload };
 }

@@ -367,7 +367,7 @@ export const DocumentsScreen: React.FC = () => {
               </div>
               {pendingDocs.length === 0 ? (
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: 'var(--fs-sm)' }}>
-                  <CircleCheck size={14} color="#ffffff" fill="var(--green-emerald)" />
+                  <CircleCheck size={14} color="var(--ink-on-bright)" fill="var(--green-emerald)" />
                   <span>All documents are digitally signed.</span>
                 </div>
               ) : (
@@ -491,7 +491,8 @@ export const DocumentsScreen: React.FC = () => {
 
                 <div>
                   <h4 style={{ fontSize: 'var(--fs-h4)', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '6px' }}>{selectedDoc.title}</h4>
-                  <p style={{ fontSize: 'var(--fs-body)', color: 'var(--text-secondary)', lineHeight: 1.55 }}>{selectedDoc.description}</p>
+                  {/* pre-line keeps a discharge summary's headings on their own lines; one-line descriptions read as before. */}
+                  <p style={{ fontSize: 'var(--fs-body)', color: 'var(--text-secondary)', lineHeight: 1.55, whiteSpace: 'pre-line' }}>{selectedDoc.description}</p>
                 </div>
 
                 <div
@@ -514,6 +515,9 @@ export const DocumentsScreen: React.FC = () => {
                         <CircleCheck size={12} />
                         <span>Digitally Authenticated</span>
                       </div>
+                    ) : selectedDoc.status === 'Archived' ? (
+                      // Kept for the record (a summary re-signed or its order cancelled): never waiting for a signature.
+                      <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--text-muted)', fontWeight: 600 }}>Archived</div>
                     ) : (
                       <div style={{ fontSize: 'var(--fs-xs)', color: 'var(--orange-dark)', fontWeight: 600 }}>Signature Pending</div>
                     )}

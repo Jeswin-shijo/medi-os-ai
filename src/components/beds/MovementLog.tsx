@@ -2,6 +2,7 @@ import React from 'react';
 import type { Movement } from '../../types';
 import { tableMin } from '../../utils/layout';
 import { clockOrDay } from '../../utils/beds';
+import { LivePill } from './LivePill';
 
 interface MovementLogProps {
   movements: Movement[];
@@ -10,6 +11,9 @@ interface MovementLogProps {
   action?: React.ReactNode;
   /** Narrow cards: time, patient with the type under the name, and one wrapping "From → To" cell. No sideways scroll. */
   compact?: boolean;
+  title?: string;
+  /** Shows the LIVE pill beside the title (the board's stream state). */
+  live?: boolean;
 }
 
 const KIND: Record<Movement['kind'], { label: string; pill: string }> = {
@@ -19,13 +23,14 @@ const KIND: Record<Movement['kind'], { label: string; pill: string }> = {
 };
 
 /** Recent admissions, transfers and discharges, newest first. */
-export const MovementLog: React.FC<MovementLogProps> = ({ movements, limit, action, compact }) => {
+export const MovementLog: React.FC<MovementLogProps> = ({ movements, limit, action, compact, title = 'Bed Movement Log', live }) => {
   const shown = limit ? movements.slice(0, limit) : movements;
   return (
     <section className="medios-card bagent-card">
       <div className="card-header-row">
-        <div className="bagent-title-group">
-          <h3 className="card-title">Bed movement log</h3>
+        <div className="bagent-title-group co-title-live">
+          <h3 className="card-title">{title}</h3>
+          {live !== undefined && <LivePill live={live} />}
           {shown.some((m) => m.sample) && <span className="bagent-hint">Includes sample stays</span>}
         </div>
         {action}

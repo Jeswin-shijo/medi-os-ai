@@ -212,9 +212,17 @@
   flex: 1;
   min-height: 0;
   overflow: hidden;
+  /* Rows that do not fit wrap into a hidden second column, so a row is never cut in half. */
+  display: flex;
+  flex-direction: column;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  column-gap: 4vw;
 }
 
 .qd-next li {
+  box-sizing: border-box;
+  width: 100%;
   display: flex;
   align-items: center;
   gap: 1vw;
@@ -233,6 +241,19 @@
   line-height: 1;
   font-variant-numeric: tabular-nums;
   min-width: 4ch;
+}
+
+.qd-next-id {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6vh;
+  min-width: 4ch;
+}
+
+.qd-next-room {
+  font-size: clamp(12px, 1.2vw, 24px);
+  color: var(--qd-muted);
+  white-space: nowrap;
 }
 
 .qd-star {

@@ -4,7 +4,10 @@ import type { StatCardData } from '../../types';
 import { RollingText } from '../common/RollingText';
 import { Sparkline } from './charts/Sparkline';
 
-export type StatTone = 'green' | 'purple' | 'red' | 'amber' | 'blue' | 'slate';
+/** From this many percent the trend shows the change as a count instead. */
+const ABSOLUTE_FROM = 300;
+
+export type StatTone ='green' | 'purple' | 'red' | 'amber' | 'blue' | 'sky' | 'indigo' | 'slate';
 
 interface StatCardProps {
   icon: LucideIcon;
@@ -34,11 +37,22 @@ export const StatCard: React.FC<StatCardProps> = ({ icon: Icon, tone, title, dat
     const direction = trendPct > 0 ? 'up' : trendPct < 0 ? 'down' : 'flat';
     const mood = direction === 'flat' ? 'is-flat' : (direction === 'up') === goodWhenUp ? 'is-good' : 'is-bad';
     const Arrow = direction === 'up' ? ArrowUp : direction === 'down' ? ArrowDown : Minus;
-    const spoken = direction === 'flat' ? 'No change since yesterday' : `${direction === 'up' ? 'Up' : 'Down'} ${Math.abs(trendPct)}% since yesterday`;
+    // Against a near-empty yesterday a percentage says nothing (2 to 669 is "+33350%"): show how many more instead.
+    const now = typeof value === 'number' ? value : Number(value);
+    const before = Number.isFinite(now) && trendPct > -100 ? now / (1 + trendPct / 100) : NaN;
+    const absolute = Math.abs(trendPct) >= ABSOLUTE_FROM && Number.isFinite(before);
+    const delta = absolute ? Math.round(now - before) : 0;
+    const shown = absolute ? `${delta > 0 ? '+' : '−'}${Math.abs(delta)}` : `${Math.abs(trendPct)}%`;
+    const spoken =
+      direction === 'flat'
+        ? 'No change since yesterday'
+        : absolute
+          ? `${Math.abs(delta)} ${delta > 0 ? 'more' : 'fewer'} than the same hour yesterday`
+          : `${direction === 'up' ? 'Up' : 'Down'} ${Math.abs(trendPct)}% since yesterday`;
     trend = (
-      <span className={`bstat-trend ${mood}`} role="img" aria-label={spoken} data-tip="Change against the same hour yesterday">
+      <span className={`bstat-trend ${mood}`} role="img" aria-label={spoken} data-tip={absolute ? spoken : 'Change against the same hour yesterday'}>
         <Arrow size={13} strokeWidth={2.4} aria-hidden="true" />
-        <RollingText value={`${Math.abs(trendPct)}%`} />
+        <RollingText value={shown} />
       </span>
     );
   }

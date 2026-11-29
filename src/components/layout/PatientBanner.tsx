@@ -7,6 +7,7 @@ import {
   Venus,
   ClipboardList
 } from 'lucide-react';
+import { canReadRevenue } from '../../utils/revenue';
 import { Avatar } from '../common/Avatar';
 import { AllergyIcon } from '../common/icons';
 import { ConditionBadge } from '../common/ConditionBadge';
@@ -39,13 +40,15 @@ export const PatientBanner: React.FC<PatientBannerProps> = ({
   metrics,
   action,
   extra,
-  tabs = CLINICAL_TABS,
+  tabs: allTabs = CLINICAL_TABS,
   activeTab,
   onTabChange,
   currentSubtab,
   showSubtabs = true
 }) => {
-  const { activePatient, activeScreen, setActiveScreen } = useApp();
+  const { activePatient, activeScreen, setActiveScreen, user } = useApp();
+  // The Billing tab is for the desk only (the API refuses the rest).
+  const tabs = canReadRevenue(user?.role ?? '') ? allTabs : allTabs.filter((t) => t.id !== 'billing');
   const tabsRef = useRef<HTMLDivElement>(null);
   const [canScrollTabs, setCanScrollTabs] = useState(false);
 
@@ -96,7 +99,7 @@ export const PatientBanner: React.FC<PatientBannerProps> = ({
           <div className="patient-info-meta">
             <h3>
               <span>{activePatient.name}</span>
-              <GenderIcon size={18} strokeWidth={2.25} color={activePatient.gender === 'Female' ? '#db2777' : '#1a4fd6'} />
+              <GenderIcon size={18} strokeWidth={2.25} color={activePatient.gender === 'Female' ? 'var(--pink-accent)' : 'var(--blue-text)'} />
             </h3>
             <div className="patient-meta-sub">
               <span>{activePatient.age} years</span>

@@ -77,10 +77,10 @@ const MONITORING_RULES: { applies: (m: Medication) => boolean; text: string }[] 
 ];
 
 const SUMMARY_TILES: { key: MedTab; label: string; bg: string; fg: string }[] = [
-  { key: 'Active', label: 'Active Medications', bg: '#e6f8ef', fg: 'var(--green-dark)' },
-  { key: 'Paused', label: 'Paused', bg: '#fef5ea', fg: '#e07b1d' },
-  { key: 'Stopped', label: 'Stopped', bg: '#fdf1f3', fg: 'var(--red-rose)' },
-  { key: 'Completed', label: 'Completed', bg: '#eff4fd', fg: 'var(--blue-text)' }
+  { key: 'Active', label: 'Active Medications', bg: 'var(--green-light)', fg: 'var(--green-dark)' },
+  { key: 'Paused', label: 'Paused', bg: 'var(--orange-light)', fg: 'var(--orange-dark)' },
+  { key: 'Stopped', label: 'Stopped', bg: 'var(--red-light)', fg: 'var(--red-rose)' },
+  { key: 'Completed', label: 'Completed', bg: 'var(--blue-light)', fg: 'var(--blue-text)' }
 ];
 
 // General reference notes; patient-specific tabs (Suggestions, Interactions) are built from the record.
@@ -471,7 +471,7 @@ export const MedicationsScreen: React.FC = () => {
                                 right: 6,
                                 top: 'calc(100% - 6px)',
                                 zIndex: 21,
-                                background: '#ffffff',
+                                background: 'var(--bg-card-raised)',
                                 border: '1px solid var(--border-color)',
                                 borderRadius: 8,
                                 boxShadow: 'var(--shadow-md)',
@@ -567,8 +567,8 @@ export const MedicationsScreen: React.FC = () => {
                         display: 'inline-flex',
                         alignItems: 'center',
                         justifyContent: 'center',
-                        background: c.tone === 'orange' ? '#ffffff' : 'var(--green-emerald)',
-                        border: c.tone === 'orange' ? '2.5px solid #ea8a1f' : 'none',
+                        background: c.tone === 'orange' ? 'var(--bg-card)' : 'var(--green-emerald)',
+                        border: c.tone === 'orange' ? '2.5px solid var(--orange-amber)' : 'none',
                         position: 'relative',
                         zIndex: 1
                       }}
@@ -619,7 +619,7 @@ export const MedicationsScreen: React.FC = () => {
             ))}
           </div>
 
-          <div style={{ border: '1px solid #ece6fb', borderRadius: 8, overflow: 'hidden' }}>
+          <div style={{ border: '1px solid var(--purple-border)', borderRadius: 8, overflow: 'hidden' }}>
             <div className="ai-section-title" style={{ background: 'var(--purple-light)', padding: '7px 10px', margin: 0, fontSize: 11 }}>
               <AiSparkle size={13} />
               <span>{ai.title}</span>
@@ -639,12 +639,12 @@ export const MedicationsScreen: React.FC = () => {
             </div>
           </div>
 
-          <div style={{ border: '1px solid #ece6fb', borderRadius: 8, overflow: 'hidden' }}>
+          <div style={{ border: '1px solid var(--purple-border)', borderRadius: 8, overflow: 'hidden' }}>
             <div className="ai-section-title" style={{ background: 'var(--purple-light)', padding: '7px 10px', margin: 0, fontSize: 11 }}>
               <AiSparkle size={13} />
               <span>Drug Interaction Check</span>
             </div>
-            <div style={{ background: interactionResult?.warnings.length ? 'var(--orange-light)' : '#e9f8f1', padding: '10px 12px', display: 'flex', alignItems: 'center', gap: 10 }}>
+            <div style={{ background: interactionResult?.warnings.length ? 'var(--orange-light)' : 'var(--green-light)', padding: '10px 12px', display: 'flex', alignItems: 'center', gap: 10 }}>
               <CircleCheck size={20} color="#ffffff" fill={interactionResult?.warnings.length ? 'var(--orange-amber)' : 'var(--green-emerald)'} strokeWidth={2.2} />
               <span style={{ flex: 1, fontSize: 11.5, color: interactionResult?.warnings.length ? 'var(--orange-dark)' : 'var(--green-dark)' }}>
                 {!interactionResult
@@ -659,7 +659,7 @@ export const MedicationsScreen: React.FC = () => {
             </div>
           </div>
 
-          <div style={{ border: '1px solid #ece6fb', borderRadius: 8, overflow: 'hidden' }}>
+          <div style={{ border: '1px solid var(--purple-border)', borderRadius: 8, overflow: 'hidden' }}>
             <div className="ai-section-title" style={{ background: 'var(--purple-light)', padding: '7px 10px', margin: 0, fontSize: 11 }}>
               <AiSparkle size={13} />
               <span>Monitoring &amp; Follow-up</span>

@@ -312,7 +312,7 @@ export const ImagingScreen: React.FC = () => {
                       padding: '0 10px 0 6px',
                       cursor: 'pointer',
                       borderRadius: isSelected ? 6 : 0,
-                      background: isSelected ? '#e6effd' : 'transparent',
+                      background: isSelected ? 'var(--blue-light)' : 'transparent',
                       boxShadow: isSelected ? 'inset 2px 0 0 var(--blue-primary)' : 'none',
                       borderBottom: isSelected ? '1px solid transparent' : '1px solid var(--border-subtle)'
                     }}
@@ -353,7 +353,7 @@ export const ImagingScreen: React.FC = () => {
                 inset: 0,
                 zIndex: 5,
                 borderRadius: 'var(--radius-lg)',
-                background: 'rgba(255, 255, 255, 0.94)',
+                background: 'color-mix(in srgb, var(--bg-card) 94%, transparent)',
                 display: 'flex',
                 flexDirection: 'column',
                 alignItems: 'center',
@@ -668,7 +668,7 @@ export const ImagingScreen: React.FC = () => {
                 padding: '0 18px',
                 borderRadius: 8,
                 border: '1px solid var(--border-color)',
-                background: '#ffffff',
+                background: 'var(--bg-card-raised)',
                 textAlign: 'left'
               }}
             >
