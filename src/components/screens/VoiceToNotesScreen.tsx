@@ -1,10 +1,12 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useApp } from '../../context/appContextCore';
 import { PatientBanner } from '../layout/PatientBanner';
 import { ScreenHeader } from '../common/ScreenHeader';
-import { SampleBadge } from '../common/SampleBadge';
 import { AutoTextarea } from '../common/AutoTextarea';
-import { mockVoiceTranscript, mockGeneratedSOAP, mockQuickTemplates } from '../../mock/voiceToNotesData';
+import { mockQuickTemplates } from '../../mock/voiceToNotesData';
+import { consultationService } from '../../services';
+import { displayDate, displayTime } from '../../utils/clinicDate';
+import type { SoapNote } from '../../types';
 import {
   CalendarDays,
   Captions,
@@ -13,7 +15,6 @@ import {
   CircleHelp,
   ClipboardList,
   Copy,
-  EllipsisVertical,
   FileText,
   Languages,
   ListChecks,
@@ -29,19 +30,17 @@ import {
   Scissors,
   Send,
   Settings,
-  Sparkles,
   SquarePen,
-  Stethoscope,
   type LucideIcon
 } from 'lucide-react';
 import { ws3 } from '../../utils/layout';
 
 type SoapKey = 'subjective' | 'objective' | 'assessment' | 'plan';
-type CenterTab = 'Transcription' | 'AI Clinical Note' | 'Summary' | 'Action Items';
+type CenterTab = 'Transcription' | 'Clinical Note Draft' | 'Summary' | 'Action Items';
 
 const CENTER_TABS: { id: CenterTab; icon: LucideIcon }[] = [
   { id: 'Transcription', icon: Captions },
-  { id: 'AI Clinical Note', icon: NotebookPen },
+  { id: 'Clinical Note Draft', icon: NotebookPen },
   { id: 'Summary', icon: FileText },
   { id: 'Action Items', icon: ListChecks }
 ];
@@ -63,14 +62,22 @@ const SOAP_CHIPS: Record<SoapKey, { letter: string; title: string; color: string
 };
 
 const MODES = ['Consultation Mode', 'Dictation Mode', 'Procedure Mode'];
-const LANGS = ['English', 'Tamil', 'Hindi'];
 
-// Deterministic waveform profile (symmetric bars around the centre line).
-const WAVE = Array.from({ length: 72 }, (_, i) => {
-  const envelope = 0.55 + 0.45 * Math.sin(i * 0.21 + 0.6);
-  const jitter = 0.45 + 0.55 * Math.abs(Math.sin(i * 1.93) * Math.cos(i * 0.67));
-  return 6 + Math.round(envelope * jitter * 50);
-});
+type SpeechRecognitionResultLike = { isFinal: boolean; 0: { transcript: string } };
+type SpeechRecognitionEventLike = { resultIndex: number; results: ArrayLike<SpeechRecognitionResultLike> };
+type SpeechRecognitionLike = {
+  continuous: boolean;
+  interimResults: boolean;
+  lang: string;
+  onresult: ((event: SpeechRecognitionEventLike) => void) | null;
+  onerror: ((event: { error: string }) => void) | null;
+  onend: (() => void) | null;
+  start: () => void;
+  stop: () => void;
+  abort: () => void;
+};
+type SpeechRecognitionConstructor = new () => SpeechRecognitionLike;
+type TranscriptLine = { id: number; time: string; text: string };
 
 const cardStyle: React.CSSProperties = {
   background: 'var(--bg-card)',
@@ -112,33 +119,44 @@ const IconSelect: React.FC<{
 );
 
 export const VoiceToNotesScreen: React.FC = () => {
-  const { showToast, setActiveScreen, activePatient } = useApp();
-  const [isRecording, setIsRecording] = useState(true);
-  const [timerSeconds, setTimerSeconds] = useState(138); // 00:02:18
+  const { activePatient } = useApp();
+  return <VoiceToNotesWorkspace key={activePatient?.uhid ?? 'no-patient'} />;
+};
+
+const VoiceToNotesWorkspace: React.FC = () => {
+  const { showToast, setActiveScreen, activePatient, user } = useApp();
+  const [isRecording, setIsRecording] = useState(false);
+  const [timerSeconds, setTimerSeconds] = useState(0);
+  const [transcript, setTranscript] = useState<TranscriptLine[]>([]);
+  const [interimTranscript, setInterimTranscript] = useState('');
   const [centerTab, setCenterTab] = useState<CenterTab>('Transcription');
-  const [autoDetectMedical, setAutoDetectMedical] = useState(true);
   const [mode, setMode] = useState(MODES[0]);
   const [showModeMenu, setShowModeMenu] = useState(false);
-  const [mic, setMic] = useState('MacBook Pro Microphone');
-  const [language, setLanguage] = useState('English (Auto-detect)');
-  const [specialty, setSpecialty] = useState('General Medicine');
+  const [language, setLanguage] = useState('English');
   const [noteTemplate, setNoteTemplate] = useState('SOAP (Default)');
-  const [transcriptLang, setTranscriptLang] = useState(LANGS[0]);
   const [activeTemplate, setActiveTemplate] = useState('qt-1');
   const [isEditing, setIsEditing] = useState(false);
-  const [note, setNote] = useState({
-    subjective: mockGeneratedSOAP.subjective,
-    objective: mockGeneratedSOAP.objective.join('\n'),
-    assessment: mockGeneratedSOAP.assessment.join('\n'),
-    plan: mockGeneratedSOAP.plan.join('\n')
-  });
+  const [note, setNote] = useState({ subjective: '', objective: '', assessment: '', plan: '' });
+  const [noteUhid, setNoteUhid] = useState(activePatient?.uhid);
+  const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
+  const recordingActiveRef = useRef(false);
+  const timerSecondsRef = useRef(0);
+  const transcriptIdRef = useRef(0);
 
   // Timer tick effect when recording
   useEffect(() => {
     if (!isRecording) return;
-    const interval = setInterval(() => setTimerSeconds((prev) => prev + 1), 1000);
+    const interval = setInterval(() => {
+      timerSecondsRef.current += 1;
+      setTimerSeconds(timerSecondsRef.current);
+    }, 1000);
     return () => clearInterval(interval);
   }, [isRecording]);
+
+  useEffect(() => () => {
+    recordingActiveRef.current = false;
+    recognitionRef.current?.abort();
+  }, []);
 
   const formatTimer = (totalSeconds: number) => {
     const hrs = Math.floor(totalSeconds / 3600);
@@ -147,14 +165,139 @@ export const VoiceToNotesScreen: React.FC = () => {
     return [hrs, mins, secs].map((n) => String(n).padStart(2, '0')).join(':');
   };
 
+  const transcriptText = transcript.map((line) => line.text).join(' ').trim();
+
+  const startRecognition = () => {
+    if (!activePatient) {
+      showToast('Select a patient before starting a transcription.', 'info');
+      return;
+    }
+    const speechWindow = window as Window & {
+      SpeechRecognition?: SpeechRecognitionConstructor;
+      webkitSpeechRecognition?: SpeechRecognitionConstructor;
+    };
+    const Recognition = speechWindow.SpeechRecognition ?? speechWindow.webkitSpeechRecognition;
+    if (!Recognition) {
+      recordingActiveRef.current = false;
+      setIsRecording(false);
+      showToast('Speech recognition is not supported by this browser. Try the latest Chrome or Edge.', 'error');
+      return;
+    }
+
+    const recognition = new Recognition();
+    recognitionRef.current = recognition;
+    recognition.continuous = true;
+    recognition.interimResults = true;
+    recognition.lang = language.startsWith('Tamil') ? 'ta-IN'
+      : language.startsWith('Hindi') ? 'hi-IN'
+        : language.startsWith('Malayalam') ? 'ml-IN' : 'en-US';
+    recognition.onresult = (event) => {
+      let interim = '';
+      const finalLines: TranscriptLine[] = [];
+      for (let index = event.resultIndex; index < event.results.length; index += 1) {
+        const result = event.results[index];
+        const text = result[0].transcript.trim();
+        if (!text) continue;
+        if (result.isFinal) {
+          finalLines.push({ id: ++transcriptIdRef.current, time: formatTimer(timerSecondsRef.current), text });
+        } else {
+          interim += `${text} `;
+        }
+      }
+      if (finalLines.length) setTranscript((current) => [...current, ...finalLines]);
+      setInterimTranscript(interim.trim());
+    };
+    recognition.onerror = (event) => {
+      if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
+        recordingActiveRef.current = false;
+        setIsRecording(false);
+        showToast('Microphone access was denied. Allow microphone access in your browser and try again.', 'error');
+      } else if (event.error === 'audio-capture' || event.error === 'language-not-supported') {
+        recordingActiveRef.current = false;
+        setIsRecording(false);
+        showToast(`Speech recognition stopped: ${event.error}`, 'error');
+      } else if (event.error !== 'no-speech' && event.error !== 'aborted') {
+        showToast(`Speech recognition error: ${event.error}`, 'error');
+      }
+    };
+    recognition.onend = () => {
+      if (recognitionRef.current === recognition) recognitionRef.current = null;
+      if (recordingActiveRef.current && !recognitionRef.current) window.setTimeout(startRecognition, 250);
+    };
+    try {
+      recognition.start();
+      recordingActiveRef.current = true;
+      setIsRecording(true);
+    } catch {
+      recordingActiveRef.current = false;
+      setIsRecording(false);
+      showToast('Could not start speech recognition. Check microphone permissions and try again.', 'error');
+    }
+  };
+
   const handlePause = () => {
-    setIsRecording(!isRecording);
-    showToast(isRecording ? 'Recording paused' : 'Recording resumed');
+    if (isRecording) {
+      recordingActiveRef.current = false;
+      recognitionRef.current?.stop();
+      setIsRecording(false);
+      showToast('Transcription paused');
+    } else {
+      startRecognition();
+    }
   };
 
   const handleStop = () => {
+    recordingActiveRef.current = false;
+    recognitionRef.current?.stop();
     setIsRecording(false);
-    showToast('Consultation recording finished. AI Clinical Note synthesized!');
+    setInterimTranscript('');
+    showToast('Transcription stopped');
+  };
+
+  const handleGenerateNote = () => {
+    if (!transcriptText) {
+      showToast('Record some speech before creating a note draft.', 'info');
+      return;
+    }
+    setNote({ subjective: transcriptText, objective: '', assessment: '', plan: '' });
+    setNoteUhid(activePatient?.uhid);
+    setCenterTab('Clinical Note Draft');
+    setIsEditing(true);
+    showToast('Draft created from the captured transcript. Review and complete the clinical sections.', 'info');
+  };
+
+  const handleSaveToEmr = async () => {
+    if (!activePatient) {
+      showToast('Select a patient before saving this note.', 'error');
+      return;
+    }
+    if (noteUhid !== activePatient.uhid) {
+      showToast('This draft belongs to a different patient. Create a new draft for the selected patient.', 'error');
+      return;
+    }
+    if (!Object.values(note).some((value) => value.trim())) {
+      showToast('Create or enter a note before saving.', 'info');
+      return;
+    }
+    const soapNote: SoapNote = {
+      uhid: activePatient.uhid,
+      visitDate: displayDate(),
+      visitTime: displayTime(),
+      visitType: noteTemplate === 'SOAP (Default)' ? 'OPD' : noteTemplate,
+      doctor: user?.name ?? '',
+      department: activePatient.department,
+      reason: '',
+      ...note,
+      icd10: [],
+      isFinal: false
+    };
+    try {
+      await consultationService.saveSoapNote(soapNote);
+      showToast('Draft note saved to the patient EMR');
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Please try again.';
+      showToast(`Note not saved: ${message}`, 'error');
+    }
   };
 
   const handleCopy = async () => {
@@ -178,16 +321,13 @@ export const VoiceToNotesScreen: React.FC = () => {
   return (
     <div className="page-scroll-body">
       <style>{`
-        @keyframes vtnWave { 0%, 100% { transform: scaleY(0.45); } 50% { transform: scaleY(1); } }
         @keyframes vtnPing { 0% { transform: scale(0.92); opacity: 0.55; } 100% { transform: scale(1.18); opacity: 0; } }
       `}</style>
 
       <ScreenHeader
         title="Voice to Notes"
         subtitle={
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
-            Convert your consultation speech into structured clinical notes with AI <SampleBadge />
-          </span>
+          'Transcribe speech in your browser and prepare an editable clinical note'
         }
         actions={
           <>
@@ -237,7 +377,7 @@ export const VoiceToNotesScreen: React.FC = () => {
             </button>
             <button
               className="btn-secondary"
-              onClick={() => showToast('Speak naturally – GPT-6 Astro separates doctor & patient speech, then drafts a SOAP note you can edit and save to EMR.', 'info')}
+              onClick={() => showToast('Browser speech recognition transcribes words only. It does not identify speakers or generate clinical interpretations.', 'info')}
             >
               <CircleHelp size={17} />
               <span>How it works?</span>
@@ -303,23 +443,12 @@ export const VoiceToNotesScreen: React.FC = () => {
             <div style={{ fontSize: 12.5, color: isRecording ? 'var(--text-primary)' : 'var(--text-muted)', marginTop: 1 }}>{isRecording ? 'Recording...' : 'Paused'}</div>
           </div>
 
-          {/* Audio waveform */}
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', height: 60, margin: '10px 0 12px' }} aria-hidden="true">
-            {WAVE.map((h, i) => (
-              <span
-                key={i}
-                style={{
-                  width: 2,
-                  height: isRecording ? h : 4,
-                  borderRadius: 2,
-                  background: i % 9 === 4 ? 'var(--blue-text)' : 'var(--chart-blue)',
-                  opacity: 0.55 + (h / 50) * 0.45,
-                  animation: isRecording ? `vtnWave ${0.9 + (i % 5) * 0.15}s ease-in-out ${(i % 7) * 0.08}s infinite` : 'none',
-                  transition: 'height 0.2s ease'
-                }}
-              />
-            ))}
+          <div style={{ minHeight: 60, margin: '10px 0 12px', display: 'flex', alignItems: 'center', justifyContent: 'center', textAlign: 'center', fontSize: 12, color: 'var(--text-secondary)' }}>
+            {isRecording ? 'Listening with the browser default microphone' : 'Start transcription when you are ready'}
           </div>
+              <p style={{ fontSize: 11, lineHeight: '16px', color: 'var(--orange-amber)', margin: '0 0 10px' }}>
+            Browser speech recognition may process audio through its provider. Use with identifiable patient speech only if approved by your hospital.
+          </p>
 
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
             <button className="btn-secondary" style={{ height: 36, fontSize: 13, gap: 10, color: 'var(--blue-text)' }} onClick={handlePause}>
@@ -333,25 +462,11 @@ export const VoiceToNotesScreen: React.FC = () => {
           </div>
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginTop: 12 }}>
-            <IconSelect icon={Mic} label="Microphone" value={mic} onChange={setMic} options={['MacBook Pro Microphone', 'Bluetooth Headset', 'USB Desk Microphone']} prefix="Mic: " />
-
-            <label style={{ display: 'flex', alignItems: 'center', gap: 9, fontSize: 12, cursor: 'pointer', margin: '2px 0' }}>
-              <input
-                type="checkbox"
-                checked={autoDetectMedical}
-                onChange={(e) => setAutoDetectMedical(e.target.checked)}
-                style={{ width: 15, height: 15, accentColor: 'var(--blue-primary)' }}
-              />
-              <span>Auto-detect medical terms</span>
-            </label>
+            <div style={{ fontSize: 12, color: 'var(--text-secondary)', padding: '4px 0' }}>Microphone: browser default</div>
 
             <div>
               <label style={fieldLabel}>Language</label>
-              <IconSelect icon={Languages} label="Language" value={language} onChange={setLanguage} options={['English (Auto-detect)', 'Tamil', 'Hindi', 'Malayalam']} />
-            </div>
-            <div>
-              <label style={fieldLabel}>Specialty</label>
-              <IconSelect icon={Stethoscope} label="Specialty" value={specialty} onChange={setSpecialty} options={['General Medicine', 'Cardiology', 'Pediatrics', 'Endocrinology']} />
+              <IconSelect icon={Languages} label="Language" value={language} onChange={setLanguage} options={['English', 'Tamil', 'Hindi', 'Malayalam']} />
             </div>
             <div>
               <label style={fieldLabel}>Note Template</label>
@@ -363,10 +478,10 @@ export const VoiceToNotesScreen: React.FC = () => {
             <button
               className="btn-primary"
               style={{ width: '100%', height: 37, fontSize: 13, gap: 10 }}
-              onClick={() => showToast('Generated clinical SOAP note synthesized from speech!')}
+              onClick={handleGenerateNote}
             >
-              <Sparkles size={16} />
-              <span>Generate Clinical Note</span>
+              <FileText size={16} />
+              <span>Create Note Draft</span>
             </button>
           </div>
         </div>
@@ -392,32 +507,17 @@ export const VoiceToNotesScreen: React.FC = () => {
               <div>
                 <h3 style={{ fontSize: 15.5, fontWeight: 700, lineHeight: '20px' }}>{centerTab === 'Transcription' ? 'Live Transcription' : centerTab}</h3>
                 <p style={{ fontSize: 11.5, color: 'var(--text-secondary)', marginTop: 2 }}>
-                  {centerTab === 'Transcription' ? 'Real-time speech to text' : 'Generated from the live conversation'}
+                  {centerTab === 'Transcription' ? 'Live browser speech recognition; speaker identity is not detected' : 'Review captured words before adding clinical interpretation'}
                 </p>
               </div>
               <div style={{ display: 'flex', gap: 8 }}>
-                <button
-                  className="chip-btn"
-                  style={{ height: 30, padding: '0 12px', fontSize: 12.5 }}
-                  onClick={() => {
-                    const next = LANGS[(LANGS.indexOf(transcriptLang) + 1) % LANGS.length];
-                    setTranscriptLang(next);
-                    showToast(`Transcript language: ${next}`, 'info');
-                  }}
-                >
-                  {transcriptLang}
-                </button>
-                <button className="icon-btn" aria-label="Transcript options" style={{ width: 30, height: 30 }} onClick={() => showToast('Download transcript or change speaker labels', 'info')}>
-                  <EllipsisVertical size={15} />
-                </button>
+                <span className="chip-btn" style={{ height: 30, padding: '0 12px', fontSize: 12.5, display: 'inline-flex', alignItems: 'center' }}>{language}</span>
               </div>
             </div>
 
             {centerTab === 'Transcription' && (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 5, overflowY: 'auto', minHeight: 0 }}>
-                {mockVoiceTranscript.map((line) => {
-                  const isDoctor = line.speaker === 'Doctor';
-                  return (
+                {transcript.map((line) => (
                     <div
                       key={line.id}
                       style={{
@@ -432,64 +532,48 @@ export const VoiceToNotesScreen: React.FC = () => {
                       }}
                     >
                       <span style={{ fontSize: 10.5, color: 'var(--text-secondary)', lineHeight: '22px', fontVariantNumeric: 'tabular-nums' }}>{line.time}</span>
-                      <span
-                        style={{
-                          width: 22,
-                          height: 22,
-                          borderRadius: '50%',
-                          background: isDoctor ? 'var(--blue-primary)' : 'var(--green-emerald)',
-                          color: '#ffffff',
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'center'
-                        }}
-                      >
+                      <span style={{ width: 22, height: 22, borderRadius: '50%', background: 'var(--blue-primary)', color: '#ffffff', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                         <MicVocal size={12} />
                       </span>
-                      <span style={{ fontSize: 11.5, fontWeight: 600, lineHeight: '22px' }}>{line.speaker}</span>
+                      <span style={{ fontSize: 11.5, fontWeight: 600, lineHeight: '22px' }}>Voice</span>
                       <span style={{ fontSize: 11.5, lineHeight: '20px', color: 'var(--text-primary)', paddingTop: 1 }}>{line.text}</span>
                     </div>
-                  );
-                })}
+                ))}
+                {interimTranscript && (
+                  <div style={{ padding: '9px 10px', borderRadius: 6, background: '#f9fafd', border: '1px solid var(--border-subtle)', fontSize: 11.5, color: 'var(--text-secondary)' }}>
+                    {interimTranscript}
+                  </div>
+                )}
+                {!transcript.length && !interimTranscript && <p className="data-empty">Transcript will appear here when speech is recognized.</p>}
               </div>
             )}
 
-            {centerTab === 'AI Clinical Note' && (
+                  {centerTab === 'Clinical Note Draft' && (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: '10px 12px', background: '#f9fafd', borderRadius: 8, border: '1px solid var(--border-subtle)', fontSize: 12, lineHeight: '18px' }}>
-                <div style={{ fontWeight: 700 }}>AI Extracted SOAP Draft</div>
-                <div>
-                  <strong>Subjective:</strong> Feeling better on medication, occasional headache. No giddiness, cough or swelling.
-                </div>
-                <div>
-                  <strong>Objective:</strong> BP 128/82 mmHg, pulse 78/min regular, weight 72 kg. Systemic examination normal.
-                </div>
-                <div>
-                  <strong>Assessment:</strong> Hypertension – controlled. Type 2 DM on treatment (last HbA1c 7.2).
-                </div>
-                <div>
-                  <strong>Plan:</strong> Continue Amlodipine 5 mg OD & Metformin 500 mg BD. Repeat HbA1c, CBC, RFT, LFT next month.
-                </div>
+                <div style={{ fontWeight: 700 }}>SOAP draft</div>
+                {(Object.keys(SOAP_CHIPS) as SoapKey[]).map((key) => (
+                  <div key={key}><strong>{SOAP_CHIPS[key].title}:</strong> {note[key] || 'Not documented'}</div>
+                ))}
+                <p style={{ color: 'var(--text-secondary)' }}>This draft uses transcript text only. Add examination, assessment and plan details yourself.</p>
               </div>
             )}
 
             {centerTab === 'Summary' && (
               <div style={{ padding: '10px 12px', background: 'var(--purple-light)', borderRadius: 8, border: '1px solid var(--purple-border)', fontSize: 12, lineHeight: '18px' }}>
-                <div style={{ fontWeight: 600, color: 'var(--purple-dark)', marginBottom: 4 }}>Consultation Executive Summary</div>
-                <p style={{ color: 'var(--text-primary)' }}>
-                  {activePatient?.age ?? 34}-year-old {activePatient?.gender?.toLowerCase() ?? 'male'} reviewed for hypertension and type 2 diabetes. BP controlled on
-                  Amlodipine; occasional headache only. Continue current medications, repeat blood tests next month and follow up in 4 weeks.
-                </p>
+                <div style={{ fontWeight: 600, color: 'var(--purple-dark)', marginBottom: 4 }}>Summary unavailable</div>
+                <p style={{ color: 'var(--text-primary)' }}>An AI summarization service is not connected. Review the live transcript and create a draft note instead.</p>
               </div>
             )}
 
             {centerTab === 'Action Items' && (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: '10px 12px', background: '#f9fafd', borderRadius: 8, border: '1px solid var(--border-subtle)', fontSize: 12 }}>
-                {['Continue Amlodipine 5 mg OD and Metformin 500 mg BD', 'Order HbA1c, CBC, RFT, LFT for next month', 'Schedule follow-up review in 4 weeks', 'Share home BP monitoring advice with patient'].map((item) => (
+                {note.plan.split('\n').filter((item) => item.trim()).map((item) => (
                   <label key={item} style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer' }}>
-                    <input type="checkbox" defaultChecked style={{ accentColor: 'var(--blue-primary)' }} />
+                    <input type="checkbox" style={{ accentColor: 'var(--blue-primary)' }} />
                     <span>{item}</span>
                   </label>
                 ))}
+                {!note.plan.trim() && <p className="data-empty">Document plan items in the SOAP draft to see them here.</p>}
               </div>
             )}
 
@@ -508,7 +592,7 @@ export const VoiceToNotesScreen: React.FC = () => {
               }}
             >
               <MicVocal size={16} color="var(--blue-text)" style={{ flexShrink: 0 }} />
-              <span>Recording will be transcribed in real-time. Click “Generate Clinical Note” when finished.</span>
+              <span>Browser speech recognition does not identify speakers or generate clinical interpretations. Review every transcript before saving.</span>
             </div>
           </div>
         </div>
@@ -516,7 +600,7 @@ export const VoiceToNotesScreen: React.FC = () => {
         {/* Right: generated SOAP note */}
         <div style={{ ...cardStyle, padding: '12px 14px 12px 16px' }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-            <h3 style={{ fontSize: 15.5, fontWeight: 700 }}>Generated Clinical Note (SOAP)</h3>
+            <h3 style={{ fontSize: 15.5, fontWeight: 700 }}>Clinical Note Draft (SOAP)</h3>
             <button
               className="btn-secondary"
               style={{ height: 30, padding: '0 12px', fontSize: 12.5, color: 'var(--blue-text)', gap: 7 }}
@@ -580,11 +664,11 @@ export const VoiceToNotesScreen: React.FC = () => {
               <Copy size={13} />
               <span>Copy</span>
             </button>
-            <button className="btn-secondary" style={{ height: 30, padding: '0 9px', fontSize: 11, gap: 5, color: 'var(--blue-text)', borderColor: 'var(--blue-border)' }} onClick={() => showToast('Note regenerated')}>
+            <button className="btn-secondary" style={{ height: 30, padding: '0 9px', fontSize: 11, gap: 5, color: 'var(--blue-text)', borderColor: 'var(--blue-border)' }} onClick={handleGenerateNote}>
               <RefreshCw size={13} />
-              <span>Regenerate</span>
+              <span>Refresh draft</span>
             </button>
-            <button className="btn-primary" style={{ height: 30, padding: '0 10px', fontSize: 11, gap: 6 }} onClick={() => showToast('Sample note only: nothing was saved. Write the note in EMR / Clinical Notes.', 'info')}>
+            <button className="btn-primary" style={{ height: 30, padding: '0 10px', fontSize: 11, gap: 6 }} onClick={handleSaveToEmr}>
               <Save size={13} />
               <span>Save to EMR</span>
             </button>

@@ -167,6 +167,11 @@ Pharmacy Agent:
 - **Who can do what:** reads and Explain: admin, doctor, nurse and pharmacist. Order, cancel an unissued line and answer queries: admin and doctor. Approve, query, reject, issue and out of stock: admin and pharmacist. Receive, adjust, remove expired and reorder levels: admin and pharmacist. Settings → Pharmacy: admin only. Lab and front desk have no access. The AI never receives a name, UHID, phone, id or free text.
 - The demo seed makes `pharmacy@medios.ai` the pharmacist and `doctor@medios.ai` the Duty doctor. Clocks run on real time, so reseed right before a demo. Test copy for this branch: API on 4700, web on 5187, database `medios_pharmacy_dev`.
 
+Voice to Notes:
+- Uses the browser's built-in speech recognition after the clinician starts transcription and grants microphone permission. Chrome or Edge on localhost or HTTPS is recommended; the browser default microphone is used.
+- Final speech segments appear in the transcript. Speaker identity is not detected. **Create Note Draft** copies captured words into the editable Subjective field; the clinician completes and reviews the remaining SOAP fields before **Save to EMR** sends a draft to `POST /consultations/soap` for the selected patient.
+- AI summarization, clinical interpretation and speaker diarization are not connected. The app does not upload or persist raw audio, but browser speech recognition may process audio through its provider. Use with identifiable patient speech only if approved by the hospital.
+
 Conventions:
 - Patient-scoped records are always fetched by UHID. A screen never shows one patient's data under another patient's name; panels show an empty state instead.
 - Missing clinical values render as "—", never as a typical reading.
@@ -174,7 +179,7 @@ Conventions:
 
 ## Not connected yet
 
-- **AI.** The Bed Agent is the only AI feature wired to the API (sample until the host has an Anthropic key). Panels marked **SAMPLE** (Consultation and EMR assistants, Voice to Notes) show canned demo text. Other "AI" answers summarise the open patient's record and say that AI is not connected.
+- **AI.** The Bed Agent is the only AI feature wired to the API (sample until the host has an Anthropic key). Panels marked **SAMPLE** (Consultation and EMR assistants) show canned demo text. Voice to Notes uses browser speech recognition but has no connected AI summarization or clinical interpretation. Other "AI" answers summarise the open patient's record and say that AI is not connected.
 - **Messaging providers.** WhatsApp/SMS sending and follow-up reminders report that nothing was sent.
 - **Not built yet:** creating invoices, tasks and follow-ups; file upload for documents. These buttons say so when clicked. (Lab and medicine ordering work from Patients, the ER panel and their agent pages.)
 - The guideline and knowledge libraries are bundled in `src/mock`, though the backend has `/api/knowledge` endpoints.
