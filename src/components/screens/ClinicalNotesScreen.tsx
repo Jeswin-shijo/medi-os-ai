@@ -5,11 +5,10 @@ import { consultationService } from '../../services';
 import { errorMessage } from '../../services/api';
 import { usePatientChart, labHighlightsOf } from '../../hooks/usePatientChart';
 import { displayDate, displayTime } from '../../utils/clinicDate';
-import { recordSummary } from '../../utils/recordSummary';
 import { PatientBanner, type BannerTab } from '../layout/PatientBanner';
 import { ScreenHeader } from '../common/ScreenHeader';
 import { AiSparkle } from '../common/icons';
-import { SampleBadge } from '../common/SampleBadge';
+import { AiAskPanel } from '../common/AiAskPanel';
 import { AutoTextarea } from '../common/AutoTextarea';
 import { StudyThumb } from '../common/StudyThumb';
 import {
@@ -20,7 +19,6 @@ import {
   CircleCheck,
   Clock3,
   Cross,
-  EllipsisVertical,
   FileSignature,
   FileText,
   Files,
@@ -32,12 +30,9 @@ import {
   List,
   ListOrdered,
   ListTodo,
-  Paperclip,
   Pill,
   Plus,
-  RefreshCw,
   Search,
-  Send,
   Sparkles,
   Table2,
   TriangleAlert,
@@ -51,7 +46,7 @@ import { cols, ws3 } from '../../utils/layout';
 
 type NoteType = 'SOAP' | 'Structured Form' | 'Free Text';
 type SoapKey = 'subjective' | 'objective' | 'assessment' | 'plan';
-type AiTab = 'Suggestions' | 'Report Analysis' | 'Guidelines' | 'Patient Insights';
+const NOTE_PROMPTS = ['What is missing from this note?', 'Summarise the previous visits', 'Explain the latest lab results', 'Suggest a follow-up plan'];
 
 /** Tab strip exactly as in the EMR design. */
 const EMR_TABS: BannerTab[] = [
@@ -92,24 +87,6 @@ const softBlueBtn: React.CSSProperties = {
   fontWeight: 400,
   whiteSpace: 'nowrap',
   flexShrink: 0
-};
-const aiBlock: React.CSSProperties = {
-  border: '1px solid var(--purple-border)',
-  borderRadius: 'var(--radius-md)',
-  background: 'var(--bg-card)',
-  overflow: 'hidden',
-  flexShrink: 0
-};
-const aiBlockHead: React.CSSProperties = {
-  display: 'flex',
-  alignItems: 'center',
-  gap: 7,
-  height: 24,
-  padding: '0 10px',
-  background: 'linear-gradient(90deg, var(--purple-light) 0%, var(--bg-card) 100%)',
-  color: 'var(--purple-dark)',
-  fontSize: 11,
-  fontWeight: 500
 };
 const miniTitle: React.CSSProperties = { display: 'flex', alignItems: 'center', gap: 7, fontSize: 11.5, fontWeight: 600, color: 'var(--text-primary)', whiteSpace: 'nowrap' };
 const viewAll: React.CSSProperties = { fontSize: 11, color: 'var(--blue-text)' };
@@ -175,9 +152,13 @@ export const ClinicalNotesScreen: React.FC = () => {
   const [showTemplates, setShowTemplates] = useState(false);
   const [isFinal, setIsFinal] = useState(false);
   const [fillFromVitals, setFillFromVitals] = useState(true);
-  const [aiTab, setAiTab] = useState<AiTab>('Suggestions');
-  const [aiQuery, setAiQuery] = useState('');
-  const [aiAnswer, setAiAnswer] = useState<string | null>(null);
+  // The AI panel: which section "Add" writes to, and questions asked by buttons outside the panel.
+  const [applyTo, setApplyTo] = useState<SoapKey>('plan');
+  const [aiRequest, setAiRequest] = useState<{ key: number; question?: string }>({ key: 0 });
+  const askAi = (question: string, target?: SoapKey) => {
+    if (target) setApplyTo(target);
+    setAiRequest((r) => ({ key: r.key + 1, question }));
+  };
   const [consultType, setConsultType] = useState('Follow-up');
   const [visitType, setVisitType] = useState('OPD');
 
@@ -283,10 +264,33 @@ export const ClinicalNotesScreen: React.FC = () => {
     }
   };
 
-  const handleAsk = () => {
-    if (!aiQuery.trim()) return;
-    // No AI model is connected yet: answer from the record, and say so.
-    setAiAnswer(recordSummary(activePatient, activeMeds));
+  /** Adds an AI suggestion the doctor accepted to the chosen SOAP section, as a new line. */
+  const applySuggestion = (key: SoapKey, text: string) => {
+    setSoap((prev) => ({ ...prev, [key]: prev[key].trim() ? `${prev[key]}\n${text}` : text }));
+    showToast(`Added to ${SOAP_META[key].title}`);
+  };
+
+  /** What the AI sees of the note on screen. */
+  const notesDraft = () =>
+    [
+      `Note type: ${noteType}; consultation: ${consultType}; visit: ${visitType}`,
+      `Chief complaint: ${reason || '(empty)'}`,
+      ...(['subjective', 'objective', 'assessment', 'plan'] as SoapKey[]).map((k) => `${SOAP_META[k].title}: ${soap[k] || '(empty)'}`),
+      `Diagnosis: ${[icdCode, icdDesc].filter(Boolean).join(' ') || '(none)'}`,
+      ...(noteType === 'Free Text' ? [`Free text: ${freeTextNote}`] : [])
+    ].join('\n');
+
+  /** "Fill from Vitals": the latest recorded vitals as one line in Objective. */
+  const vitalsLine = () => {
+    if (!vitals) return '';
+    const parts = [
+      vitals.bpSystolic && vitals.bpDiastolic ? `BP ${vitals.bpSystolic}/${vitals.bpDiastolic} mmHg` : '',
+      vitals.heartRate ? `HR ${vitals.heartRate} bpm` : '',
+      vitals.temperature ? `Temp ${vitals.temperature}°F` : '',
+      vitals.spo2 ? `SpO₂ ${vitals.spo2}%` : '',
+      vitals.weightKg ? `Weight ${vitals.weightKg} kg` : ''
+    ].filter(Boolean);
+    return parts.length ? `Vitals (${vitals.recordedAt}): ${parts.join(', ')}` : '';
   };
 
   const listPrefix = (kind: 'bullet' | 'number' | 'check') => {
@@ -303,7 +307,14 @@ export const ClinicalNotesScreen: React.FC = () => {
             checked={fillFromVitals}
             onChange={(e) => {
               setFillFromVitals(e.target.checked);
-              if (e.target.checked) showToast('Objective findings synced with latest vitals');
+              if (!e.target.checked) return;
+              const line = vitalsLine();
+              if (!line) showToast('No vitals recorded for this patient.', 'info');
+              else if (soap.objective.includes(line)) showToast('Latest vitals are already in Objective.', 'info');
+              else {
+                updateSoap('objective', soap.objective.trim() ? `${soap.objective}\n${line}` : line);
+                showToast('Latest vitals added to Objective');
+              }
             }}
             style={{ width: 11, height: 11, accentColor: 'var(--blue-primary)' }}
           />
@@ -312,12 +323,12 @@ export const ClinicalNotesScreen: React.FC = () => {
       );
     }
     const cfg = {
-      subjective: { label: 'Use AI (Fill from conversation)', toast: 'Voice consultation transcription copied to Subjective' },
-      assessment: { label: 'Get AI Suggestions', toast: 'AI suggested differential impression inserted' },
-      plan: { label: 'Use AI Plan', toast: 'AI Treatment plan loaded' }
+      subjective: { label: 'Record with Voice', run: () => setActiveScreen('voice-to-notes') },
+      assessment: { label: 'Get AI Suggestions', run: () => askAi('Suggest a possible assessment / differential diagnosis for this note, as short lines.', 'assessment') },
+      plan: { label: 'Use AI Plan', run: () => askAi('Suggest a plan (investigations, treatment, advice, follow-up) for this note, as short lines.', 'plan') }
     }[key];
     return (
-      <button style={softBlueBtn} onClick={() => showToast(cfg.toast)}>
+      <button style={softBlueBtn} onClick={cfg.run}>
         <Sparkles size={10} />
         {cfg.label}
       </button>
@@ -616,7 +627,14 @@ export const ClinicalNotesScreen: React.FC = () => {
             <div style={{ border: '1px solid var(--border-color)', borderRadius: 8, padding: '6px 9px', background: 'var(--bg-subtle)' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
                 <span style={{ fontSize: 11, fontWeight: 600 }}>Unstructured Clinical Free Text Note</span>
-                <button style={softBlueBtn} onClick={() => showToast('AI Clinical text auto-formatted')}>
+                <button
+                  style={softBlueBtn}
+                  onClick={() =>
+                    freeTextNote.trim()
+                      ? askAi('Organise this free-text note into Subjective, Objective, Assessment and Plan lines, keeping only what is written.', 'subjective')
+                      : showToast('Write the free-text note first.', 'info')
+                  }
+                >
                   <Sparkles size={10} />
                   AI Auto-Format
                 </button>
@@ -662,7 +680,7 @@ export const ClinicalNotesScreen: React.FC = () => {
                 <div style={{ display: 'flex', alignItems: 'center', height: 26, border: '1px solid var(--border-color)', borderRadius: 5, padding: '0 8px', gap: 12, background: 'var(--bg-input)' }}>
                   <input aria-label="ICD-10 code" value={icdCode} onChange={(e) => setIcdCode(e.target.value)} style={{ width: 36, border: 'none', outline: 'none', background: 'transparent', fontSize: 10.5, fontWeight: 500 }} />
                   <input aria-label="Diagnosis" value={icdDesc} onChange={(e) => setIcdDesc(e.target.value)} style={{ flex: 1, minWidth: 0, border: 'none', outline: 'none', background: 'transparent', fontSize: 10.5 }} />
-                  <button aria-label="Search ICD-10" onClick={() => showToast('ICD-10 suggestions: J06.9, J00, J02.9, R50.9', 'info')} style={{ display: 'flex', color: 'var(--text-primary)' }}>
+                  <button aria-label="Search ICD-10" onClick={() => askAi('Suggest the most fitting ICD-10 codes (code and description) for this note\'s assessment.', 'assessment')} style={{ display: 'flex', color: 'var(--text-primary)' }}>
                     <Search size={13} />
                   </button>
                 </div>
@@ -693,7 +711,10 @@ export const ClinicalNotesScreen: React.FC = () => {
               <button className="btn-outline-blue" style={{ height: 28, fontSize: 10.5 }} onClick={() => saveNote(false)} disabled={!selectedVisit}>
                 Save as Draft
               </button>
-              <button className="btn-outline-blue" style={{ height: 28, fontSize: 10.5, gap: 7 }} onClick={() => showToast('Discharge summary generated as PDF')}>
+              <button className="btn-outline-blue" style={{ height: 28, fontSize: 10.5, gap: 7 }} onClick={() => {
+                  showToast('Discharge summaries are drafted and signed in the Discharge agent.', 'info');
+                  setActiveScreen('discharge-agent');
+                }}>
                 <ClipboardPlus size={13} />
                 Generate Discharge Summary
               </button>
@@ -710,190 +731,43 @@ export const ClinicalNotesScreen: React.FC = () => {
           </div>
         </div>
 
-        {/* Right: AI Clinical Assistant */}
+        {/* Right: AI Clinical Assistant (real AI on this patient's record) */}
         <div style={{ ...card, padding: '7px 10px 9px', gap: 7, background: 'var(--bg-subtle)' }}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', height: 26 }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', height: 26, gap: 8 }}>
             <span style={{ display: 'flex', alignItems: 'center', gap: 9, fontSize: 15, fontWeight: 600, whiteSpace: 'nowrap' }}>
               <AiSparkle size={19} />
               AI Clinical Assistant
-              <SampleBadge />
             </span>
-            <button aria-label="Assistant options" onClick={() => showToast('Assistant settings', 'info')} style={{ display: 'flex', color: 'var(--text-primary)' }}>
-              <EllipsisVertical size={15} />
-            </button>
-          </div>
-
-          <div style={{ display: 'flex', gap: 5 }}>
-            {(['Suggestions', 'Report Analysis', 'Guidelines', 'Patient Insights'] as const).map((tab) => (
-              <button
-                key={tab}
-                className={`page-tab-btn ${aiTab === tab ? 'active' : ''}`}
-                style={{ height: 26, padding: '0 6px', fontSize: 10.5, flex: '1 1 auto', justifyContent: 'center' }}
-                onClick={() => setAiTab(tab)}
+            <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 10.5, color: 'var(--text-secondary)' }}>
+              Add to
+              <select
+                className="form-select"
+                aria-label="Section that AI suggestions are added to"
+                value={applyTo}
+                onChange={(e) => setApplyTo(e.target.value as SoapKey)}
+                style={{ height: 24, fontSize: 10.5, width: 'auto', padding: '0 20px 0 7px' }}
               >
-                {tab}
-              </button>
-            ))}
-          </div>
-
-          {aiTab === 'Suggestions' && (
-            <>
-              <div style={aiBlock}>
-                <div style={aiBlockHead}>
-                  <AiSparkle size={13} />
-                  AI Suggested Clinical Note
-                </div>
-                <div style={{ padding: '5px 10px 8px 11px' }}>
-                  {[
-                    ['S:', 'Fever for 3 days, mild cough, body ache, reduced appetite.'],
-                    ['O:', 'Vitals stable. SpO₂ 98%. RS – normal. CVS – normal.'],
-                    ['A:', 'Acute respiratory infection (likely viral). Known HTN and T2DM.'],
-                    ['P:', 'Symptomatic treatment, continue current medications, review after 5 days.']
-                  ].map(([k, v]) => (
-                    <div key={k} style={{ display: 'grid', gridTemplateColumns: '21px 1fr', fontSize: 10.5, lineHeight: '15px', padding: '2px 0', color: 'var(--text-primary)' }}>
-                      <strong style={{ fontWeight: 600 }}>{k}</strong>
-                      <span>{v}</span>
-                    </div>
-                  ))}
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 5 }}>
-                    <button className="btn-primary" style={{ height: 30, width: 128, fontSize: 11.5 }} onClick={() => showToast('AI Clinical note inserted into SOAP workspace')}>
-                      Insert to Note
-                    </button>
-                    <button className="btn-outline-blue" style={{ height: 30, width: 148, fontSize: 11.5 }} onClick={() => showToast('Note regenerated with alternate phrasing')}>
-                      <RefreshCw size={13} />
-                      Regenerate
-                    </button>
-                    <button aria-label="More AI note actions" onClick={() => showToast('Copy, share or discard the AI draft', 'info')} style={{ marginLeft: 'auto', display: 'flex', color: 'var(--text-primary)' }}>
-                      <EllipsisVertical size={15} />
-                    </button>
-                  </div>
-                </div>
-              </div>
-
-              <div style={aiBlock}>
-                <div style={aiBlockHead}>
-                  <AiSparkle size={13} />
-                  Clinical Considerations
-                </div>
-                <div style={{ padding: '4px 10px 6px 11px', display: 'flex', flexDirection: 'column', gap: 4 }}>
-                  {[
-                    { title: 'Acute upper respiratory infection', bullets: ['Consider viral etiology.', 'Review if symptoms persist or worsen.'] },
-                    { title: 'Evaluate need for further investigation', bullets: ['Consider CBC, CRP, Chest X-Ray if symptoms persist > 5 days.'] },
-                    { title: 'Review chronic conditions', bullets: ['Ensure BP and sugar control.', 'Check adherence to current medications.'] }
-                  ].map((c, i) => (
-                    <div key={c.title}>
-                      <div style={{ fontSize: 10.8, fontWeight: 600, lineHeight: '16px' }}>
-                        <span style={{ display: 'inline-block', width: 20 }}>{i + 1}.</span>
-                        {c.title}
-                      </div>
-                      <ul style={{ listStyle: 'disc', paddingLeft: 33, fontSize: 10.3, lineHeight: '15.5px', color: 'var(--text-primary)' }}>
-                        {c.bullets.map((b) => (
-                          <li key={b}>{b}</li>
-                        ))}
-                      </ul>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              <div style={aiBlock}>
-                <div style={aiBlockHead}>
-                  <AiSparkle size={13} />
-                  Relevant Guidelines (Hospital SOP)
-                </div>
-                <div style={{ padding: '4px 10px 6px 11px', display: 'flex', flexDirection: 'column', gap: 2 }}>
-                  {['Acute Respiratory Infection – SOP GM 4.2', 'Management of Hypertension – SOP GM 3.1'].map((g) => (
-                    <button
-                      key={g}
-                      onClick={() => setActiveScreen('clinical-guidelines')}
-                      style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 10.5, height: 22, textAlign: 'left', color: 'var(--text-primary)' }}
-                    >
-                      <CircleCheck size={14} fill="var(--green-emerald)" color="#ffffff" strokeWidth={2.4} />
-                      {g}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </>
-          )}
-
-          {aiTab === 'Report Analysis' && (
-            <div style={aiBlock}>
-              <div style={aiBlockHead}>
-                <AiSparkle size={13} />
-                Report Analysis
-              </div>
-              <div style={{ padding: '6px 11px 8px', fontSize: 10.8, lineHeight: '16px', display: 'flex', flexDirection: 'column', gap: 6 }}>
-                <p>
-                  <strong style={{ color: 'var(--red-dark)' }}>HbA1c 7.8% (High)</strong> – up from 7.2% six months ago; glycaemic control sub-optimal.
-                </p>
-                <p>
-                  <strong style={{ color: 'var(--red-dark)' }}>Hemoglobin 10.4 g/dL (Low)</strong> – mild anaemia, consider iron studies.
-                </p>
-                <p>
-                  <strong style={{ color: 'var(--orange-dark)' }}>WBC 10,900 /µL (High)</strong> – mild leukocytosis consistent with acute infection.
-                </p>
-              </div>
-            </div>
-          )}
-
-          {aiTab === 'Guidelines' && (
-            <div style={aiBlock}>
-              <div style={aiBlockHead}>
-                <AiSparkle size={13} />
-                Clinical Guidelines
-              </div>
-              <div style={{ padding: '6px 11px 8px', fontSize: 10.8, lineHeight: '16px', display: 'flex', flexDirection: 'column', gap: 6 }}>
-                <p>
-                  <strong>ADA 2026:</strong> Target HbA1c &lt; 7.0% for most non-pregnant adults.
-                </p>
-                <p>
-                  <strong>ACC/AHA:</strong> Target BP &lt; 130/80 mmHg in patients with diabetes.
-                </p>
-                <button style={{ ...softBlueBtn, alignSelf: 'flex-start' }} onClick={() => setActiveScreen('clinical-guidelines')}>
-                  Open Clinical Guidelines
-                </button>
-              </div>
-            </div>
-          )}
-
-          {aiTab === 'Patient Insights' && (
-            <div style={aiBlock}>
-              <div style={aiBlockHead}>
-                <AiSparkle size={13} />
-                Patient Insights
-              </div>
-              <ul style={{ listStyle: 'disc', padding: '6px 11px 8px 26px', fontSize: 10.8, lineHeight: '17px' }}>
-                {(activePatient?.aiSummary?.keyPoints ?? []).map((k) => (
-                  <li key={k}>{k}</li>
+                {(['subjective', 'objective', 'assessment', 'plan'] as SoapKey[]).map((k) => (
+                  <option key={k} value={k}>
+                    {SOAP_META[k].title}
+                  </option>
                 ))}
-              </ul>
-            </div>
-          )}
-
-          {aiAnswer && (
-            <div style={{ padding: '6px 9px', borderRadius: 6, background: 'var(--purple-light)', border: '1px solid var(--purple-border)', fontSize: 10.8, lineHeight: '15px', color: 'var(--purple-dark)' }}>
-              {aiAnswer}
-            </div>
-          )}
-
-          <div style={{ marginTop: 'auto', display: 'flex', alignItems: 'center', gap: 6 }}>
-            <div style={{ flex: 1, display: 'flex', alignItems: 'center', height: 38, border: '1px solid var(--border-color)', borderRadius: 7, background: 'var(--bg-input)', overflow: 'hidden' }}>
-              <button aria-label="Attach file" onClick={() => showToast('Attach a report for AI analysis', 'info')} style={{ width: 32, height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', borderRight: '1px solid var(--border-subtle)', color: 'var(--text-secondary)' }}>
-                <Paperclip size={14} />
-              </button>
-              <input
-                type="text"
-                placeholder="Ask anything about this patient..."
-                value={aiQuery}
-                onChange={(e) => setAiQuery(e.target.value)}
-                onKeyDown={(e) => e.key === 'Enter' && handleAsk()}
-                style={{ flex: 1, minWidth: 0, height: '100%', border: 'none', outline: 'none', background: 'transparent', padding: '0 10px', fontSize: 10.5 }}
-              />
-            </div>
-            <button aria-label="Send" onClick={handleAsk} style={{ width: 40, height: 38, borderRadius: 7, background: 'var(--blue-primary)', color: '#ffffff', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-              <Send size={15} />
-            </button>
+              </select>
+            </label>
+          </div>
+          <div style={{ flex: 1, minHeight: 0, overflowY: 'auto' }}>
+            <AiAskPanel
+              context="clinical-notes"
+              uhid={uhid}
+              getDraft={notesDraft}
+              starters={NOTE_PROMPTS}
+              autoAsk={aiRequest.question}
+              autoAskKey={aiRequest.key}
+              placeholder="Ask about this patient… (type or speak)"
+              onApply={(text) => applySuggestion(applyTo, text)}
+              applyLabel={`Add to ${SOAP_META[applyTo].title}`}
+              compact
+            />
           </div>
         </div>
       </div>

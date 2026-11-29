@@ -1,5 +1,5 @@
 import React, { useId, useMemo, useState } from 'react';
-import { ChevronDown, ChevronRight, PackagePlus } from 'lucide-react';
+import { ChevronDown, ChevronRight, Mail, PackagePlus } from 'lucide-react';
 import { pharmacyAgentService } from '../../services';
 import { useErAction } from '../er/useErAction';
 import type { UsePharmacyStock } from '../../hooks/usePharmacyStock';
@@ -9,6 +9,7 @@ import { displayDateTime, displayDay } from '../../utils/clinicDate';
 import { tableMin } from '../../utils/layout';
 import { ADJUST_REASON_LABEL, STORE_LABEL } from '../../utils/pharmacy';
 import { AdjustDialog, ReceiveDialog } from './StockDialogs';
+import { ReorderEmailDialog } from './ReorderEmailDialog';
 
 const rowKey = (r: Pick<PharmacyStockRow, 'product' | 'store'>) => `${r.product}|${r.store}`;
 const KIND_LABEL: Record<string, string> = { received: 'Received', issued: 'Issued', adjusted: 'Adjusted' };
@@ -29,6 +30,7 @@ export const PharmacyStock: React.FC<PharmacyStockProps> = ({ data, canStock, on
   const [open, setOpen] = useState<Set<string>>(new Set());
   const [storeFilter, setStoreFilter] = useState<PharmacyStore | ''>('');
   const [lowOnly, setLowOnly] = useState(false);
+  const [reorder, setReorder] = useState(false);
 
   const done = () => {
     reload();
@@ -58,10 +60,16 @@ export const PharmacyStock: React.FC<PharmacyStockProps> = ({ data, canStock, on
             <span className="bagent-hint">{stock ? `${stock.length} product and store rows${lowCount ? ` · ${lowCount} low` : ''}` : ''}</span>
           </div>
           {canStock && (
-            <button type="button" className="btn-primary btn-sm" onClick={() => setReceiving('new')}>
-              <PackagePlus size={14} aria-hidden="true" />
-              Receive stock
-            </button>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              <button type="button" className="btn-secondary btn-sm" onClick={() => setReorder(true)}>
+                <Mail size={14} aria-hidden="true" />
+                Reorder email{lowCount ? ` (${lowCount} low)` : ''}
+              </button>
+              <button type="button" className="btn-primary btn-sm" onClick={() => setReceiving('new')}>
+                <PackagePlus size={14} aria-hidden="true" />
+                Receive stock
+              </button>
+            </div>
           )}
         </div>
         <div className="lab-filter-row">
@@ -191,6 +199,7 @@ export const PharmacyStock: React.FC<PharmacyStockProps> = ({ data, canStock, on
         )}
       </section>
 
+      {reorder && <ReorderEmailDialog onClose={() => setReorder(false)} />}
       {receiving && <ReceiveDialog initial={receiving === 'new' ? undefined : receiving} onClose={() => setReceiving(null)} onDone={done} />}
       {adjusting && <AdjustDialog row={adjusting.row} batch={adjusting.batch} onClose={() => setAdjusting(null)} onDone={done} />}
     </div>

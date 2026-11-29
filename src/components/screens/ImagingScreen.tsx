@@ -1,4 +1,4 @@
-import React, { useId, useRef, useState } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 import { useApp } from '../../context/appContextCore';
 import { PatientBanner, type BannerTab } from '../layout/PatientBanner';
 import { ScreenHeader } from '../common/ScreenHeader';
@@ -7,10 +7,10 @@ import { IMAGING_IMAGES } from '../../mock/imagingData';
 import type { ImagingStudy } from '../../types';
 import { imagingService } from '../../services';
 import { useLoader } from '../../hooks/useLoader';
+import { NewImagingDialog } from '../imaging/NewImagingDialog';
 import {
   Plus,
   Search,
-  CalendarPlus,
   ChevronDown,
   EllipsisVertical,
   ScanSearch,
@@ -98,6 +98,23 @@ export const ImagingScreen: React.FC = () => {
   const [loaded, setLoaded] = useState<{ uhid: string; studies: ImagingStudy[] } | null>(null);
   const { loading } = useLoader(async () => (uhid ? { uhid, studies: await imagingService.getStudies(uhid) } : null), setLoaded, [uhid]);
   const studies = loaded && loaded.uhid === uhid ? loaded.studies : [];
+  const [readingId, setReadingId] = useState('');
+  const [newOpen, setNewOpen] = useState(false);
+
+  const runAiRead = async (id: string, quiet = false) => {
+    if (!uhid || readingId) return;
+    setReadingId(id);
+    try {
+      const updated = await imagingService.aiRead(id);
+      setLoaded(prev => (prev && prev.uhid === uhid ? { uhid, studies: prev.studies.map(s => (s.id === id ? updated : s)) } : prev));
+      if (updated.aiRead?.status === 'failed') showToast(updated.aiRead.reason || 'The AI could not read these images.', 'error');
+      else if (!quiet) showToast('AI read the images — check the Imaging Summary.', 'success');
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'AI read failed', 'error');
+    } finally {
+      setReadingId('');
+    }
+  };
   const [selectedStudyId, setSelectedStudyId] = useState('');
   const [activeModality, setActiveModality] = useState('all');
   const [dateFilter, setDateFilter] = useState('All Dates');
@@ -119,6 +136,17 @@ export const ImagingScreen: React.FC = () => {
   });
 
   const currentStudy: ImagingStudy | undefined = filteredStudies.find(s => s.id === selectedStudyId) || filteredStudies[0] || studies[0];
+
+  // The AI reads a study the first time it is opened; the read is saved on the study.
+  const autoRead = useRef(new Set<string>());
+  const needsRead = !!currentStudy && !currentStudy.aiRead && (currentStudy.slices.length > 0 || !!currentStudy.thumbnailUrl);
+  useEffect(() => {
+    if (!currentStudy || !needsRead || readingId || autoRead.current.has(currentStudy.id)) return;
+    autoRead.current.add(currentStudy.id);
+    void runAiRead(currentStudy.id, true);
+    // runAiRead changes every render; the study id and needsRead decide when to run.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentStudy?.id, needsRead, readingId]);
   const slices = !currentStudy ? [] : currentStudy.slices.length ? currentStudy.slices : [currentStudy.thumbnailUrl];
   const sliceIndex = Math.min(activeSliceIndex, slices.length - 1);
 
@@ -185,13 +213,9 @@ export const ImagingScreen: React.FC = () => {
         subtitle="View, analyse and manage radiology images and reports"
         actions={
           <>
-            <button className="btn-outline-blue" onClick={() => showToast('Radiology request form opened')}>
-              <CalendarPlus size={17} />
-              <span>Request Imaging</span>
-            </button>
-            <button className="btn-primary" onClick={() => showToast('DICOM file uploader active')}>
+            <button className="btn-primary" disabled={!activePatient} onClick={() => setNewOpen(true)}>
               <Plus size={18} />
-              <span>Upload Image</span>
+              <span>Upload Images</span>
             </button>
           </>
         }
@@ -207,6 +231,18 @@ export const ImagingScreen: React.FC = () => {
         activeTab={activeModality.toLowerCase()}
         onTabChange={selectModality}
       />
+      {newOpen && activePatient && (
+        <NewImagingDialog
+          uhid={activePatient.uhid}
+          patientName={activePatient.name}
+          onClose={() => setNewOpen(false)}
+          onDone={(study) => {
+            setLoaded(prev => ({ uhid: activePatient.uhid, studies: [study, ...(prev && prev.uhid === activePatient.uhid ? prev.studies : [])] }));
+            setSelectedStudyId(study.id);
+            showToast('Study saved. The AI is reading the images.', 'success');
+          }}
+        />
+      )}
     </>
   );
 
@@ -243,7 +279,7 @@ export const ImagingScreen: React.FC = () => {
         <div className="medios-card" style={{ gridRow: '1 / span 2', padding: '10px 10px 10px', display: 'flex', flexDirection: 'column', minWidth: 0 }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
             <h4 style={{ fontSize: 14.5, fontWeight: 700 }}>Imaging Studies</h4>
-            <button className="btn-primary" style={{ height: 33, fontSize: 'var(--fs-sm)', padding: '0 14px' }} onClick={() => showToast('New imaging order created')}>
+            <button className="btn-primary" style={{ height: 33, fontSize: 'var(--fs-sm)', padding: '0 14px' }} onClick={() => setNewOpen(true)}>
               <Plus size={16} />
               <span>New Request</span>
             </button>
@@ -401,8 +437,8 @@ export const ImagingScreen: React.FC = () => {
                 <FileText size={13} />
                 <span>Report</span>
               </button>
-              <button className="btn-outline-blue btn-sm" style={{ fontSize: 'var(--fs-2xs)', fontWeight: 400, padding: '0 10px' }} onClick={() => showToast('AI Radiology deep scan complete (92% confidence)')}>
-                AI Analysis
+              <button className="btn-outline-blue btn-sm" style={{ fontSize: 'var(--fs-2xs)', fontWeight: 400, padding: '0 10px' }} disabled={!!readingId} onClick={() => runAiRead(currentStudy.id)}>
+                {readingId === currentStudy.id ? 'AI reading…' : 'AI Analysis'}
               </button>
               <button className="icon-btn" style={{ width: 28, height: 28 }} aria-label="More options" onClick={() => showToast('Share, export DICOM or print film', 'info')}>
                 <EllipsisVertical size={14} />
@@ -551,44 +587,72 @@ export const ImagingScreen: React.FC = () => {
             <div className="ai-header-bar" style={{ justifyContent: 'flex-start' }}>
               <div className="ai-title-row" style={{ fontSize: 13.5, gap: 8, whiteSpace: 'nowrap' }}>
                 <AiSparkle size={18} />
-                <span>AI Imaging Analysis (GPT-6 Astro)</span>
+                <span>Imaging Summary</span>
               </div>
               <span className="status-pill purple" style={{ height: 18, padding: '0 6px', fontSize: 9.5, fontWeight: 600, marginLeft: 'auto' }}>BETA</span>
             </div>
 
-            <div>
-              <div style={{ fontSize: 'var(--fs-sm)', fontWeight: 600, color: 'var(--purple-dark)', marginBottom: 4 }}>Findings</div>
-              <ul style={{ paddingLeft: 26, display: 'flex', flexDirection: 'column', gap: 2, fontSize: 'var(--fs-sm)' }}>
-                {currentStudy.findings.map(f => (
-                  <li key={f}>{f}</li>
-                ))}
-                {!currentStudy.findings.length && <li style={{ listStyle: 'none', marginLeft: -26, color: 'var(--text-muted)' }}>No findings recorded.</li>}
-              </ul>
-            </div>
+            {(() => {
+              const read = currentStudy.aiRead;
+              const hasImages = currentStudy.slices.length > 0 || !!currentStudy.thumbnailUrl;
+              const busy = readingId === currentStudy.id;
+              if (busy) {
+                return <p style={{ fontSize: 'var(--fs-sm)', color: 'var(--text-muted)' }}>AI is reading the images…</p>;
+              }
+              if (!read) {
+                return <p style={{ fontSize: 'var(--fs-sm)', color: 'var(--text-muted)' }}>{hasImages ? 'Not read by the AI yet.' : 'No images in this study for the AI to read.'}</p>;
+              }
+              if (read.status === 'failed') {
+                return <p style={{ fontSize: 'var(--fs-sm)', color: 'var(--text-muted)' }}>{read.reason || 'The AI could not read these images.'}</p>;
+              }
+              return (
+                <>
+                  <div>
+                    <div style={{ fontSize: 'var(--fs-sm)', fontWeight: 600, color: 'var(--purple-dark)', marginBottom: 4 }}>Findings</div>
+                    <ul style={{ paddingLeft: 26, display: 'flex', flexDirection: 'column', gap: 2, fontSize: 'var(--fs-sm)' }}>
+                      {read.findings.map(f => (
+                        <li key={f}>{f}</li>
+                      ))}
+                    </ul>
+                  </div>
 
-            <div style={{ background: 'var(--green-light)', border: '1px solid var(--green-border)', borderRadius: 6, padding: '8px 10px' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 7, color: 'var(--green-dark)', fontWeight: 600, fontSize: 'var(--fs-xs)' }}>
-                <BadgeCheck size={15} fill="var(--green-emerald)" color="#ffffff" strokeWidth={2.2} />
-                <span>Impression (AI)</span>
-              </div>
-              <p style={{ fontSize: 'var(--fs-xs)', marginTop: 5 }}>{currentStudy.impression || 'No impression recorded.'}</p>
-            </div>
+                  <div style={{ background: 'var(--green-light)', border: '1px solid var(--green-border)', borderRadius: 6, padding: '8px 10px' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 7, color: 'var(--green-dark)', fontWeight: 600, fontSize: 'var(--fs-xs)' }}>
+                      <BadgeCheck size={15} fill="var(--green-emerald)" color="#ffffff" strokeWidth={2.2} />
+                      <span>Impression (AI){read.sample ? ' — SAMPLE' : ''}</span>
+                    </div>
+                    <p style={{ fontSize: 'var(--fs-xs)', marginTop: 5 }}>{read.impression}</p>
+                  </div>
 
-            {currentStudy.confidenceScore !== undefined && (
-            <div>
-              <div style={{ fontSize: 'var(--fs-xs)' }}>Confidence Score</div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 14, marginTop: 7 }}>
-                <div style={{ flex: 1, height: 6, background: 'var(--border-color)', borderRadius: 3, overflow: 'hidden' }}>
-                  <div style={{ width: `${currentStudy.confidenceScore}%`, height: '100%', background: 'var(--green-emerald)', borderRadius: 3 }} />
-                </div>
-                <span style={{ fontSize: 'var(--fs-sm)', fontWeight: 600 }}>{currentStudy.confidenceScore}%</span>
-              </div>
-            </div>
-            )}
+                  <div>
+                    <div style={{ fontSize: 'var(--fs-xs)' }}>Confidence Score</div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 14, marginTop: 7 }}>
+                      <div style={{ flex: 1, height: 6, background: 'var(--border-color)', borderRadius: 3, overflow: 'hidden' }}>
+                        <div style={{ width: `${read.confidence}%`, height: '100%', background: read.confidence >= 70 ? 'var(--green-emerald)' : 'var(--orange, #f59e0b)', borderRadius: 3 }} />
+                      </div>
+                      <span style={{ fontSize: 'var(--fs-sm)', fontWeight: 600 }}>{read.confidence}%</span>
+                    </div>
+                  </div>
 
-            <button className="btn-outline-blue" style={{ width: '100%', height: 34, fontSize: 'var(--fs-sm)' }} onClick={() => showToast('Detailed structured AI imaging report generated')}>
+                  {read.limitations.length > 0 && (
+                    <div style={{ fontSize: 'var(--fs-2xs)', color: 'var(--text-secondary)' }}>
+                      <div style={{ fontWeight: 600, marginBottom: 2 }}>Limitations</div>
+                      {read.limitations.map(l => (
+                        <div key={l}>• {l}</div>
+                      ))}
+                    </div>
+                  )}
+
+                  <div style={{ fontSize: 'var(--fs-2xs)', color: 'var(--text-muted)' }}>
+                    Read {read.imagesRead} image{read.imagesRead === 1 ? '' : 's'} · quality {read.imageQuality} · {read.readAt}. Preliminary — the radiologist&apos;s report is final.
+                  </div>
+                </>
+              );
+            })()}
+
+            <button className="btn-outline-blue" style={{ width: '100%', height: 34, fontSize: 'var(--fs-sm)' }} disabled={!!readingId} onClick={() => runAiRead(currentStudy.id)}>
               <ScanEye size={15} />
-              <span>Generate Detailed Report</span>
+              <span>{readingId === currentStudy.id ? 'AI reading…' : currentStudy.aiRead ? 'Read again with AI' : 'Read images with AI'}</span>
             </button>
           </div>
 

@@ -3,6 +3,7 @@ import { useApp } from '../../context/appContextCore';
 import { PatientBanner, type BannerTab } from '../layout/PatientBanner';
 import { ScreenHeader } from '../common/ScreenHeader';
 import { AiSparkle } from '../common/icons';
+import { AiAskPanel } from '../common/AiAskPanel';
 import { mockMedicationTemplates, mockDrugAlternatives } from '../../mock/prescriptionsData';
 import type { PrescriptionItem, PrescriptionRecord } from '../../types';
 import { pharmacyAgentService, prescriptionService } from '../../services';
@@ -199,12 +200,13 @@ export const PrescriptionsScreen: React.FC = () => {
 
   // Re-check interactions whenever the medicine list changes.
   const medicineNames = items.map(i => i.medicine).filter(Boolean);
-  const interactionKey = medicineNames.join('|');
+  const interactionKey = `${uhid ?? ''}:${medicineNames.join('|')}`;
   useEffect(() => {
-    if (medicineNames.length < 2) return;
+    // One medicine is enough to check against the patient's allergies.
+    if (!medicineNames.length) return;
     let current = true;
     prescriptionService
-      .checkInteractions(medicineNames)
+      .checkInteractions(medicineNames, uhid)
       .then(r => current && setInteractions({ key: interactionKey, warnings: r.warnings, checked: r.checkedMedicinesCount }))
       .catch(() => current && setInteractions(null));
     return () => {
@@ -213,7 +215,7 @@ export const PrescriptionsScreen: React.FC = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [interactionKey]);
   const interactionResult: Interactions | null =
-    medicineNames.length < 2
+    !medicineNames.length
       ? { key: interactionKey, warnings: [], checked: medicineNames.length }
       : interactions?.key === interactionKey
         ? interactions
@@ -696,7 +698,7 @@ export const PrescriptionsScreen: React.FC = () => {
             <div className="ai-header-bar">
               <div className="ai-title-row" style={{ fontSize: 14.5, gap: 8, whiteSpace: 'nowrap', letterSpacing: '-0.01em' }}>
                 <AiSparkle size={20} />
-                <span>AI Clinical Assistant (GPT-6 Astro)</span>
+                <span>AI Clinical Assistant</span>
               </div>
               <button aria-label="Assistant options" onClick={() => showToast('Assistant settings', 'info')} style={{ display: 'flex', color: 'var(--blue-text)' }}>
                 <EllipsisVertical size={16} />
@@ -715,6 +717,17 @@ export const PrescriptionsScreen: React.FC = () => {
                 </button>
               ))}
             </div>
+
+            <AiAskPanel
+              context="prescription"
+              uhid={uhid}
+              getDraft={() =>
+                `Prescription being written: ${items.length ? items.map((i) => `${i.medicine} ${i.dose} ${i.frequency} ${i.route} for ${i.duration}${i.indication ? ` (${i.indication})` : ''}`).join('; ') : 'empty'}`
+              }
+              placeholder="Ask about this prescription… (type or speak)"
+              starters={['Check this prescription for interactions and allergies', 'Suggest cheaper generic options', 'Is any dose too high for this patient?']}
+              compact
+            />
 
             {aiTab === 'Suggestions' && (
               <div className="ai-section" style={{ padding: '8px 10px 10px' }}>

@@ -639,7 +639,7 @@ const BillingDesk: React.FC = () => {
           <div className="ai-assistant-card" style={{ padding: '10px 12px 9px', gap: 7, flex: 1 }}>
             <div className="ai-title-row" style={{ fontSize: 14, gap: 8, paddingLeft: 2 }}>
               <AiSparkle size={20} />
-              <span>AI Billing Assistant (GPT-6 Astro)</span>
+              <span>Billing Assistant</span>
             </div>
 
             <div style={{ display: 'flex', gap: 5 }}>

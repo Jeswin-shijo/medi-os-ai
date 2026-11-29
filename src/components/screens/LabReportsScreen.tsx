@@ -3,9 +3,12 @@ import { useApp } from '../../context/appContextCore';
 import { PatientBanner, type BannerTab } from '../layout/PatientBanner';
 import { ScreenHeader } from '../common/ScreenHeader';
 import { AiSparkle } from '../common/icons';
+import { AiAskPanel } from '../common/AiAskPanel';
 import type { LabParameter, LabTestReport, LabTrend } from '../../types';
 import { labService } from '../../services';
 import { useLoader } from '../../hooks/useLoader';
+import { PreviousLabReportDialog } from '../lab/PreviousLabReportDialog';
+import { LabOrderFlow } from '../lab/LabPatientTests';
 import {
   Plus,
   Search,
@@ -166,10 +169,13 @@ const TrendChart: React.FC<{ series: TrendSeries; count: number; height?: number
   );
 };
 
-const RELATED_ACTIONS: { label: string; icon: LucideIcon; toast: string }[] = [
+const EXPLAIN_REPORT = 'Explain this lab report: what is abnormal, what it may mean for this patient, and what is usually done next.';
+
+/** "ask" opens the AI assistant on this report with that question; otherwise the toast says where to go. */
+const RELATED_ACTIONS: { label: string; icon: LucideIcon; toast: string; ask?: string }[] = [
   { label: 'Order Follow-up Test', icon: ClipboardPen, toast: 'Order tests from Patients or the Lab Agent' },
-  { label: 'Compare with Previous', icon: SquareCheckBig, toast: 'See the Previous Reports tab for this patient\'s earlier results' },
-  { label: 'Explain this Result', icon: Compass, toast: 'AI explanations are not connected yet' },
+  { label: 'Compare with Previous', icon: SquareCheckBig, toast: '', ask: 'Compare this report with the patient\'s earlier results. What has changed?' },
+  { label: 'Explain this Result', icon: Compass, toast: '', ask: EXPLAIN_REPORT },
   { label: 'Add to Clinical Note', icon: SquarePen, toast: 'Copy findings into the note from the EMR screen' }
 ];
 
@@ -181,10 +187,11 @@ const sectionHeading = (label: string) => (
 );
 
 export const LabReportsScreen: React.FC = () => {
-  const { showToast, activePatient } = useApp();
+  const { showToast, activePatient, user } = useApp();
   const uhid = activePatient?.uhid;
+  const [dialog, setDialog] = useState<'order' | 'previous' | null>(null);
   const [loaded, setLoaded] = useState<{ uhid: string; reports: LabTestReport[]; trends: LabTrend[] } | null>(null);
-  const { loading } = useLoader(
+  const { loading, reload } = useLoader(
     async () => (uhid ? { uhid, reports: await labService.getReports(uhid), trends: await labService.getTrends(uhid) } : null),
     setLoaded,
     [uhid]
@@ -192,6 +199,9 @@ export const LabReportsScreen: React.FC = () => {
   const reports = loaded && loaded.uhid === uhid ? loaded.reports : [];
   const trends = loaded && loaded.uhid === uhid ? loaded.trends : [];
   const [selectedReportId, setSelectedReportId] = useState('');
+  // The AI assistant on the open report; shown once something was asked (key > 0).
+  const [labAsk, setLabAsk] = useState<{ key: number; question?: string }>({ key: 0 });
+  const askLab = (question: string) => setLabAsk((r) => ({ key: r.key + 1, question }));
   const [activeCategory, setActiveCategory] = useState('All');
   const [subTab, setSubTab] = useState('Results');
   const [pageTab, setPageTab] = useState('lab-reports');
@@ -242,12 +252,23 @@ export const LabReportsScreen: React.FC = () => {
       <div className="ws-3" style={{ ...ws3('320px', '376px'), gap: 10, alignItems: 'stretch', flex: '1 0 auto' }}>
         {/* Left: Reports & Investigations */}
         <div className="medios-card" style={{ padding: '10px 10px 12px', display: 'flex', flexDirection: 'column', minWidth: 0 }}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, padding: '0 0 0 0' }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, padding: '0 0 0 0' }}>
             <h4 style={{ fontSize: 14, fontWeight: 700, letterSpacing: '-0.015em', whiteSpace: 'nowrap' }}>Reports & Investigations</h4>
-            <button className="btn-primary" style={{ fontSize: 'var(--fs-sm)', padding: '0 14px' }} onClick={() => showToast('New investigation order form opened')}>
-              <Plus size={16} />
-              <span>New Request</span>
-            </button>
+            <div style={{ display: 'flex', gap: 6 }}>
+              <button className="btn-outline-blue" style={{ fontSize: 'var(--fs-sm)', padding: '0 10px' }} disabled={!activePatient} onClick={() => setDialog('previous')}>
+                <span>Add old report</span>
+              </button>
+              <button className="btn-primary" style={{ fontSize: 'var(--fs-sm)', padding: '0 14px' }} disabled={!activePatient} onClick={() => setDialog('order')}>
+                <Plus size={16} />
+                <span>New Request</span>
+              </button>
+            </div>
+            {dialog === 'previous' && activePatient && (
+              <PreviousLabReportDialog uhid={activePatient.uhid} patientName={activePatient.name} onClose={() => setDialog(null)} onDone={(r) => { setSelectedReportId(r.id); reload(); showToast('Previous report saved', 'success'); }} />
+            )}
+            {dialog === 'order' && activePatient && (
+              <LabOrderFlow patient={activePatient} role={user?.role ?? ''} onClose={() => setDialog(null)} onOrdered={() => showToast('Lab order sent. The Lab Agent tracks the samples; the report appears here when released.', 'success')} />
+            )}
           </div>
 
           {/* Category chips */}
@@ -572,11 +593,12 @@ export const LabReportsScreen: React.FC = () => {
             <div className="ai-header-bar">
               <div className="ai-title-row" style={{ fontSize: 14, gap: 8, letterSpacing: '-0.01em', whiteSpace: 'nowrap' }}>
                 <AiSparkle size={20} />
-                <span>AI Lab Summary (GPT-6 Astro)</span>
+                <span>AI Lab Summary</span>
+                {currentReport.aiSummary?.sample && <span className="status-pill sm purple">SAMPLE</span>}
               </div>
-              <button className="btn-outline-blue" style={{ height: 32, fontSize: 'var(--fs-sm)', padding: '0 12px' }} onClick={() => showToast('AI Lab interpretation refreshed')}>
+              <button className="btn-outline-blue" style={{ height: 32, fontSize: 'var(--fs-sm)', padding: '0 12px' }} onClick={() => askLab(EXPLAIN_REPORT)}>
                 <RefreshCcwDot size={15} />
-                <span>Regenerate</span>
+                <span>Ask AI</span>
               </button>
             </div>
 
@@ -608,10 +630,17 @@ export const LabReportsScreen: React.FC = () => {
                 <button
                   className="btn-outline-blue"
                   style={{ height: 22, padding: '0 7px', gap: 5, fontSize: 10.5, fontWeight: 400, background: 'var(--blue-light)', marginTop: -4 }}
-                  onClick={() => showToast('Recommendations added to Consultation Plan')}
+                  onClick={() => {
+                    const recs = currentReport.aiSummary?.recommendations ?? [];
+                    if (!recs.length) return showToast('No recommendations to copy.', 'info');
+                    navigator.clipboard?.writeText(recs.join('\n')).then(
+                      () => showToast('Recommendations copied. Paste them into the Plan in Consultation or Clinical Notes.'),
+                      () => showToast('Could not copy. Select the text and copy it instead.', 'error')
+                    );
+                  }}
                 >
                   <SquarePen size={11} />
-                  <span>Add to Plan</span>
+                  <span>Copy for Plan</span>
                 </button>
               </div>
               <ul style={{ paddingLeft: 15, display: 'flex', flexDirection: 'column', gap: 1, fontSize: 'var(--fs-xs)' }}>
@@ -621,6 +650,24 @@ export const LabReportsScreen: React.FC = () => {
               </ul>
             </div>
           </div>
+
+          {labAsk.key > 0 && (
+            <div className="medios-card" style={{ padding: '10px 10px 12px', display: 'flex', flexDirection: 'column', gap: 8 }}>
+              <span style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13.5, fontWeight: 700 }}>
+                <AiSparkle size={16} />
+                Ask AI about this report
+              </span>
+              <AiAskPanel
+                context="lab-report"
+                uhid={uhid}
+                reportId={currentReport.id}
+                autoAsk={labAsk.question}
+                autoAskKey={labAsk.key}
+                starters={['Is any value critical?', 'What should be repeated or ordered next?']}
+                compact
+              />
+            </div>
+          )}
 
           <div className="medios-card" style={{ padding: '10px 10px 12px', flex: 1, display: 'flex', flexDirection: 'column', gap: 8 }}>
             {/* Trends */}
@@ -680,7 +727,7 @@ export const LabReportsScreen: React.FC = () => {
                   return (
                     <button
                       key={a.label}
-                      onClick={() => showToast(a.toast, 'info')}
+                      onClick={() => (a.ask ? askLab(a.ask) : showToast(a.toast, 'info'))}
                       style={{
                         display: 'flex',
                         flexDirection: 'column',

@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useApp } from '../../context/appContextCore';
 import { ScreenHeader } from '../common/ScreenHeader';
 import { AiSparkle } from '../common/icons';
+import { AiAskPanel } from '../common/AiAskPanel';
 import {
   mockKnowledgeTopics,
   mockKnowledgeCategories,
@@ -16,8 +17,6 @@ import {
   Sparkle,
   Bookmark,
   BookMarked,
-  Send,
-  ChevronRight,
   LayoutGrid,
   FileText,
   Stethoscope,
@@ -82,17 +81,11 @@ export const HospitalKnowledgeScreen: React.FC = () => {
   const [selectedCategory, setSelectedCategory] = useState('All Topics');
   const [searchQuery, setSearchQuery] = useState('');
   const [appliedQuery, setAppliedQuery] = useState('');
-  const [aiQuestion, setAiQuestion] = useState('');
-  const [aiResponse, setAiResponse] = useState<string | null>(null);
+  // Questions sent to the AI panel from outside it (the header "Ask AI" button).
+  const [knowledgeAsk, setKnowledgeAsk] = useState<{ key: number; question?: string }>({ key: 0 });
+  const askKnowledge = (question: string) => setKnowledgeAsk((r) => ({ key: r.key + 1, question }));
   const [bookmarked, setBookmarked] = useState<Set<string>>(() => new Set(['fk-1', 'fk-2', 'fk-4']));
   const [recentlyViewed, setRecentlyViewed] = useState(mockRecentlyViewed);
-
-  const handleAskKnowledge = (qText?: string) => {
-    const q = qText || aiQuestion;
-    if (!q) return;
-    setAiQuestion(q);
-    setAiResponse(`GPT-6 Astro Knowledge: Based on St. Mary's Hospital Clinical SOP (Rev 2026.2), the first-line empirical protocol for ${q} involves step-wise evaluation and standardized antimicrobial dosage.`);
-  };
 
   const runSearch = () => {
     setAppliedQuery(searchQuery.trim());
@@ -148,10 +141,10 @@ export const HospitalKnowledgeScreen: React.FC = () => {
         <button
           className="btn-ai"
           style={{ height: 36, width: 211, background: 'var(--purple-ai)', borderColor: 'var(--purple-ai)' }}
-          onClick={() => handleAskKnowledge('Show critical emergency resuscitation algorithms')}
+          onClick={() => askKnowledge(appliedQuery || searchQuery.trim() || 'Summarise the adult basic and advanced life support algorithm')}
         >
           <Sparkle size={15} />
-          <span>Ask AI (GPT-6 Astro)</span>
+          <span>Ask AI</span>
         </button>
         <div style={{ width: 1, height: 36, background: 'var(--border-subtle)', margin: '0 8px' }} />
         <button
@@ -372,59 +365,22 @@ export const HospitalKnowledgeScreen: React.FC = () => {
             <div style={{ display: 'flex', alignItems: 'flex-start', gap: 12, paddingLeft: 6 }}>
               <AiSparkle size={24} style={{ flexShrink: 0, marginTop: 2 }} />
               <span style={{ fontSize: 'var(--fs-h4)', fontWeight: 700, color: 'var(--text-primary)', lineHeight: 1.3 }}>
-                AI Hospital Knowledge Assistant<br />(GPT-6 Astro)
+                AI Hospital Knowledge Assistant
               </span>
             </div>
 
             <p style={{ fontSize: 13, color: 'var(--text-secondary)', lineHeight: 1.45, margin: '6px 0 9px' }}>
-              Ask any clinical question, get evidence-based answers from hospital guidelines, protocols and latest medical knowledge.
+              Ask a clinical or process question in English or Tamil. Answers come from general medical knowledge, not this hospital’s own SOPs: follow local protocol where it differs.
             </p>
 
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-              {mockKnowledgePromptQuestions.map((question, i) => (
-                <button
-                  key={i}
-                  onClick={() => handleAskKnowledge(question)}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    height: 26,
-                    padding: '0 10px 0 12px',
-                    borderRadius: 'var(--radius-sm)',
-                    background: 'var(--bg-subtle)',
-                    border: '1px solid var(--border-subtle)',
-                    fontSize: 11.5,
-                    color: 'var(--text-primary)',
-                    textAlign: 'left'
-                  }}
-                >
-                  <span>{question}</span>
-                  <ChevronRight size={14} color="var(--blue-text)" strokeWidth={2.2} />
-                </button>
-              ))}
-            </div>
-
-            {aiResponse && (
-              <div className="ai-section" style={{ marginTop: 8, fontSize: 'var(--fs-sm)', color: 'var(--text-secondary)', lineHeight: 1.45 }}>
-                {aiResponse}
-              </div>
-            )}
-
-            <div style={{ display: 'flex', gap: 8, marginTop: 14 }}>
-              <input
-                type="text"
-                className="input-field"
-                style={{ height: 34, fontSize: 11.5, padding: '0 10px', borderColor: 'var(--blue-border)' }}
-                placeholder="Ask a question about guidelines, protocols..."
-                value={aiQuestion}
-                onChange={(e) => setAiQuestion(e.target.value)}
-                onKeyDown={(e) => e.key === 'Enter' && handleAskKnowledge()}
-              />
-              <button className="btn-primary" aria-label="Ask" style={{ width: 34, height: 34, padding: 0, flexShrink: 0 }} onClick={() => handleAskKnowledge()}>
-                <Send size={15} />
-              </button>
-            </div>
+            <AiAskPanel
+              context="knowledge"
+              placeholder="Ask about guidelines, protocols… (type or speak)"
+              starters={mockKnowledgePromptQuestions}
+              autoAsk={knowledgeAsk.question}
+              autoAskKey={knowledgeAsk.key}
+              compact
+            />
           </div>
 
           {/* Quick Links */}

@@ -3,10 +3,12 @@ import { useApp } from '../../context/appContextCore';
 import { PatientBanner, BannerTab } from '../layout/PatientBanner';
 import { ScreenHeader } from '../common/ScreenHeader';
 import { AiSparkle } from '../common/icons';
+import { AiAskPanel } from '../common/AiAskPanel';
 import { Medication } from '../../types';
 import { medicationService, prescriptionService } from '../../services';
 import { errorMessage } from '../../services/api';
 import { useLoader } from '../../hooks/useLoader';
+import { AddMedicationDialog } from '../common/AddMedicationDialog';
 import {
   createLucideIcon,
   Plus,
@@ -16,7 +18,6 @@ import {
   PenLine,
   EllipsisVertical,
   CircleCheck,
-  CircleChevronDown,
   CalendarDays,
   ChevronDown,
   ClipboardPen,
@@ -154,6 +155,7 @@ export const MedicationsScreen: React.FC = () => {
     [uhid]
   );
   const meds = loaded && loaded.uhid === uhid ? loaded.meds : [];
+  const [addOpen, setAddOpen] = useState(false);
   const setMeds = (update: (prev: Medication[]) => Medication[]) =>
     setLoaded((prev) => (prev && prev.uhid === uhid ? { ...prev, meds: update(prev.meds) } : prev));
   const [medTab, setMedTab] = useState<MedTab>('Active');
@@ -170,18 +172,19 @@ export const MedicationsScreen: React.FC = () => {
   const [interactions, setInteractions] = useState<{ key: string; warnings: string[] } | null>(null);
 
   const activeMeds = meds.filter((m) => m.status === 'Active');
-  // Rule-based interaction check over the active list (backend's built-in table).
-  const interactionKey = activeMeds.map((m) => m.medicine).join('|');
+  // Rule-based interaction check over the active list (built-in table) and the recorded allergies.
+  const interactionKey = `${uhid ?? ''}:${activeMeds.map((m) => m.medicine).join('|')}`;
   const checkInteractions = () => {
-    if (activeMeds.length < 2) return;
+    // One medicine is enough to check against the patient's allergies.
+    if (!activeMeds.length) return;
     prescriptionService
-      .checkInteractions(activeMeds.map((m) => m.medicine))
+      .checkInteractions(activeMeds.map((m) => m.medicine), uhid)
       .then((r) => setInteractions({ key: interactionKey, warnings: r.warnings }))
       .catch((err) => showToast(`Interaction check failed: ${errorMessage(err)}`, 'error'));
   };
   useEffect(checkInteractions, [interactionKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const interactionResult =
-    activeMeds.length < 2 ? { key: interactionKey, warnings: [] as string[] } : interactions?.key === interactionKey ? interactions : null;
+    !activeMeds.length ? { key: interactionKey, warnings: [] as string[] } : interactions?.key === interactionKey ? interactions : null;
 
   const indications = [...meds.reduce((acc, m) => (m.indication ? acc.set(m.indication, (acc.get(m.indication) ?? 0) + 1) : acc), new Map<string, number>())].map(
     ([label, count], i) => ({ label, filter: label, count, icon: INDICATION_ICONS[i % INDICATION_ICONS.length] })
@@ -255,8 +258,8 @@ export const MedicationsScreen: React.FC = () => {
         }
       : aiTab === 'Interactions'
         ? {
-            title: 'Interaction Review (built-in list)',
-            items: !interactionResult ? ['Checking…'] : interactionResult.warnings.length ? interactionResult.warnings : ['No interactions found in the built-in interaction list.']
+            title: 'Interaction & Allergy Review (built-in list)',
+            items: !interactionResult ? ['Checking…'] : interactionResult.warnings.length ? interactionResult.warnings : ['No interactions or allergy conflicts found in the built-in list.']
           }
         : AI_CONTENT[aiTab];
 
@@ -267,17 +270,22 @@ export const MedicationsScreen: React.FC = () => {
         subtitle="View, manage and monitor patient medications"
         actions={
           <>
-            <button className="btn-outline-blue" onClick={() => showToast('Medication reconciliation report matched')}>
-              <CircleChevronDown size={17} />
-              <span>Medication Reconciliation</span>
-            </button>
-            <button className="btn-primary" onClick={() => showToast('Add medication drawer opened')}>
+            <button className="btn-primary" disabled={!activePatient} onClick={() => setAddOpen(true)}>
               <Plus size={18} />
               <span>Add Medication</span>
             </button>
           </>
         }
       />
+
+      {addOpen && activePatient && (
+        <AddMedicationDialog
+          uhid={activePatient.uhid}
+          patientName={activePatient.name}
+          onClose={() => setAddOpen(false)}
+          onDone={(m) => { setMeds((prev) => [toDisplay(m), ...prev]); showToast(`${m.medicine} added to the medicine list`, 'success'); }}
+        />
+      )}
 
       <PatientBanner tabs={MED_TABS} activeTab={bannerTab} onTabChange={handleBannerTab} />
 
@@ -603,8 +611,16 @@ export const MedicationsScreen: React.FC = () => {
         <div className="ai-assistant-card" style={{ padding: '12px 12px', gap: 12 }}>
           <div className="ai-title-row" style={{ fontSize: 'var(--fs-h4)', gap: 12, paddingLeft: 4 }}>
             <AiSparkle size={20} />
-            <span>AI Medication Assistant (GPT-6 Astro)</span>
+            <span>AI Medication Assistant</span>
           </div>
+
+          <AiAskPanel
+            context="prescription"
+            uhid={uhid}
+            placeholder="Ask about this patient's medicines… (type or speak)"
+            starters={['Check interactions and allergies', 'Any dose adjustment needed for this patient?', 'Which medicines need monitoring?']}
+            compact
+          />
 
           <div style={{ display: 'flex', gap: 5 }}>
             {(['Suggestions', 'Interactions', 'Dose Adjustments', 'Guidelines'] as AiTab[]).map((t) => (
@@ -634,7 +650,11 @@ export const MedicationsScreen: React.FC = () => {
                 ))}
               </ol>
               <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 12 }}>
-                <span style={{ fontSize: 10.5, color: 'var(--text-muted)' }}>AI recommendations will appear here once an AI model is connected.</span>
+                <span style={{ fontSize: 10.5, color: 'var(--text-muted)' }}>
+                  {aiTab === 'Dose Adjustments' || aiTab === 'Guidelines'
+                    ? 'General reference, not specific to this patient. Use Ask AI above for this patient.'
+                    : 'From the patient record.'}
+                </span>
               </div>
             </div>
           </div>
@@ -651,7 +671,7 @@ export const MedicationsScreen: React.FC = () => {
                   ? 'Checking…'
                   : interactionResult.warnings.length
                     ? `${interactionResult.warnings.length} possible interaction(s) — see the Interactions tab.`
-                    : 'No interactions in the built-in list (covers a few common drugs only).'}
+                    : 'No interactions or allergy conflicts in the built-in list (covers common drugs only).'}
               </span>
               <button className="btn-outline-blue" style={{ height: 31, fontSize: 11.5, padding: '0 12px' }} onClick={checkInteractions}>
                 Recheck

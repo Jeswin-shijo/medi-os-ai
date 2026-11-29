@@ -4,9 +4,9 @@ import { PatientBanner } from '../layout/PatientBanner';
 import { ScreenHeader } from '../common/ScreenHeader';
 import { AutoTextarea } from '../common/AutoTextarea';
 import { mockQuickTemplates } from '../../mock/voiceToNotesData';
-import { consultationService } from '../../services';
+import { consultationService, voiceNoteService } from '../../services';
 import { displayDate, displayTime } from '../../utils/clinicDate';
-import type { SoapNote } from '../../types';
+import type { SoapNote, VoiceNoteLanguage, VoiceNoteResult } from '../../types';
 import {
   CalendarDays,
   Captions,
@@ -62,6 +62,20 @@ const SOAP_CHIPS: Record<SoapKey, { letter: string; title: string; color: string
 };
 
 const MODES = ['Consultation Mode', 'Dictation Mode', 'Procedure Mode'];
+
+/** Listening languages. The note is always written in English; "Tamil + English" is for code-mixed speech. */
+const LANGUAGES: VoiceNoteLanguage[] = ['Tamil + English', 'English', 'Tamil', 'Hindi', 'Malayalam'];
+/**
+ * The browser recognises one language per session. Tamil (India) also picks up the English words
+ * doctors mix in (sometimes in Tamil script); the AI step turns either into standard English.
+ */
+const SPEECH_LANG: Record<VoiceNoteLanguage, string> = {
+  'Tamil + English': 'ta-IN',
+  English: 'en-IN',
+  Tamil: 'ta-IN',
+  Hindi: 'hi-IN',
+  Malayalam: 'ml-IN'
+};
 
 type SpeechRecognitionResultLike = { isFinal: boolean; 0: { transcript: string } };
 type SpeechRecognitionEventLike = { resultIndex: number; results: ArrayLike<SpeechRecognitionResultLike> };
@@ -132,7 +146,9 @@ const VoiceToNotesWorkspace: React.FC = () => {
   const [centerTab, setCenterTab] = useState<CenterTab>('Transcription');
   const [mode, setMode] = useState(MODES[0]);
   const [showModeMenu, setShowModeMenu] = useState(false);
-  const [language, setLanguage] = useState('English');
+  const [language, setLanguage] = useState<VoiceNoteLanguage>('Tamil + English');
+  const [aiNote, setAiNote] = useState<VoiceNoteResult | null>(null);
+  const [generating, setGenerating] = useState(false);
   const [noteTemplate, setNoteTemplate] = useState('SOAP (Default)');
   const [activeTemplate, setActiveTemplate] = useState('qt-1');
   const [isEditing, setIsEditing] = useState(false);
@@ -142,6 +158,60 @@ const VoiceToNotesWorkspace: React.FC = () => {
   const recordingActiveRef = useRef(false);
   const timerSecondsRef = useRef(0);
   const transcriptIdRef = useRef(0);
+  // Diagnostics: how loud the microphone is (0–1), and why nothing is being written.
+  const [micLevel, setMicLevel] = useState(0);
+  const [speechProblem, setSpeechProblem] = useState<string | null>(null);
+  const lastHeardRef = useRef(0);
+
+  // A level meter from the microphone while recording, so "is the mic working?" is visible.
+  useEffect(() => {
+    if (!isRecording || !navigator.mediaDevices?.getUserMedia) return;
+    let stream: MediaStream | null = null;
+    let ctx: AudioContext | null = null;
+    let raf = 0;
+    let cancelled = false;
+    navigator.mediaDevices
+      .getUserMedia({ audio: true })
+      .then((s) => {
+        if (cancelled) return s.getTracks().forEach((t) => t.stop());
+        stream = s;
+        ctx = new AudioContext();
+        const analyser = ctx.createAnalyser();
+        analyser.fftSize = 512;
+        ctx.createMediaStreamSource(s).connect(analyser);
+        const data = new Uint8Array(analyser.fftSize);
+        const tick = () => {
+          analyser.getByteTimeDomainData(data);
+          let sum = 0;
+          for (const v of data) sum += ((v - 128) / 128) ** 2;
+          setMicLevel(Math.min(1, Math.sqrt(sum / data.length) * 4));
+          raf = requestAnimationFrame(tick);
+        };
+        tick();
+      })
+      .catch(() => setSpeechProblem('The microphone could not be opened. Allow it for this site (lock icon in the address bar) and check Windows sound settings.'));
+    return () => {
+      cancelled = true;
+      cancelAnimationFrame(raf);
+      stream?.getTracks().forEach((t) => t.stop());
+      void ctx?.close();
+      setMicLevel(0);
+    };
+  }, [isRecording]);
+
+  // Nothing written for 12 s while recording: say what to check instead of staying silent.
+  useEffect(() => {
+    if (!isRecording) return;
+    lastHeardRef.current = Date.now();
+    const check = setInterval(() => {
+      if (Date.now() - lastHeardRef.current > 12_000) {
+        setSpeechProblem((p) =>
+          p ?? 'Nothing recognised yet. If the level bar moves when you speak, the browser\'s speech service is not answering: use Google Chrome (not Brave/Opera), stay online, or try Language: English. If the bar does not move, pick the right microphone in Windows sound settings.'
+        );
+      }
+    }, 3000);
+    return () => clearInterval(check);
+  }, [isRecording]);
 
   // Timer tick effect when recording
   useEffect(() => {
@@ -188,9 +258,7 @@ const VoiceToNotesWorkspace: React.FC = () => {
     recognitionRef.current = recognition;
     recognition.continuous = true;
     recognition.interimResults = true;
-    recognition.lang = language.startsWith('Tamil') ? 'ta-IN'
-      : language.startsWith('Hindi') ? 'hi-IN'
-        : language.startsWith('Malayalam') ? 'ml-IN' : 'en-US';
+    recognition.lang = SPEECH_LANG[language];
     recognition.onresult = (event) => {
       let interim = '';
       const finalLines: TranscriptLine[] = [];
@@ -198,6 +266,8 @@ const VoiceToNotesWorkspace: React.FC = () => {
         const result = event.results[index];
         const text = result[0].transcript.trim();
         if (!text) continue;
+        lastHeardRef.current = Date.now();
+        setSpeechProblem(null);
         if (result.isFinal) {
           finalLines.push({ id: ++transcriptIdRef.current, time: formatTimer(timerSecondsRef.current), text });
         } else {
@@ -208,6 +278,14 @@ const VoiceToNotesWorkspace: React.FC = () => {
       setInterimTranscript(interim.trim());
     };
     recognition.onerror = (event) => {
+      console.warn('[Voice to Notes] speech recognition error:', event.error, 'lang:', recognition.lang);
+      if (event.error === 'network') {
+        // The browser's speech service could not be reached (Brave and some Chromium builds always fail here).
+        recordingActiveRef.current = false;
+        setIsRecording(false);
+        setSpeechProblem('The browser\'s speech service could not be reached (error: network). Use Google Chrome or Microsoft Edge, and check the internet connection.');
+        return;
+      }
       if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
         recordingActiveRef.current = false;
         setIsRecording(false);
@@ -254,16 +332,36 @@ const VoiceToNotesWorkspace: React.FC = () => {
     showToast('Transcription stopped');
   };
 
-  const handleGenerateNote = () => {
+  const handleGenerateNote = async () => {
     if (!transcriptText) {
       showToast('Record some speech before creating a note draft.', 'info');
       return;
     }
-    setNote({ subjective: transcriptText, objective: '', assessment: '', plan: '' });
-    setNoteUhid(activePatient?.uhid);
-    setCenterTab('Clinical Note Draft');
-    setIsEditing(true);
-    showToast('Draft created from the captured transcript. Review and complete the clinical sections.', 'info');
+    if (generating) return;
+    setGenerating(true);
+    const uhid = activePatient?.uhid;
+    try {
+      const result = await voiceNoteService.structure({ transcript: transcriptText, language, template: noteTemplate, uhid });
+      setAiNote(result);
+      setNote({ subjective: result.subjective, objective: result.objective, assessment: result.assessment, plan: result.plan });
+      setNoteUhid(uhid);
+      setCenterTab('Clinical Note Draft');
+      setIsEditing(true);
+      if (result.source === 'ai') showToast('English note drafted by AI. Review every section before saving.');
+      else if (result.source === 'sample') showToast('AI is in sample mode: this note is demo text, not what was said.', 'info');
+      else showToast(`${result.reason ?? 'AI unavailable.'} The transcript was copied into Subjective.`, 'info');
+    } catch (error) {
+      // The API is unreachable: keep the old behaviour so the words are not lost.
+      setAiNote(null);
+      setNote({ subjective: transcriptText, objective: '', assessment: '', plan: '' });
+      setNoteUhid(uhid);
+      setCenterTab('Clinical Note Draft');
+      setIsEditing(true);
+      const message = error instanceof Error ? error.message : 'Please try again.';
+      showToast(`AI note not created (${message}). The transcript was copied into Subjective.`, 'error');
+    } finally {
+      setGenerating(false);
+    }
   };
 
   const handleSaveToEmr = async () => {
@@ -327,7 +425,7 @@ const VoiceToNotesWorkspace: React.FC = () => {
       <ScreenHeader
         title="Voice to Notes"
         subtitle={
-          'Transcribe speech in your browser and prepare an editable clinical note'
+          'Speak in English or Tamil (or both); get an editable English clinical note'
         }
         actions={
           <>
@@ -377,7 +475,7 @@ const VoiceToNotesWorkspace: React.FC = () => {
             </button>
             <button
               className="btn-secondary"
-              onClick={() => showToast('Browser speech recognition transcribes words only. It does not identify speakers or generate clinical interpretations.', 'info')}
+              onClick={() => showToast('Speak in English, Tamil or both mixed. The browser writes down the words; Create Note Draft has the AI turn them into a standard English SOAP note with a summary and action items. Speakers are not identified.', 'info')}
             >
               <CircleHelp size={17} />
               <span>How it works?</span>
@@ -446,6 +544,19 @@ const VoiceToNotesWorkspace: React.FC = () => {
           <div style={{ minHeight: 60, margin: '10px 0 12px', display: 'flex', alignItems: 'center', justifyContent: 'center', textAlign: 'center', fontSize: 12, color: 'var(--text-secondary)' }}>
             {isRecording ? 'Listening with the browser default microphone' : 'Start transcription when you are ready'}
           </div>
+          {isRecording && (
+            <div style={{ margin: '-6px 0 10px' }} aria-label={`Microphone level ${Math.round(micLevel * 100)} percent`}>
+              <div style={{ height: 6, borderRadius: 3, background: 'var(--border-color)', overflow: 'hidden' }}>
+                <div style={{ width: `${Math.round(micLevel * 100)}%`, height: '100%', background: micLevel > 0.08 ? 'var(--green-emerald)' : 'var(--text-muted)', transition: 'width 80ms linear' }} />
+              </div>
+              <div style={{ fontSize: 10.5, color: 'var(--text-secondary)', marginTop: 3 }}>Mic level: the bar should move when you speak</div>
+            </div>
+          )}
+          {speechProblem && (
+            <p role="alert" style={{ fontSize: 11.5, lineHeight: '16px', color: 'var(--red-dark)', background: 'var(--red-light)', borderRadius: 6, padding: '7px 9px', margin: '0 0 10px' }}>
+              {speechProblem}
+            </p>
+          )}
               <p style={{ fontSize: 11, lineHeight: '16px', color: 'var(--orange-amber)', margin: '0 0 10px' }}>
             Browser speech recognition may process audio through its provider. Use with identifiable patient speech only if approved by your hospital.
           </p>
@@ -466,7 +577,8 @@ const VoiceToNotesWorkspace: React.FC = () => {
 
             <div>
               <label style={fieldLabel}>Language</label>
-              <IconSelect icon={Languages} label="Language" value={language} onChange={setLanguage} options={['English', 'Tamil', 'Hindi', 'Malayalam']} />
+              <IconSelect icon={Languages} label="Language" value={language} onChange={(v) => setLanguage(v as VoiceNoteLanguage)} options={LANGUAGES} />
+              <p style={{ fontSize: 11, color: 'var(--text-secondary)', margin: '4px 0 0' }}>Speak in any of these; the note is written in English.</p>
             </div>
             <div>
               <label style={fieldLabel}>Note Template</label>
@@ -477,11 +589,12 @@ const VoiceToNotesWorkspace: React.FC = () => {
           <div style={{ marginTop: 'auto', paddingTop: 12 }}>
             <button
               className="btn-primary"
-              style={{ width: '100%', height: 37, fontSize: 13, gap: 10 }}
+              style={{ width: '100%', height: 37, fontSize: 13, gap: 10, opacity: generating ? 0.7 : 1 }}
               onClick={handleGenerateNote}
+              disabled={generating}
             >
               <FileText size={16} />
-              <span>Create Note Draft</span>
+              <span>{generating ? 'Writing English note…' : 'Create Note Draft'}</span>
             </button>
           </div>
         </div>
@@ -554,26 +667,45 @@ const VoiceToNotesWorkspace: React.FC = () => {
                 {(Object.keys(SOAP_CHIPS) as SoapKey[]).map((key) => (
                   <div key={key}><strong>{SOAP_CHIPS[key].title}:</strong> {note[key] || 'Not documented'}</div>
                 ))}
-                <p style={{ color: 'var(--text-secondary)' }}>This draft uses transcript text only. Add examination, assessment and plan details yourself.</p>
+                <p style={{ color: 'var(--text-secondary)' }}>
+                  {aiNote?.source === 'ai'
+                    ? 'Drafted by AI from what was said. It adds nothing that was not said; check doses and findings before saving.'
+                    : aiNote?.source === 'sample'
+                      ? 'SAMPLE: demo text, not generated from this conversation.'
+                      : 'This draft uses transcript text only. Add examination, assessment and plan details yourself.'}
+                </p>
               </div>
             )}
 
             {centerTab === 'Summary' && (
-              <div style={{ padding: '10px 12px', background: 'var(--purple-light)', borderRadius: 8, border: '1px solid var(--purple-border)', fontSize: 12, lineHeight: '18px' }}>
-                <div style={{ fontWeight: 600, color: 'var(--purple-dark)', marginBottom: 4 }}>Summary unavailable</div>
-                <p style={{ color: 'var(--text-primary)' }}>An AI summarization service is not connected. Review the live transcript and create a draft note instead.</p>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 10, overflowY: 'auto', minHeight: 0 }}>
+                <div style={{ padding: '10px 12px', background: 'var(--purple-light)', borderRadius: 8, border: '1px solid var(--purple-border)', fontSize: 12, lineHeight: '18px' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 600, color: 'var(--purple-dark)', marginBottom: 4 }}>
+                    {aiNote ? 'Summary' : 'No summary yet'}
+                    {aiNote?.source === 'sample' && <span className="status-pill sm purple">SAMPLE</span>}
+                  </div>
+                  <p style={{ color: 'var(--text-primary)' }}>
+                    {aiNote ? aiNote.summary : 'Record the conversation, then press Create Note Draft. The summary and an English version of the conversation appear here.'}
+                  </p>
+                </div>
+                {aiNote?.source === 'ai' && aiNote.englishTranscript && (
+                  <div style={{ padding: '10px 12px', background: '#f9fafd', borderRadius: 8, border: '1px solid var(--border-subtle)', fontSize: 12, lineHeight: '18px' }}>
+                    <div style={{ fontWeight: 600, marginBottom: 4 }}>Conversation in English</div>
+                    <p style={{ whiteSpace: 'pre-line', color: 'var(--text-primary)' }}>{aiNote.englishTranscript}</p>
+                  </div>
+                )}
               </div>
             )}
 
             {centerTab === 'Action Items' && (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: '10px 12px', background: '#f9fafd', borderRadius: 8, border: '1px solid var(--border-subtle)', fontSize: 12 }}>
-                {note.plan.split('\n').filter((item) => item.trim()).map((item) => (
-                  <label key={item} style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer' }}>
+                {(aiNote?.actionItems.length ? aiNote.actionItems : note.plan.split('\n').filter((item) => item.trim())).map((item, i) => (
+                  <label key={`${i}-${item}`} style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer' }}>
                     <input type="checkbox" style={{ accentColor: 'var(--blue-primary)' }} />
                     <span>{item}</span>
                   </label>
                 ))}
-                {!note.plan.trim() && <p className="data-empty">Document plan items in the SOAP draft to see them here.</p>}
+                {!aiNote?.actionItems.length && !note.plan.trim() && <p className="data-empty">Document plan items in the SOAP draft to see them here.</p>}
               </div>
             )}
 
@@ -592,7 +724,7 @@ const VoiceToNotesWorkspace: React.FC = () => {
               }}
             >
               <MicVocal size={16} color="var(--blue-text)" style={{ flexShrink: 0 }} />
-              <span>Browser speech recognition does not identify speakers or generate clinical interpretations. Review every transcript before saving.</span>
+              <span>Speakers are not identified. The AI note only restates what was said; review every section before saving.</span>
             </div>
           </div>
         </div>

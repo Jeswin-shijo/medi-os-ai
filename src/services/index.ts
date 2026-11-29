@@ -1,4 +1,8 @@
 import {
+  AssistContext,
+  AssistResult,
+  VoiceNoteLanguage,
+  VoiceNoteResult,
   Patient,
   Appointment,
   SoapNote,
@@ -43,6 +47,7 @@ import {
   PharmacyExplain,
   PharmacyItemStatus,
   PharmacyStockRow,
+  PharmacyReorderDraft,
   PharmacyMovement,
   PharmacyStore,
   PharmacySettings,
@@ -326,11 +331,11 @@ export const prescriptionService = {
     const list = await prescriptionService.getPrescriptions(uhid);
     return list[0] ?? null;
   },
-  /** Rule-based check against the backend's (small) built-in interaction table. */
-  checkInteractions: (medicines: string[]) =>
-    api<{ hasInteractions: boolean; warnings: string[]; checkedMedicinesCount: number }>('/prescriptions/check-interactions', {
+  /** Rule-based check: drug pairs from the built-in table, plus the patient's recorded allergies when uhid is given. */
+  checkInteractions: (medicines: string[], uhid?: string) =>
+    api<{ hasInteractions: boolean; warnings: string[]; checkedMedicinesCount: number; allergiesChecked?: boolean }>('/prescriptions/check-interactions', {
       method: 'POST',
-      body: { medicines }
+      body: { medicines, uhid }
     }),
   savePrescription: (rx: Omit<PrescriptionRecord, 'id'> & { id?: string }) =>
     rx.id
@@ -341,6 +346,7 @@ export const prescriptionService = {
 // Medication Service
 export const medicationService = {
   getMedications: (uhid: string) => api<Medication[]>('/medications', { query: { uhid } }),
+  create: (med: Partial<Medication> & { uhid: string }) => api<Medication>('/medications', { method: 'POST', body: med }),
   updateStatus: (id: string, status: Medication['status']) =>
     api<Medication>(`/medications/${id}/status`, { method: 'PATCH', body: { status } })
 };
@@ -348,6 +354,8 @@ export const medicationService = {
 // Lab Service
 export const labService = {
   getReports: (uhid: string) => api<LabTestReport[]>('/lab-reports', { query: { uhid } }),
+  /** An older or outside report, entered with its own date. */
+  create: (report: Record<string, unknown> & { uhid: string }) => api<LabTestReport>('/lab-reports', { method: 'POST', body: report }),
   /** Per-parameter series computed by the backend from this patient's reports. */
   async getTrends(uhid: string): Promise<LabTrend[]> {
     const { trends } = await api<{ trends: LabTrend[] }>(`/lab-reports/trends/${enc(uhid)}`);
@@ -357,7 +365,10 @@ export const labService = {
 
 // Imaging Service
 export const imagingService = {
-  getStudies: (uhid: string) => api<ImagingStudy[]>('/imaging', { query: { uhid } })
+  getStudies: (uhid: string) => api<ImagingStudy[]>('/imaging', { query: { uhid } }),
+  create: (study: Partial<ImagingStudy> & { uhid: string }) => api<ImagingStudy>('/imaging', { method: 'POST', body: study }),
+  /** The AI looks at the study images and returns the study with its preliminary read. */
+  aiRead: (id: string) => api<ImagingStudy>(`/imaging/${id}/ai-read`, { method: 'POST' })
 };
 
 // Billing Service
@@ -549,6 +560,18 @@ export const aiService = {
   check: () => api<{ provider: AiStatus['provider']; ok: boolean; detail: string }>('/ai/check', POST)
 };
 
+// The clinical assistant behind every "Ask AI" box (typed or spoken, English or Tamil).
+export const assistantService = {
+  ask: (body: { question: string; context: AssistContext; uhid?: string; draft?: string; reportId?: string }) =>
+    api<AssistResult>('/assistant/ask', { method: 'POST', body })
+};
+
+// Voice to Notes: a speech transcript (English, Tamil or mixed) becomes a standard English clinical note.
+export const voiceNoteService = {
+  structure: (body: { transcript: string; language: VoiceNoteLanguage; template?: string; uhid?: string }) =>
+    api<VoiceNoteResult>('/voice-to-notes/structure', { method: 'POST', body })
+};
+
 // Bed requests: what doctors ask for and the Bed Agent works through.
 export const bedRequestService = {
   create: (body: CreateBedRequestBody) => api<BedRequest>('/beds/requests', { method: 'POST', body }),
@@ -683,6 +706,8 @@ export const pharmacyAgentService = {
   explain: (lineId: string, flagKey: string) => api<PharmacyExplain>(`/pharmacy/lines/${enc(lineId)}/flags/${enc(flagKey)}/explain`, POST),
   prescriptionStatus: (id: string) => api<Record<string, PharmacyItemStatus>>(`/pharmacy/prescriptions/${enc(id)}/status`),
   stock: (store?: PharmacyStore) => api<{ stock: PharmacyStockRow[] }>('/pharmacy/stock', { query: { store } }).then((r) => r.stock),
+  /** Supplier email for every product below its reorder level (nothing is sent). */
+  reorderDraft: (to?: string) => api<PharmacyReorderDraft>('/pharmacy/stock/reorder-draft', { query: { to } }),
   movements: (q: { product?: string; store?: PharmacyStore; limit?: number } = {}) => api<{ movements: PharmacyMovement[] }>('/pharmacy/stock/movements', { query: { ...q } }).then((r) => r.movements),
   receive: (body: { product: string; store: PharmacyStore; batchNo: string; expiry: string; quantity: number }) => api<{ ok?: boolean }>('/pharmacy/stock/receive', { method: 'POST', body }),
   adjust: (batchId: string, body: { change: number; reason: string }) => api<{ ok?: boolean }>(`/pharmacy/stock/batches/${enc(batchId)}/adjust`, { method: 'POST', body }),

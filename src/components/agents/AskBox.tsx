@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { Send } from 'lucide-react';
+import { Mic, MicOff, Send } from 'lucide-react';
+import { useSpeechInput, type SpeechLang } from '../../hooks/useSpeechInput';
 import { useApp } from '../../context/appContextCore';
 import { coordinatorService } from '../../services';
 import { errorMessage } from '../../services/api';
@@ -19,6 +20,11 @@ export const AskBox: React.FC<AskBoxProps> = ({ canRequest, onOpenCase, onOpenRe
   const [busy, setBusy] = useState(false);
   const [answer, setAnswer] = useState<ChatAnswer | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [lang, setLang] = useState<SpeechLang>('ta-IN');
+  const speech = useSpeechInput(
+    (spoken) => setText((t) => (t.trim() ? `${t.trim()} ${spoken}` : spoken)),
+    (message) => setError(message)
+  );
 
   const ask = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -53,12 +59,35 @@ export const AskBox: React.FC<AskBoxProps> = ({ canRequest, onOpenCase, onOpenRe
         <input
           className="input-field co-ask-input"
           type="text"
-          value={text}
+          value={speech.listening && speech.interim ? `${text} ${speech.interim}`.trim() : text}
           maxLength={500}
-          placeholder="Ask Coordinator Agent…"
+          placeholder={speech.listening ? 'Listening… speak now' : 'Ask Coordinator Agent… (type or speak)'}
           aria-label="Ask Coordinator Agent"
           onChange={(e) => setText(e.target.value)}
         />
+        {speech.supported && (
+          <>
+            <button
+              type="button"
+              className="btn-secondary"
+              onClick={() => setLang((l) => (l === 'ta-IN' ? 'en-IN' : 'ta-IN'))}
+              aria-label={`Voice language: ${lang === 'ta-IN' ? 'Tamil' : 'English'}. Click to switch.`}
+              title="Language you will speak in"
+              style={{ padding: '0 8px', fontSize: 11, flexShrink: 0 }}
+            >
+              {lang === 'ta-IN' ? 'தமிழ்' : 'EN'}
+            </button>
+            <button
+              type="button"
+              className="btn-secondary"
+              onClick={() => (speech.listening ? speech.stop() : speech.start(lang))}
+              aria-label={speech.listening ? 'Stop listening' : 'Speak your question'}
+              style={{ padding: '0 9px', flexShrink: 0, ...(speech.listening ? { background: 'var(--red-light)', color: 'var(--red-dark)' } : {}) }}
+            >
+              {speech.listening ? <MicOff size={16} aria-hidden="true" /> : <Mic size={16} aria-hidden="true" />}
+            </button>
+          </>
+        )}
         <button type="submit" className="btn-primary co-ask-send" disabled={busy || !text.trim()} aria-label="Ask">
           <Send size={16} aria-hidden="true" />
         </button>

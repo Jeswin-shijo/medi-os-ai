@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { useApp } from '../../context/appContextCore';
 import { ScreenHeader } from '../common/ScreenHeader';
 import { AiSparkle } from '../common/icons';
+import { AiAskPanel } from '../common/AiAskPanel';
 import {
   mockGuidelinesSpecialties,
   mockGuidelines,
@@ -11,7 +12,6 @@ import {
 } from '../../mock/guidelinesData';
 import {
   Search,
-  Send,
   Bookmark,
   CircleCheck,
   ChevronDown,
@@ -155,8 +155,9 @@ export const ClinicalGuidelinesScreen: React.FC = () => {
   const [sortBy, setSortBy] = useState(SORTS[0]);
   const [viewMode, setViewMode] = useState<'list' | 'cards'>('list');
   const [favorites, setFavorites] = useState<Set<string>>(() => new Set());
-  const [aiQuestion, setAiQuestion] = useState('What is the first line treatment for hypertension in adults?');
   const [aiTab, setAiTab] = useState('Ask Question');
+  // A "Related Question" clicked outside the AI panel is asked in it.
+  const [guideAsk, setGuideAsk] = useState<{ key: number; question?: string }>({ key: 0 });
 
   const sourceOptions = useMemo(() => ['All Sources', ...Array.from(new Set(mockGuidelines.map(g => g.source)))], []);
 
@@ -229,10 +230,6 @@ export const ClinicalGuidelinesScreen: React.FC = () => {
   });
 
   const selectedGuideline = mockGuidelines.find(g => g.id === selectedGuidelineId) || mockGuidelines[0];
-  const answerGuideline = mockGuidelines.find(g => g.aiQnA) || mockGuidelines[0];
-  const answerLines = (answerGuideline.aiQnA?.answer ?? '').split('\n');
-  const answerIntro = answerLines[0];
-  const answerBullets = answerLines.slice(1).map(l => l.replace(/^•\s*/, ''));
 
   const visibleSpecialties = mockGuidelinesSpecialties.filter(s => s.name.toLowerCase().includes(specialtySearch.toLowerCase()));
 
@@ -623,10 +620,10 @@ export const ClinicalGuidelinesScreen: React.FC = () => {
             <AiSparkle size={27} style={{ flexShrink: 0, marginTop: 3 }} />
             <div style={{ flex: 1, minWidth: 0 }}>
               <div style={{ fontSize: 'var(--fs-h4)', fontWeight: 700, lineHeight: 1.28 }}>
-                AI Clinical Guidelines Assistant<br />(GPT-6 Astro)
+                AI Clinical Guidelines Assistant
               </div>
               <p style={{ fontSize: 11, color: 'var(--text-secondary)', lineHeight: 1.36, marginTop: 3 }}>
-                Get answers from approved clinical guidelines only.<br />Evidence-based. Up-to-date. Cited sources included.
+                Ask in English or Tamil. Answers use general medical knowledge and the guideline open here; check the source document before acting.
               </p>
             </div>
             <button aria-label="Assistant options" style={{ display: 'flex', color: 'var(--blue-text)', padding: 2 }} onClick={() => showToast('Assistant settings', 'info')}>
@@ -647,52 +644,17 @@ export const ClinicalGuidelinesScreen: React.FC = () => {
             ))}
           </div>
 
-          <div style={{ display: 'flex', gap: 10, marginTop: 10 }}>
-            <textarea
-              className="input-field"
-              rows={2}
-              value={aiQuestion}
-              onChange={(e) => setAiQuestion(e.target.value)}
-              style={{ flex: 1, height: 41, minHeight: 41, resize: 'none', padding: '3px 10px', fontSize: 12, lineHeight: 1.35 }}
-            />
-            <button className="btn-primary" aria-label="Ask" style={{ width: 38, height: 41, padding: 0, flexShrink: 0 }} onClick={() => showToast('Guidelines search evaluated')}>
-              <Send size={17} />
-            </button>
-          </div>
-
           {aiTab === 'Ask Question' && (
-            <div style={{ marginTop: 10, background: 'var(--green-light)', border: '1px solid var(--green-border)', borderRadius: 'var(--radius-md)', padding: '8px 5px 7px 10px' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 7, color: 'var(--green-dark)', fontWeight: 600, fontSize: 11.5 }}>
-                <CircleCheck size={14} color="var(--ink-on-bright)" fill="var(--green-emerald)" strokeWidth={2.4} />
-                <span>Answer (from {answerGuideline.source} Guideline)</span>
-              </div>
-              <p style={{ fontSize: 12.2, lineHeight: 1.4, marginTop: 5 }}>{answerIntro}</p>
-              <ul style={{ fontSize: 12, lineHeight: 1.42, paddingLeft: 26, marginTop: 5 }}>
-                {answerBullets.map((b, i) => <li key={i}>{b}</li>)}
-              </ul>
-              <button
-                style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 9, fontSize: 12, fontWeight: 600, color: 'var(--blue-text)' }}
-                onClick={() => showToast('Applies to adults ≥ 18 years with primary hypertension (ESC 2023, Section 4.2)', 'info')}
-              >
-                Why this applies? <ChevronRight size={14} strokeWidth={2.4} />
-              </button>
-              <div style={{ display: 'flex', gap: 8, marginTop: 9, background: 'var(--blue-light)', borderRadius: 'var(--radius-sm)', padding: '8px 7px 8px 9px' }}>
-                <span style={{ width: 16, height: 16, borderRadius: '50%', background: 'var(--blue-primary)', color: '#fff', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, marginTop: 2 }}>
-                  <RefreshCw size={9} strokeWidth={3} />
-                </span>
-                <div style={{ flex: 1, minWidth: 0, fontSize: 11, lineHeight: 1.4 }}>
-                  <div style={{ fontSize: 11, fontWeight: 600 }}>Source</div>
-                  <div>ESC 2023 Guidelines for the management of arterial hypertension</div>
-                  <div style={{ fontSize: 10.2, color: 'var(--text-secondary)', marginTop: 2 }}>Section 4.2 – Initial pharmacological treatment<br />Page 25–27</div>
-                </div>
-                <button
-                  style={{ alignSelf: 'flex-start', display: 'flex', alignItems: 'center', gap: 5, height: 36, padding: '0 8px', background: 'var(--bg-card)', border: '1px solid var(--border-color)', borderRadius: 'var(--radius-sm)', color: 'var(--blue-text)', fontSize: 10, lineHeight: 1.2, textAlign: 'center' }}
-                  onClick={() => showToast('Downloaded official ESC guideline PDF')}
-                >
-                  <FileText size={13} />
-                  <span>View<br />PDF</span>
-                </button>
-              </div>
+            <div style={{ marginTop: 10 }}>
+              <AiAskPanel
+                context="knowledge"
+                placeholder="Ask about a guideline… (type or speak)"
+                autoAsk={guideAsk.question}
+                autoAskKey={guideAsk.key}
+                getDraft={() => `Guideline open on screen: ${selectedGuideline.title}${selectedGuideline.keyPoints?.length ? `. Key points: ${selectedGuideline.keyPoints.join('; ')}` : ''}`}
+                starters={[`Summarise ${selectedGuideline.title}`, 'What are the treatment targets?', 'When should I refer?']}
+                compact
+              />
             </div>
           )}
 
@@ -744,7 +706,7 @@ export const ClinicalGuidelinesScreen: React.FC = () => {
             {mockGuidelineRelatedQuestions.map((question, i) => (
               <button
                 key={question}
-                onClick={() => { setAiQuestion(question); setAiTab('Ask Question'); showToast(`Asking: ${question}`, 'info'); }}
+                onClick={() => { setAiTab('Ask Question'); setGuideAsk((r) => ({ key: r.key + 1, question })); }}
                 style={{
                   display: 'flex',
                   alignItems: 'center',

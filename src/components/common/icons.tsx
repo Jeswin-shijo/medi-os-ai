@@ -48,7 +48,7 @@ export const AllergyIcon: React.FC<{ size?: number }> = ({ size = 14 }) => (
   <TriangleAlert size={size} color="#ffffff" fill="var(--red-rose)" strokeWidth={2.2} />
 );
 
-/** The violet four-diamond cluster that marks every AI (GPT-6 Astro) panel. */
+/** The violet four-diamond cluster that marks every AI panel. */
 export const AiSparkle: React.FC<{ size?: number; style?: React.CSSProperties }> = ({ size = 20, style }) => (
   <svg
     width={size}

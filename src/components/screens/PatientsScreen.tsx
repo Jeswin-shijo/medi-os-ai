@@ -238,6 +238,7 @@ export const PatientsScreen: React.FC = () => {
   const [newBloodGroup, setNewBloodGroup] = useState('');
   const [newDepartment, setNewDepartment] = useState('General Medicine');
   const [newConditions, setNewConditions] = useState('');
+  const [newAllergies, setNewAllergies] = useState('');
 
   // Close any open popover menu on outside click.
   useEffect(() => {
@@ -299,7 +300,7 @@ export const PatientsScreen: React.FC = () => {
         lastVisit: displayDate(),
         doctor: myName,
         conditions: newConditions.split(',').map((c) => c.trim()).filter(Boolean),
-        allergies: []
+        allergies: newAllergies.split(',').map((a) => a.trim()).filter(Boolean)
       });
       // Contact and consent have their own route: saved after the patient. A failure keeps the patient.
       const wantsContact = canReadSupport(user?.role ?? '') && contactDraftTouched(newContact);
@@ -324,6 +325,7 @@ export const PatientsScreen: React.FC = () => {
       setNewBloodGroup('');
       setNewDepartment('General Medicine');
       setNewConditions('');
+      setNewAllergies('');
       showToast(`Patient ${added.name} registered (UHID ${added.uhid})`);
       if (contactFailure) showToast(`Patient saved; contact and consent were not saved: ${contactFailure}`, 'warning');
     } catch (err) {
@@ -1170,6 +1172,11 @@ export const PatientsScreen: React.FC = () => {
                 <div>
                   <label className="form-label">Known Conditions (comma-separated)</label>
                   <input type="text" className="input-field" placeholder="e.g. Hypertension, Type 2 Diabetes" value={newConditions} onChange={(e) => setNewConditions(e.target.value)} />
+                </div>
+
+                <div>
+                  <label className="form-label">Allergies (comma-separated)</label>
+                  <input type="text" className="input-field" placeholder="e.g. Sulfa drugs, Penicillin" value={newAllergies} onChange={(e) => setNewAllergies(e.target.value)} />
                 </div>
 
                 {canReadSupport(user?.role ?? '') && <SupportContactFields value={newContact} onChange={setNewContact} />}

@@ -115,6 +115,38 @@ export interface Appointment {
 
 export type AppointmentConfirmation = 'Unconfirmed' | 'Confirmed' | 'Reschedule Requested' | 'Cancelled by Patient' | 'Unreachable';
 
+/** Where an "Ask AI" box is; each gets its own instructions on the server. */
+export type AssistContext = 'dashboard' | 'consultation' | 'clinical-notes' | 'lab-report' | 'prescription' | 'knowledge';
+
+/** POST /assistant/ask. */
+export interface AssistResult {
+  answer: string;
+  points: string[];
+  cautions: string[];
+  suggestedQuestions: string[];
+  /** 'ai': real answer; 'sample': demo text (show SAMPLE); 'record': AI unavailable, facts from the record only. */
+  source: 'ai' | 'sample' | 'record';
+  reason?: string;
+}
+
+/** The languages Voice to Notes can listen in; the note always comes back in English. */
+export type VoiceNoteLanguage = 'English' | 'Tamil + English' | 'Tamil' | 'Hindi' | 'Malayalam';
+
+/** POST /voice-to-notes/structure: the transcript as a standard English clinical note. */
+export interface VoiceNoteResult {
+  englishTranscript: string;
+  subjective: string;
+  objective: string;
+  assessment: string;
+  /** One item per line. */
+  plan: string;
+  summary: string;
+  actionItems: string[];
+  /** 'ai': real AI; 'sample': canned demo text (show SAMPLE); 'transcript': AI off or failed, words as captured. */
+  source: 'ai' | 'sample' | 'transcript';
+  reason?: string;
+}
+
 /** A consultation. `id` is absent on the blank draft the API returns for a patient with no notes yet. */
 export interface SoapNote {
   id?: string;
@@ -207,6 +239,8 @@ export interface LabTestReport {
     findings: string[];
     interpretation: string;
     recommendations: string[];
+    /** True when the AI's canned sample wrote it: show SAMPLE. */
+    sample?: boolean;
   };
   trend?: {
     parameter: string;
@@ -220,6 +254,20 @@ export interface LabTrend {
   unit: string;
   targetRange: string;
   history: { date: string; value: number; time?: string }[];
+}
+
+export interface ImagingAiRead {
+  status: 'done' | 'failed';
+  findings: string[];
+  impression: string;
+  confidence: number;
+  limitations: string[];
+  imageQuality: string;
+  sample: boolean;
+  model: string;
+  readAt: string;
+  imagesRead: number;
+  reason?: string;
 }
 
 export interface ImagingStudy {
@@ -237,6 +285,8 @@ export interface ImagingStudy {
   findings: string[];
   impression: string;
   confidenceScore: number;
+  /** The AI's preliminary read of the images; null until it has looked. */
+  aiRead?: ImagingAiRead | null;
   radiologistReport: {
     findings: string;
     impression: string;
@@ -1937,6 +1987,15 @@ export interface PharmacyBatchView {
 }
 
 /** One product in one store. `nearExpiry` and `expired` are quantities. */
+/** GET /pharmacy/stock/reorder-draft. */
+export interface PharmacyReorderDraft {
+  to: string;
+  subject: string;
+  body: string;
+  items: { product: string; label: string; store: string; onHand: number; reorderLevel: number; orderQty: number; unit: string }[];
+  createdAt: string;
+}
+
 export interface PharmacyStockRow {
   product: string;
   label: string;

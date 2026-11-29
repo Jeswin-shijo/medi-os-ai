@@ -505,13 +505,11 @@ export const SettingsScreen: React.FC = () => {
             {/* AI Assistant Settings */}
             <div className="medios-card" style={{ padding: '10px 16px 14px' }}>
               <SectionTitle icon={Bot} color="var(--purple-ai)" title="AI Assistant Settings" />
-              <Field label="AI Model" style={{ marginTop: 13 }}>
-                <Select
-                  value={settings.ai.model}
-                  onChange={v => updateAi('model', v)}
-                  leading={<Sparkles size={16} color="var(--purple-ai)" fill="var(--purple-ai)" strokeWidth={1.5} />}
-                  options={['GPT-6 Astro (Latest)', 'GPT-5.5 Clinical Pro', 'Med-PaLM 2 Clinical']}
-                />
+              <Field label="AI Model (set on the server)" style={{ marginTop: 13 }}>
+                <div className="input-field" style={{ display: 'flex', alignItems: 'center', gap: 8, background: 'var(--bg-subtle)' }}>
+                  <Sparkles size={16} color="var(--purple-ai)" fill="var(--purple-ai)" strokeWidth={1.5} />
+                  {aiStatus?.provider === 'claude' ? `Claude · ${aiStatus.model}` : aiStatus?.provider === 'sample' ? 'Sample mode (demo answers)' : aiStatus ? 'Off' : '—'}
+                </div>
               </Field>
               <div style={{ marginTop: 7, paddingLeft: 3 }}>
                 {aiToggles.map(t => (
@@ -824,12 +822,12 @@ export const SettingsScreen: React.FC = () => {
           <SectionTitle
             icon={Bot}
             color="var(--purple-ai)"
-            title="MediOS AI Intelligence (Powered by GPT-6 Astro)"
-            subtitle="Fine-tune AI clinical reasoning, ambient voice-to-notes parsing, and diagnostic assistance"
+            title="MediOS AI"
+            subtitle="Switch the AI features on or off for this hospital. The AI provider and model are set on the server (AI_PROVIDER, AI_MODEL)."
             right={
-              <span className="badge-pill badge-green">
-                <span style={{ width: 6, height: 6, borderRadius: '50%', backgroundColor: 'var(--green-emerald)' }}></span>
-                Model Online • 99.98% Latency 42ms
+              <span className={`badge-pill ${aiStatus?.provider === 'claude' ? 'badge-green' : 'badge-blue'}`}>
+                <span style={{ width: 6, height: 6, borderRadius: '50%', backgroundColor: aiStatus?.provider === 'claude' ? 'var(--green-emerald)' : 'var(--text-muted)' }}></span>
+                {aiStatus?.provider === 'claude' ? 'AI connected' : aiStatus?.provider === 'sample' ? 'Sample mode' : aiStatus ? 'AI off' : 'Status unknown'}
               </span>
             }
           />
@@ -837,18 +835,15 @@ export const SettingsScreen: React.FC = () => {
 
           <div style={{ backgroundColor: 'var(--green-light)', border: '1px solid var(--green-border)', borderRadius: 'var(--radius-lg)', padding: 16, marginBottom: 18 }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
-              <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--green-dark)' }}>Active Medical LLM Engine</span>
-              <span style={{ fontSize: 'var(--fs-xs)', color: 'var(--green-dark)', fontWeight: 600 }}>HIPAA & BAA Verified</span>
+              <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--green-dark)' }}>AI engine</span>
+              <span style={{ fontSize: 'var(--fs-xs)', color: 'var(--green-dark)', fontWeight: 600 }}>No patient name, UHID or phone is sent</span>
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
-              <Field label="Model Architecture">
-                <Select
-                  style={{ height: 36, fontSize: 13 }}
-                  value={settings.ai.model}
-                  onChange={v => updateAi('model', v)}
-                  leading={<Sparkles size={16} color="var(--purple-ai)" fill="var(--purple-ai)" strokeWidth={1.5} />}
-                  options={[{ value: 'GPT-6 Astro (Latest)', label: 'GPT-6 Astro (Clinical Specialization - Recommended)' }, { value: 'GPT-5.5 Clinical Pro', label: 'GPT-5.5 Clinical Pro (High Speed)' }, { value: 'Med-PaLM 2 Clinical', label: 'Med-PaLM 2 Clinical Engine' }]}
-                />
+              <Field label="Provider and model (set on the server)">
+                <div className="input-field" style={{ height: 36, fontSize: 13, display: 'flex', alignItems: 'center', gap: 8, background: 'var(--bg-subtle)' }}>
+                  <Sparkles size={16} color="var(--purple-ai)" fill="var(--purple-ai)" strokeWidth={1.5} />
+                  {aiStatus?.provider === 'claude' ? `Claude · ${aiStatus.model}` : aiStatus?.provider === 'sample' ? 'Sample mode (demo answers)' : aiStatus ? 'Off' : '—'}
+                </div>
               </Field>
               <Field label="Clinical Response Tone">
                 <Select

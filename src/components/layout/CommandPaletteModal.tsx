@@ -261,7 +261,7 @@ export const CommandPaletteModal: React.FC = () => {
               </span>
               <span style={{ flex: 1, minWidth: 0 }}>
                 <span style={{ display: 'block', fontSize: 'var(--fs-body)', fontWeight: 600, color: 'var(--text-primary)' }}>
-                  Launch AI Voice Scribe (GPT-6 Astro)
+                  Launch AI Voice Scribe
                 </span>
                 <span style={{ display: 'block', fontSize: 'var(--fs-sm)', color: 'var(--text-secondary)' }}>
                   Ambient clinical listening & automatic SOAP note generation
@@ -375,7 +375,7 @@ export const CommandPaletteModal: React.FC = () => {
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
             <img src="/logo.svg" alt="" width={22} height={22} />
             <span style={{ fontSize: 'var(--fs-sm)', fontWeight: 600, color: 'var(--text-primary)' }}>MediOS AI</span>
-            <span style={{ fontSize: 'var(--fs-xs)', color: 'var(--text-muted)' }}>Powered by GPT-6 Astro</span>
+            <span style={{ fontSize: 'var(--fs-xs)', color: 'var(--text-muted)' }}>AI answers are suggestions, not decisions</span>
           </span>
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: '14px', fontSize: 'var(--fs-xs)', color: 'var(--text-muted)' }}>
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}>

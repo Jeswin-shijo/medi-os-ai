@@ -5,8 +5,8 @@ import { Appointment, DashboardStats, ScreenId, TaskAlertItem } from '../../type
 import { dashboardService, taskService } from '../../services';
 import { useLoader } from '../../hooks/useLoader';
 import { clinicNow, displayDate, displayTime, isoDay } from '../../utils/clinicDate';
-import { recordSummary } from '../../utils/recordSummary';
 import { Avatar } from '../common/Avatar';
+import { AiAskPanel } from '../common/AiAskPanel';
 import { AiSparkle } from '../common/icons';
 import {
   createLucideIcon,
@@ -17,8 +17,6 @@ import {
   ImageIcon,
   ReceiptIndianRupee,
   ReceiptText,
-  Send,
-  Mic,
   EllipsisVertical,
   ChevronDown,
   ArrowUpRight,
@@ -26,10 +24,6 @@ import {
   Pill,
   Clock,
   DatabaseBackup,
-  ClipboardList,
-  ShieldPlus,
-  UserRoundSearch,
-  CalendarClock,
   UserRoundPlus,
   CalendarDays,
   Folder,
@@ -130,18 +124,14 @@ const FLOW_COLORS: Record<string, string> = {
 };
 const BAR_COLORS = ['var(--chart-blue)', 'var(--chart-sky)', 'var(--chart-green)', 'var(--chart-orange)', 'var(--chart-purple)'];
 
-const PROMPT_ROWS: { label: string; icon: LucideIcon; prompt: string }[][] = [
-  [
-    { label: 'Summarize this patient', icon: ClipboardList, prompt: 'Summarize this patient' },
-    { label: 'Suggest treatment', icon: ShieldPlus, prompt: 'Suggest treatment plan' },
-    { label: 'Check drug interaction', icon: Pill, prompt: 'Check drug interaction' }
-  ],
-  [
-    { label: 'Create clinical note', icon: FileText, prompt: 'Create clinical note' },
-    { label: 'Interpret lab report', icon: UserRoundSearch, prompt: 'Interpret lab report' },
-    { label: 'Follow-up plan', icon: CalendarClock, prompt: 'Follow-up plan' }
-  ]
+const PATIENT_PROMPTS = [
+  'Summarize this patient',
+  'Suggest a treatment plan',
+  'Check drug interactions',
+  'Interpret the latest lab report',
+  'Suggest a follow-up plan'
 ];
+const GENERAL_PROMPTS = ['Dengue warning signs', 'Target HbA1c for type 2 diabetes', 'First steps for suspected sepsis'];
 
 const QUICK_ACTIONS: { label: string; icon: LucideIcon; screen: ScreenId }[] = [
   { label: 'New Consultation', icon: UserRoundPlus, screen: 'consultation' },
@@ -243,8 +233,6 @@ export const DashboardScreen: React.FC = () => {
   const { setActiveScreen, showToast, user, activePatient, patients, navigateToPatientScreen } = useApp();
   const [scheduleFilter, setScheduleFilter] = useState<'all' | 'upcoming' | 'completed'>('all');
   const [alertsFilter, setAlertsFilter] = useState<AlertFilter>('all');
-  const [aiQuestion, setAiQuestion] = useState('');
-  const [aiAnswer, setAiAnswer] = useState<string | null>(null);
   const [data, setData] = useState<{ stats: DashboardStats; tasks: TaskAlertItem[] } | null>(null);
   useLoader(async () => {
     const [stats, tasks] = await Promise.all([dashboardService.getStats(isoDay()), taskService.getTasks()]);
@@ -295,14 +283,6 @@ export const DashboardScreen: React.FC = () => {
     color: BAR_COLORS[i % BAR_COLORS.length]
   }));
   const maxBar = Math.max(1, ...consultTypes.map((b) => b.count));
-
-  // No AI model is connected yet: patient questions get a summary of the record.
-  const handleAskAI = (promptText?: string) => {
-    const q = promptText || aiQuestion;
-    if (!q) return;
-    setAiQuestion(q);
-    setAiAnswer(/patient/i.test(q) ? recordSummary(activePatient) : 'AI answers are not connected yet. Open a patient to see their record summary.');
-  };
 
   const openPatient = (uhid: string) => {
     const patient = patients.find((p) => p.uhid === uhid);
@@ -464,50 +444,17 @@ export const DashboardScreen: React.FC = () => {
               </button>
             </div>
 
-            <div style={{ display: 'flex', gap: 7, marginTop: 13 }}>
-              <div className="ai-prompt-box" style={{ flex: 1 }}>
-                <Mic size={16} style={{ position: 'absolute', left: 12, color: 'var(--text-secondary)', pointerEvents: 'none' }} />
-                <input
-                  type="text"
-                  className="ai-prompt-input"
-                  style={{ paddingRight: 12, fontSize: 13 }}
-                  placeholder="Ask about a patient, guideline, treatment..."
-                  value={aiQuestion}
-                  onChange={(e) => setAiQuestion(e.target.value)}
-                  onKeyDown={(e) => e.key === 'Enter' && handleAskAI()}
-                />
-              </div>
-              <button className="ai-send-btn" style={{ position: 'static', width: 41, height: 40, flexShrink: 0 }} aria-label="Send" onClick={() => handleAskAI()}>
-                <Send size={17} />
-              </button>
-            </div>
-
-            {aiAnswer && (
-              <div className="ai-section" style={{ marginTop: 10, fontSize: 'var(--fs-sm)', color: 'var(--text-primary)', lineHeight: 1.4, padding: '8px 10px' }}>
-                {aiAnswer}
-              </div>
-            )}
-
-            <p style={{ fontSize: 'var(--fs-sm)', color: 'var(--text-secondary)', margin: '9px 0 8px' }}>Try these examples:</p>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-              {PROMPT_ROWS.map((row, i) => (
-                <div key={i} style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-                  {row.map((chip) => {
-                    const Icon = chip.icon;
-                    return (
-                      <button
-                        key={chip.label}
-                        className="prompt-chip-btn"
-                        style={{ height: 26, padding: '0 6px', gap: 5, fontSize: 10 }}
-                        onClick={() => handleAskAI(chip.prompt)}
-                      >
-                        <Icon size={12} />
-                        <span>{chip.label}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-              ))}
+            <p style={{ fontSize: 'var(--fs-sm)', color: 'var(--text-secondary)', margin: '10px 0 8px' }}>
+              {activePatient ? 'Questions use the open patient’s record.' : 'Open a patient to ask about their record, or ask a general question.'}
+            </p>
+            <div style={{ maxHeight: 360, overflowY: 'auto' }}>
+              <AiAskPanel
+                context="dashboard"
+                uhid={activePatient?.uhid}
+                placeholder="Ask about a patient, guideline, treatment…"
+                starters={activePatient ? PATIENT_PROMPTS : GENERAL_PROMPTS}
+                compact
+              />
             </div>
           </div>
 

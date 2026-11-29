@@ -7,7 +7,7 @@ import { ScreenId, TimelineEvent } from '../../types';
 import { timelineService } from '../../services';
 import { errorMessage } from '../../services/api';
 import { useLoader } from '../../hooks/useLoader';
-import { displayDate, displayTime } from '../../utils/clinicDate';
+import { displayDate, displayTime, dobFromInput, isoDay } from '../../utils/clinicDate';
 import {
   ChartNoAxesGantt,
   Search,
@@ -104,6 +104,8 @@ export const TimelineScreen: React.FC = () => {
   const [newTitle, setNewTitle] = useState('');
   const [newCategory, setNewCategory] = useState<Category>('Consultation');
   const [newNotes, setNewNotes] = useState('');
+  /** yyyy-mm-dd; a past date records old history (an earlier visit, an outside report). */
+  const [newDate, setNewDate] = useState(isoDay());
   const [loaded, setLoaded] = useState<{ uhid: string; events: TimelineEvent[] } | null>(null);
   const uhid = activePatient?.uhid;
   const { loading } = useLoader(async () => (uhid ? { uhid, events: await timelineService.getEvents(uhid) } : null), setLoaded, [uhid]);
@@ -170,8 +172,8 @@ export const TimelineScreen: React.FC = () => {
       // The backend records the signed-in doctor.
       const newEvent = await timelineService.addEvent({
         uhid: activePatient.uhid,
-        date: displayDate(),
-        time: displayTime(),
+        date: newDate && newDate < isoDay() ? dobFromInput(newDate) : displayDate(),
+        time: newDate && newDate < isoDay() ? '10:00 AM' : displayTime(),
         category: newCategory,
         title: newTitle.trim(),
         subtitle: 'Manual Clinical Entry',
@@ -182,11 +184,13 @@ export const TimelineScreen: React.FC = () => {
           notes: newNotes
         }
       });
-      setTimelineEvents([newEvent, ...timelineEvents]);
+      const when = (ev: { date: string; time: string }) => Date.parse(`${ev.date} ${ev.time}`) || 0;
+      setTimelineEvents([newEvent, ...timelineEvents].sort((a, b) => when(b) - when(a)));
       setExpandedIds(prev => ({ ...prev, [newEvent.id]: true }));
       setIsAddModalOpen(false);
       setNewTitle('');
       setNewNotes('');
+      setNewDate(isoDay());
       showToast('Clinical milestone recorded');
     } catch (err) {
       showToast(`Milestone not saved: ${errorMessage(err)}`, 'error');
@@ -525,6 +529,11 @@ export const TimelineScreen: React.FC = () => {
                     value={newTitle}
                     onChange={(e) => setNewTitle(e.target.value)}
                   />
+                </div>
+
+                <div>
+                  <label className="form-label" htmlFor="tl-date">Date (a past date records old history)</label>
+                  <input id="tl-date" type="date" className="input-field" max={isoDay()} value={newDate} onChange={(e) => setNewDate(e.target.value)} />
                 </div>
 
                 <div>

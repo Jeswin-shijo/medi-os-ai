@@ -169,8 +169,15 @@ Pharmacy Agent:
 
 Voice to Notes:
 - Uses the browser's built-in speech recognition after the clinician starts transcription and grants microphone permission. Chrome or Edge on localhost or HTTPS is recommended; the browser default microphone is used.
-- Final speech segments appear in the transcript. Speaker identity is not detected. **Create Note Draft** copies captured words into the editable Subjective field; the clinician completes and reviews the remaining SOAP fields before **Save to EMR** sends a draft to `POST /consultations/soap` for the selected patient.
-- AI summarization, clinical interpretation and speaker diarization are not connected. The app does not upload or persist raw audio, but browser speech recognition may process audio through its provider. Use with identifiable patient speech only if approved by the hospital.
+- Languages: **Tamil + English** (default, for code-mixed speech), English, Tamil, Hindi, Malayalam. The browser hears one language per session; Tamil (`ta-IN`) also catches the English words doctors mix in.
+- **Create Note Draft** sends the transcript to `POST /voice-to-notes/structure`. The AI returns a standard **English** SOAP note, a summary, the conversation in English and action items. It restates only what was said (unclear doses are marked "(unclear)"). Long digit runs (phones, Aadhaar) are removed before sending; only the patient's age and sex go with it. If the AI is off or fails, the transcript is copied into Subjective and the screen says why.
+- Speaker identity is not detected. The app does not upload or persist raw audio, but browser speech recognition may process audio through its provider. Use with identifiable patient speech only if approved by the hospital.
+
+Ask AI (every assistant panel):
+- One component, `components/common/AiAskPanel.tsx`, calls `POST /assistant/ask` with the screen's context (`dashboard`, `consultation`, `clinical-notes`, `lab-report`, `prescription`, `knowledge`), the open patient's UHID and what is on screen (note, medicines, report). The server sends the AI a de-identified view of the record.
+- Questions can be typed or **spoken** (mic button; switch EN / தமிழ்). Answers come with suggestions, safety cautions and follow-up questions. In Consultation and Clinical Notes each suggestion has **Add to <section>**.
+- Answers are tagged **SAMPLE** in sample mode and **AI unavailable** (with the record's facts) when the AI is off or fails.
+- Used on Dashboard, Consultation, Clinical Notes, Lab Reports (Explain / Compare), Prescriptions, Medications, Clinical Guidelines and Hospital Knowledge. Settings → AI → *Real-time Clinical Suggestions* and *Voice-to-Notes* switch these off.
 
 Conventions:
 - Patient-scoped records are always fetched by UHID. A screen never shows one patient's data under another patient's name; panels show an empty state instead.
@@ -179,7 +186,7 @@ Conventions:
 
 ## Not connected yet
 
-- **AI.** The Bed Agent is the only AI feature wired to the API (sample until the host has an Anthropic key). Panels marked **SAMPLE** (Consultation and EMR assistants) show canned demo text. Voice to Notes uses browser speech recognition but has no connected AI summarization or clinical interpretation. Other "AI" answers summarise the open patient's record and say that AI is not connected.
+- **AI.** Every AI feature goes through the API and is SAMPLE text until the server has `AI_PROVIDER=claude` and an Anthropic key. Not AI: imaging reports (written by the radiologist) and the Billing panel. Medications' *Dose Adjustments* and *Guidelines* tabs are general reference text.
 - **Messaging providers.** WhatsApp/SMS sending and follow-up reminders report that nothing was sent.
 - **Not built yet:** creating invoices, tasks and follow-ups; file upload for documents. These buttons say so when clicked. (Lab and medicine ordering work from Patients, the ER panel and their agent pages.)
 - The guideline and knowledge libraries are bundled in `src/mock`, though the backend has `/api/knowledge` endpoints.
