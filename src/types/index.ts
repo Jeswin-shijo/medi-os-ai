@@ -1869,6 +1869,41 @@ export interface LabOverview {
 
 export type LabSeriesPoint = { at: string } & Record<LabCardKey, number | null>;
 
+// ----- Lab delays: mirrors lab-delays.service.ts -----
+export type LabStage = 'collection' | 'transport' | 'processing' | 'verification';
+export type LabStageMinutes = Record<LabStage, number | null>;
+export interface LabStageRow extends LabStageMinutes {
+  test: string;
+  label: string;
+  count: number;
+  totalMin: number | null;
+}
+export interface LabDelayedItem {
+  kind: 'sample' | 'line';
+  id: string;
+  stage: LabStage;
+  stageLabel: string;
+  requestNumber: string;
+  priority: 'stat' | 'urgent' | 'routine';
+  tests: string[];
+  patientName: string;
+  patientUhid: string;
+  location: { area: LabArea; ward?: string };
+  dueAt: string;
+  lateMin: number;
+  reason: { key: string; label: string; note: string; by: string; at: string } | null;
+}
+export interface LabDelays {
+  at: string;
+  overall: LabStageMinutes & { count: number };
+  byTest: LabStageRow[];
+  bottleneck: { stage: LabStage; label: string; avgMin: number; sharePct: number } | null;
+  delayed: LabDelayedItem[];
+  reasons: { key: string; label: string; count: number }[];
+  targets: { collection: Record<'stat' | 'urgent' | 'routine', number>; transport: Record<'stat' | 'urgent' | 'routine', number> };
+  reasonOptions: { key: string; label: string }[];
+}
+
 // ----- Pharmacy Agent: mirrors the backend views (pharmacy-views.ts, pharmacy-overview.service.ts) -----
 
 export type PharmacyPriority = 'stat' | 'urgent' | 'routine';

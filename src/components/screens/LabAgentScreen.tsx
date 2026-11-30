@@ -17,9 +17,10 @@ import { LabProcessing } from '../lab/LabProcessing';
 import { LabResults } from '../lab/LabResults';
 import { LabCritical } from '../lab/LabCritical';
 import { LabAnalytics } from '../lab/LabAnalytics';
+import { LabDelays } from '../lab/LabDelays';
 import { NewLabOrderDialog } from '../lab/NewLabOrderDialog';
 
-type Tab = 'overview' | 'orders' | 'collection' | 'processing' | 'results' | 'critical' | 'analytics';
+type Tab = 'overview' | 'orders' | 'collection' | 'processing' | 'results' | 'critical' | 'delays' | 'analytics';
 
 const TABS: AgentTab<Tab>[] = [
   { id: 'overview', label: 'Overview' },
@@ -28,6 +29,7 @@ const TABS: AgentTab<Tab>[] = [
   { id: 'processing', label: 'Processing & QC' },
   { id: 'results', label: 'Results & Reporting' },
   { id: 'critical', label: 'Critical Alerts' },
+  { id: 'delays', label: 'Delays' },
   { id: 'analytics', label: 'Analytics' }
 ];
 
@@ -156,6 +158,8 @@ const LabAgentPage: React.FC<{ role: string }> = ({ role }) => {
           <LabResults canBench={canBench} worklist={bench.worklist} requests={lab.requests} error={bench.error} onRetry={bench.retry} onChanged={changed} />
         ) : tab === 'critical' ? (
           <LabCritical rows={lab.critical} requests={lab.requests} error={lab.error} canAck={canAckLab(role)} onRetry={lab.reload} onChanged={changed} />
+        ) : tab === 'delays' ? (
+          <LabDelays canExplain={canCollectLab(role)} refreshKey={lab.overview} />
         ) : (
           <LabAnalytics overview={lab.overview} refreshKey={lab.overview} />
         )}

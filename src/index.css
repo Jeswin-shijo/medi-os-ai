@@ -4956,6 +4956,33 @@ button.er-tcard:hover { border-color: color-mix(in srgb, var(--tc) 70%, transpar
 .lab-an-figures dt { font-size: 12px; color: var(--text-secondary); }
 .lab-an-figures dd { margin: 4px 0 0; font-size: 22px; font-weight: 700; color: #ffffff; font-variant-numeric: tabular-nums; }
 
+/* Lab delays: where the time goes, delayed now, reasons */
+.lab-delay-headline { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; font-size: 14px; color: var(--text-secondary); }
+.lab-delay-headline strong { color: #ffffff; }
+.lab-delay-bar { display: flex; height: 14px; border-radius: 7px; overflow: hidden; background: var(--bg-card-raised); gap: 2px; }
+.lab-delay-bar span { min-width: 4px; }
+.lab-delay-legend { list-style: none; margin: 12px 0 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 16px; font-size: 13px; color: var(--text-secondary); }
+.lab-delay-legend li { display: flex; align-items: center; gap: 8px; }
+.lab-delay-legend li > span { width: 10px; height: 10px; border-radius: 3px; flex: none; }
+.lab-delay-legend strong { margin-left: auto; color: #ffffff; font-variant-numeric: tabular-nums; }
+.lab-delay-reasons { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.lab-delay-reasons li { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) auto; align-items: center; gap: 10px; font-size: 13px; }
+.lab-delay-reason-name { color: var(--text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lab-delay-reason-bar { height: 8px; border-radius: 4px; background: var(--bg-card-raised); overflow: hidden; }
+.lab-delay-reason-bar span { display: block; height: 100%; background: var(--orange-amber); border-radius: 4px; }
+.lab-delay-reason-count { font-weight: 700; color: #ffffff; font-variant-numeric: tabular-nums; }
+.lab-delay-form { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.lab-delay-form select, .lab-delay-form input { height: 30px; padding: 0 8px; border-radius: var(--radius-md, 8px); border: 1px solid var(--border-color); background: var(--bg-card-raised); color: inherit; font: inherit; font-size: 13px; }
+.lab-delay-form input { width: 150px; }
+.lab-delay-err { flex-basis: 100%; font-size: 12px; color: var(--red-dark); }
+.lab-delay-reason { display: inline-flex; align-items: center; gap: 8px; }
+.lab-delay-prio { font-size: 11px; font-weight: 700; color: var(--red-dark); }
+.lab-delay-foot { margin: 10px 0 0; }
+@media (max-width: 640px) {
+  .lab-delay-legend { grid-template-columns: minmax(0, 1fr); }
+  .lab-delay-form input { width: 100%; }
+}
+
 /* ===== Pharmacy Agent page (mockup 07) ===== */
 .phov-grid { display: grid; gap: var(--gap); align-items: stretch; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-areas: 'queue queue' 'flow side' 'log inv' 'ins check' 'low exp'; }
 .phov-grid > .phov-queue { grid-area: queue; }

@@ -84,6 +84,7 @@ import {
   LabCatalogue,
   LabCollectionItem,
   LabCriticalRow,
+  LabDelays,
   LabLimits,
   LabOrderInput,
   LabOverview,
@@ -651,6 +652,9 @@ export const erService = {
 export const labAgentService = {
   catalogue: () => api<LabCatalogue>('/lab/catalogue'),
   overview: () => api<LabOverview>('/lab/overview'),
+  delays: () => api<LabDelays>('/lab/delays'),
+  setDelayReason: (kind: 'sample' | 'line', id: string, reason: string, note?: string) =>
+    api<{ ok: boolean }>('/lab/delays/reason', { method: 'POST', body: { kind, id, reason, note } }),
   /** Hourly counts, oldest first. */
   snapshots: (range: SnapshotRange) => api<{ range: SnapshotRange; points: LabSeriesPoint[] }>(`/lab/snapshots?range=${range}`),
   requests: (q: LabRequestQuery = {}) => api<{ requests: LabRequestView[] }>('/lab/requests', { query: { ...q } }).then((r) => r.requests),
