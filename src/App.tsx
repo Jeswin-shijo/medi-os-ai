@@ -42,16 +42,64 @@ import { RevenueAgentScreen } from './components/screens/RevenueAgentScreen';
 import { DischargeAgentScreen } from './components/screens/DischargeAgentScreen';
 import { PatientSupportAgentScreen } from './components/screens/PatientSupportAgentScreen';
 import { LoginScreen } from './components/screens/LoginScreen';
+// The nurse workstation
+import { NurseDashboardScreen } from './components/nursing/screens/NurseDashboardScreen';
+import { MyPatientsScreen } from './components/nursing/screens/MyPatientsScreen';
+import { PriorityQueueScreen } from './components/nursing/screens/PriorityQueueScreen';
+import { MarScreen } from './components/nursing/screens/MarScreen';
+import { VitalsMonitoringScreen } from './components/nursing/screens/VitalsMonitoringScreen';
+import { NursingTasksScreen } from './components/nursing/screens/NursingTasksScreen';
+import { PatientRequestsScreen } from './components/nursing/screens/PatientRequestsScreen';
+import { LabTrackerScreen } from './components/nursing/screens/LabTrackerScreen';
+import { IntakeOutputScreen } from './components/nursing/screens/IntakeOutputScreen';
+import { NursingNotesScreen } from './components/nursing/screens/NursingNotesScreen';
+import { ShiftHandoverScreen } from './components/nursing/screens/ShiftHandoverScreen';
+import { DischargePrepScreen } from './components/nursing/screens/DischargePrepScreen';
+import { SuppliesScreen } from './components/nursing/screens/SuppliesScreen';
+import { canUseNursing } from './components/nursing/nurseNav';
 
 const MainLayout: React.FC = () => {
-  const { activeScreen } = useApp();
+  const { activeScreen, user } = useApp();
   const [navOpen, setNavOpen] = useState(false);
   const closeNav = useCallback(() => setNavOpen(false), []);
+  const isNurse = user?.role === 'nurse';
+  const nursing = canUseNursing(user?.role);
 
   const renderActiveScreen = () => {
+    if (nursing) {
+      switch (activeScreen) {
+        case 'nurse-home':
+          return <NurseDashboardScreen />;
+        case 'nurse-patients':
+          return <MyPatientsScreen />;
+        case 'nurse-priority':
+          return <PriorityQueueScreen />;
+        case 'nurse-mar':
+          return <MarScreen />;
+        case 'nurse-vitals':
+          return <VitalsMonitoringScreen />;
+        case 'nurse-tasks':
+          return <NursingTasksScreen />;
+        case 'nurse-requests':
+          return <PatientRequestsScreen />;
+        case 'nurse-lab':
+          return <LabTrackerScreen />;
+        case 'nurse-io':
+          return <IntakeOutputScreen />;
+        case 'nurse-notes':
+          return <NursingNotesScreen />;
+        case 'nurse-handover':
+          return <ShiftHandoverScreen />;
+        case 'nurse-discharge':
+          return <DischargePrepScreen />;
+        case 'nurse-supplies':
+          return <SuppliesScreen />;
+      }
+    }
     switch (activeScreen) {
       case 'dashboard':
-        return <DashboardScreen />;
+        // A nurse's home is the nurse dashboard.
+        return isNurse ? <NurseDashboardScreen /> : <DashboardScreen />;
       case 'patients':
         return <PatientsScreen />;
       case 'appointments':

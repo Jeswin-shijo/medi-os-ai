@@ -31,7 +31,20 @@ export type ScreenId =
   | 'discharge-agent'
   | 'scheduling-agent'
   | 'revenue-agent'
-  | 'patient-support-agent';
+  | 'patient-support-agent'
+  | 'nurse-home'
+  | 'nurse-patients'
+  | 'nurse-priority'
+  | 'nurse-mar'
+  | 'nurse-vitals'
+  | 'nurse-tasks'
+  | 'nurse-requests'
+  | 'nurse-lab'
+  | 'nurse-io'
+  | 'nurse-notes'
+  | 'nurse-handover'
+  | 'nurse-discharge'
+  | 'nurse-supplies';
 
 export interface Patient {
   id: string;

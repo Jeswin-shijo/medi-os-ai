@@ -31,8 +31,15 @@ import {
   IndianRupee,
   HeartHandshake,
   ChevronDown,
+  Stethoscope,
   type LucideIcon
 } from 'lucide-react';
+import { NURSE_NAV, canUseNursing } from '../nursing/nurseNav';
+import { NurseCopilotButton } from '../nursing/NurseCopilot';
+import { useNurseBadges } from '../../hooks/useNursing';
+
+/** Below the nurse workstation, a nurse keeps these of the main list. */
+const NURSE_EXTRA: ScreenId[] = ['beds', 'tasks-alerts', 'messages', 'voice-to-notes', 'settings'];
 import { Capsules } from '../common/icons';
 import { BrandMark } from './BrandMark';
 import { canReadLab } from '../../utils/lab';
@@ -101,6 +108,8 @@ export const Sidebar: React.FC<SidebarProps> = ({ open, onClose }) => {
     });
   };
   const role = user?.role ?? '';
+  const isNurse = role === 'nurse';
+  const nurseBadges = useNurseBadges(isNurse);
   // Each agent that has its own read rule uses it (pharmacists see Lab and Pharmacy, lab staff see Lab only); the others keep the bed-pages rule.
   const agentItems = AGENT_NAV.filter((a) =>
     a.id === 'lab-agent'
@@ -133,6 +142,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ open, onClose }) => {
     [
       { id: 'dashboard', label: 'Dashboard', icon: LayoutGrid },
       { id: 'patients', label: 'Patients', icon: UsersRound },
+      ...(canUseNursing(user?.role) && user?.role !== 'nurse' ? [{ id: 'nurse-home', label: 'Nursing Station', icon: Stethoscope }] : []),
       { id: 'beds', label: 'Beds & Rooms', icon: BedDouble },
       { id: 'appointments', label: 'Appointments', icon: CalendarCheck },
       { id: 'queue', label: 'Token Queue', icon: Ticket },
@@ -241,7 +251,22 @@ export const Sidebar: React.FC<SidebarProps> = ({ open, onClose }) => {
       </div>
 
       <nav className="sidebar-nav" ref={navRef}>
-        {navItems.map((item) => {
+        {isNurse && (
+          <>
+            {NURSE_NAV.map((n) =>
+              renderItem(
+                { id: n.id, label: n.label, icon: n.icon, badge: n.badge ? nurseBadges?.[n.badge] : undefined },
+                activeScreen === n.id || (n.id === 'nurse-home' && activeScreen === 'dashboard')
+              )
+            )}
+            <div className="nr-nav-sep" aria-hidden="true" />
+            {renderGroup()}
+            {navItems
+              .filter((i) => NURSE_EXTRA.includes(i.id))
+              .map((item) => renderItem(item, activeScreen === item.id))}
+          </>
+        )}
+        {!isNurse && navItems.map((item) => {
           const isActive = activeScreen === item.id;
           // The swarm follows the overview, as in the mockup; it is the hub every other page feeds.
           const group = item.id === 'dashboard' ? renderGroup() : null;
@@ -253,6 +278,11 @@ export const Sidebar: React.FC<SidebarProps> = ({ open, onClose }) => {
           );
         })}
       </nav>
+      {isNurse && (
+        <div className="nr-sidebar-foot">
+          <NurseCopilotButton />
+        </div>
+      )}
     </aside>
   );
 };

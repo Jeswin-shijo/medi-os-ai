@@ -46,6 +46,7 @@ import { canReadRevenue } from '../../utils/revenue';
 import { canReadDischarge } from '../../utils/discharge';
 import { canReadSupport } from '../../utils/support';
 import { canUseCallAgent } from '../../utils/callAgent';
+import { NURSE_NAV, NURSE_SCREENS, canUseNursing } from '../nursing/nurseNav';
 
 interface ModuleItem {
   id: ScreenId;
@@ -88,12 +89,14 @@ const MODULES: ModuleItem[] = [
   { id: 'voice-to-notes', label: 'Voice to Notes', hint: 'AI ambient scribe', icon: Mic },
   { id: 'tasks-alerts', label: 'Tasks & Alerts', hint: 'Clinical alerts', icon: Bell },
   { id: 'messages', label: 'Messages', hint: 'Chat & teleconsultation', icon: MessageSquareMore },
-  { id: 'settings', label: 'Settings', hint: 'Hospital & AI settings', icon: Settings }
+  { id: 'settings', label: 'Settings', hint: 'Hospital & AI settings', icon: Settings },
+  ...NURSE_NAV.map((n) => ({ id: n.id, label: n.label, hint: n.hint, icon: n.icon }))
 ];
 
 /** Pharmacists and lab staff have no access to the bed pages, the AI Call Agent or most AI Agents (Lab and Pharmacy use their own read checks) (as the sidebar and the API). */
 const AGENT_SCREENS: ScreenId[] = ['beds', 'bed-agent', 'agent-swarm', 'coordinator', 'er-agent', 'lab-agent', 'pharmacy-agent', 'discharge-agent', 'scheduling-agent', 'revenue-agent', 'patient-support-agent'];
 const hiddenFor = (id: ScreenId, role?: string) =>
+  (NURSE_SCREENS.has(id) && !canUseNursing(role)) ||
   id === 'billing' ? !canReadRevenue(role ?? '') : id === 'lab-agent' ? !canReadLab(role ?? '') : id === 'pharmacy-agent' ? !canReadPharmacy(role ?? '') : id === 'scheduling-agent' ? !canReadScheduling(role ?? '') : id === 'revenue-agent' ? !canReadRevenue(role ?? '') : id === 'discharge-agent' ? !canReadDischarge(role ?? '') : id === 'patient-support-agent' ? !canReadSupport(role ?? '') : (AGENT_SCREENS.includes(id) && (role === 'pharmacist' || role === 'lab')) || (id === 'call-agent' && !canUseCallAgent(role));
 
 type Entry =
