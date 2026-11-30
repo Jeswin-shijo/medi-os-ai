@@ -30,6 +30,15 @@ interface AiAskPanelProps {
 const LANG_LABEL: Record<SpeechLang, string> = { 'en-IN': 'EN', 'ta-IN': 'தமிழ்' };
 
 /**
+ * A suggestion that talks about the note instead of being note text ("Note that the medicine list
+ * shows…", "Keep the Subjective as…", "Consider adding…") is advice for the doctor. It stays visible
+ * but gets no "Add" button, so it cannot be pasted into the patient's record.
+ */
+const META_COMMENT =
+  /^(note that|note:|please\b|remember\b|make sure|ensure (that|the)|keep (the|this)|consider (adding|documenting|recording|including|mentioning)|you (may|might|should|can|could)|add (a|an|the)\b|document (the|any|whether)|record (the|any|whether)|mention\b|include\b)|\b(the|this) (subjective|objective|assessment|plan|note|section)\b/i;
+const isNoteText = (p: string) => !META_COMMENT.test(p.trim());
+
+/**
  * Ask the clinical assistant by typing or speaking (English or Tamil). Answers come from the
  * server's AI using the patient's record; the panel says plainly when it is SAMPLE text or when
  * the AI was unavailable, and never acts on its own.
@@ -209,7 +218,7 @@ export const AiAskPanel: React.FC<AiAskPanelProps> = ({
                   <li key={p} style={{ display: 'flex', alignItems: 'flex-start', gap: 6 }}>
                     <span style={{ color: 'var(--blue-text)', lineHeight: 'inherit' }}>•</span>
                     <span style={{ flex: 1, minWidth: 0 }}>{p}</span>
-                    {onApply && result.source !== 'sample' && (
+                    {onApply && result.source !== 'sample' && isNoteText(p) && (
                       <button
                         type="button"
                         className="btn-secondary"

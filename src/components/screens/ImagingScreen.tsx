@@ -169,6 +169,21 @@ export const ImagingScreen: React.FC = () => {
     if (!first) showToast(`No ${MODALITY_TABS.find(t => t.id === id)?.label ?? id} studies on record`, 'info');
   };
 
+  // Fullscreen shows the whole viewer (image and tools) on the entire screen; Esc or the button leaves it.
+  const viewerRef = useRef<HTMLDivElement>(null);
+  const [fullscreen, setFullscreen] = useState(false);
+  useEffect(() => {
+    const sync = () => setFullscreen(document.fullscreenElement === viewerRef.current && !!viewerRef.current);
+    document.addEventListener('fullscreenchange', sync);
+    return () => document.removeEventListener('fullscreenchange', sync);
+  }, []);
+  const toggleFullscreen = () => {
+    setPan({ x: 0, y: 0 });
+    setZoomLevel(52);
+    if (document.fullscreenElement) void document.exitFullscreen();
+    else viewerRef.current?.requestFullscreen?.().catch(() => showToast('Fullscreen is not available in this browser', 'info'));
+  };
+
   const handleZoom = (delta: number) => setZoomLevel(prev => Math.max(20, Math.min(200, prev + delta)));
 
   const handleAdjustBrightness = () => {
@@ -187,7 +202,7 @@ export const ImagingScreen: React.FC = () => {
     { id: 'measure', icon: Ruler, title: 'Measure', onClick: () => { setActiveTool('measure'); showToast('Distance calibration tool ready'); } },
     { id: 'annotate', icon: Pencil, title: 'Annotate', onClick: () => { setActiveTool('annotate'); showToast('Annotation pencil active'); } },
     { id: 'text', icon: Type, title: 'Text', onClick: () => { setActiveTool('text'); showToast('Text label tool active'); } },
-    { id: 'fullscreen', icon: Expand, title: 'Reset / Fullscreen', onClick: () => { resetView(); showToast('Fullscreen DICOM mode'); } }
+    { id: 'fullscreen', icon: Expand, title: 'Fullscreen (Esc to exit)', onClick: toggleFullscreen }
   ];
 
   const onViewerMouseDown = (e: React.MouseEvent) => {
@@ -449,7 +464,8 @@ export const ImagingScreen: React.FC = () => {
           {/* Viewer: toolbar | image | slice strip */}
           <div style={{ display: 'flex', gap: 4, marginTop: 12, height: 478, background: VIEWER_BG, borderRadius: 8, overflow: 'hidden', padding: 4 }}>
             <div
-              style={{ flex: 1, position: 'relative', overflow: 'hidden', borderRadius: 6, background: '#000', cursor: activeTool === 'pan' ? 'grab' : 'default' }}
+              ref={viewerRef}
+              style={{ flex: 1, position: 'relative', overflow: 'hidden', borderRadius: fullscreen ? 0 : 6, background: '#000', cursor: activeTool === 'pan' ? 'grab' : 'default' }}
               onMouseDown={onViewerMouseDown}
               onMouseMove={onViewerMouseMove}
               onMouseUp={endDrag}
@@ -458,7 +474,8 @@ export const ImagingScreen: React.FC = () => {
               <div
                 style={{
                   position: 'absolute',
-                  inset: 0,
+                  // Kept clear of the tool ribbon (left) and the zoom bar (bottom) so the whole image shows.
+                  inset: '8px 8px 40px 50px',
                   transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoomLevel / 52}) rotate(${rotation}deg)`,
                   filter: `brightness(${brightness}%)`,
                   transition: dragging ? 'none' : 'transform 0.15s ease'
