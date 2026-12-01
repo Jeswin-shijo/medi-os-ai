@@ -1,0 +1,7 @@
+Eye demo images (Wikimedia Commons). Used for the Eye Hospital demo investigations.
+fundus-normal.jpg  "Fundus photograph-normal retina EDA06.JPG" - National Eye Institute, public domain
+fundus-npdr.jpg    "Fundus retinopathy EDA03.JPG" - National Eye Institute, public domain
+fundus-pdr.jpg     "Fundus Proliferative retinopathy EDA01.JPG" - National Eye Institute, public domain
+fundus-dme.jpg     "Diabetic macular edema-NEI.jpg" - National Eye Institute, public domain
+cataract.png       "Cataract in human eye.png" - Rakesh Ahuja, MD, CC BY-SA 3.0
+pterygium.jpg      "Pterygium Slitlamp.jpg" - Jonathan Trobe, MD (University of Michigan Kellogg Eye Center), CC BY 3.0

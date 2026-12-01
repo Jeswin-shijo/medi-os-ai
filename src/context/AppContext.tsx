@@ -127,7 +127,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   /** Loads what every screen shares once a session starts. An ambulance driver uses the driver app only: nothing to load. */
   const loadSessionData = useCallback((role?: string) => {
-    if (role === 'driver') return;
+    if (role === 'driver' || role === 'eye') return;
     refreshPatients().catch(err => showToast(errorMessage(err), 'error'));
     messageService
       .getUnreadCount()
@@ -179,7 +179,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   // Keep the bell live while signed in: every minute while the tab is visible, and on coming back to it.
   useEffect(() => {
-    if (authStatus !== 'signed-in' || user?.role === 'driver') return;
+    if (authStatus !== 'signed-in' || user?.role === 'driver' || user?.role === 'eye') return;
     const refreshIfVisible = () => {
       if (document.visibilityState === 'visible') void refreshAlertCount();
     };

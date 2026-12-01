@@ -5,6 +5,10 @@ import { errorMessage } from '../../services/api';
 
 // Seeded by `npm run seed` in the backend; offered only in development builds.
 const DEMO_LOGIN = { email: 'doctor@medios.ai', password: 'Admin@123' };
+// Seeded by `npm run seed:eye`: the separate Eye Hospital workstation.
+const EYE_DEMO_LOGIN = { email: 'eye@medios.ai', password: 'Admin@123' };
+/** The eye hospital's own sign-in address (/eye) shows its own name; any account still signs in here. */
+const IS_EYE_ENTRY = /^\/eye\/?$/.test(window.location.pathname);
 
 export const LoginScreen: React.FC = () => {
   const { signIn } = useApp();
@@ -32,9 +36,9 @@ export const LoginScreen: React.FC = () => {
           <img src="/logo.svg" alt="" width={44} height={44} />
           <div>
             <h1>
-              MediOS <span className="brand-ai">AI</span>
+              MediOS <span className="brand-ai">{IS_EYE_ENTRY ? 'Eye Care' : 'AI'}</span>
             </h1>
-            <p>Clinical workstation</p>
+            <p>{IS_EYE_ENTRY ? 'Eye Hospital workstation' : 'Clinical workstation'}</p>
           </div>
         </div>
 
@@ -91,6 +95,18 @@ export const LoginScreen: React.FC = () => {
             }}
           >
             Use demo account ({DEMO_LOGIN.email})
+          </button>
+        )}
+        {(import.meta.env.DEV || IS_EYE_ENTRY) && (
+          <button
+            type="button"
+            className="login-demo"
+            onClick={() => {
+              setEmail(EYE_DEMO_LOGIN.email);
+              setPassword(import.meta.env.DEV ? EYE_DEMO_LOGIN.password : '');
+            }}
+          >
+            Eye Hospital account ({EYE_DEMO_LOGIN.email})
           </button>
         )}
       </form>

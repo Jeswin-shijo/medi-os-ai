@@ -5,8 +5,8 @@ import { ambulanceService } from '../../services';
 import { errorMessage } from '../../services/api';
 import type { AmbulanceTrip } from '../../types';
 
-/** Who gets ambulance emergency alerts (the roles that see the Ambulance page). */
-const ALERT_ROLES = ['doctor', 'admin', 'nurse', 'staff'];
+/** Only doctors get the emergency popup and can take a case; the rest of the team follows runs on the Ambulance page. */
+const ALERT_ROLES = ['doctor'];
 const POLL_MS = 6000;
 /** "Later" hides an alert for this long; it comes back (with the siren) if it still needs an answer. */
 const SNOOZE_MS = 3 * 60_000;

@@ -62,6 +62,7 @@ import { ShiftHandoverScreen } from './components/nursing/screens/ShiftHandoverS
 import { DischargePrepScreen } from './components/nursing/screens/DischargePrepScreen';
 import { SuppliesScreen } from './components/nursing/screens/SuppliesScreen';
 import { canUseNursing } from './components/nursing/nurseNav';
+import { EyeApp } from './eye/EyeApp';
 
 const MainLayout: React.FC = () => {
   const { activeScreen, user } = useApp();
@@ -227,6 +228,15 @@ const SessionGate: React.FC = () => {
     return (
       <>
         <LoginScreen />
+        <ToastContainer />
+      </>
+    );
+  }
+  // Eye hospital staff get the Eye Care workstation only.
+  if (user?.role === 'eye') {
+    return (
+      <>
+        <EyeApp />
         <ToastContainer />
       </>
     );
