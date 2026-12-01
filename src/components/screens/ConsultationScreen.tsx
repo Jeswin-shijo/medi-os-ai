@@ -7,8 +7,9 @@ import { AiSparkle } from '../common/icons';
 import { AiAskPanel } from '../common/AiAskPanel';
 import { AutoTextarea } from '../common/AutoTextarea';
 import { StudyThumb } from '../common/StudyThumb';
-import type { AssistContext, SoapNote } from '../../types';
-import { consultationService } from '../../services';
+import type { AssistContext, PrescriptionItem, PrescriptionRecord, SoapNote } from '../../types';
+import { consultationService, prescriptionService } from '../../services';
+import { displayDate } from '../../utils/clinicDate';
 import { errorMessage } from '../../services/api';
 import { useLoader } from '../../hooks/useLoader';
 import { usePatientChart, labHighlightsOf } from '../../hooks/usePatientChart';
@@ -20,17 +21,15 @@ import {
 import {
   ArrowLeft,
   ArrowRight,
-  AtSign,
   Bold,
   Check,
   CircleCheck,
   Clock3,
   Cross,
-  Ellipsis,
   EllipsisVertical,
   FileText,
+  History,
   Italic,
-  Link2,
   List,
   ListOrdered,
   ListTodo,
@@ -42,6 +41,7 @@ import {
   Save,
   Sparkles,
   SquareActivity,
+  Send,
   Trash2,
   Underline,
   X
@@ -52,8 +52,12 @@ type SoapKey = 'subjective' | 'objective' | 'assessment' | 'plan';
 type WorkspaceTab = 'soap' | 'previous' | 'templates';
 
 const CONSULT_PROMPTS = ['What should I consider?', 'Compare with the previous visit', 'Explain the latest lab results', 'Suggest investigations'];
-const FREQUENCIES = ['OD', 'BD', 'TID', 'QID', 'HS', 'SOS'];
-const INSTRUCTIONS = ['After food', 'Before food', 'Morning', 'At night', 'SOS'];
+// The values the prescription record accepts (as the API schema).
+const FREQUENCIES = ['OD', 'BD', 'TDS', 'QID', 'HS', 'SOS'];
+const INSTRUCTIONS = ['After food', 'Before food', 'At night', 'SOS (Fever)', 'With warm water'];
+/** Older templates say TID / Morning / SOS; the record says TDS and has no Morning. */
+const toRecordFrequency = (f: string) => (f === 'TID' ? 'TDS' : FREQUENCIES.includes(f) ? f : 'OD');
+const toRecordInstruction = (i: string) => (INSTRUCTIONS.includes(i) ? i : i === 'SOS' ? 'SOS (Fever)' : i === 'At night' ? 'At night' : 'After food');
 
 /* ---------- shared inline styles (dense Consultation design) ---------- */
 const card: React.CSSProperties = {
@@ -92,26 +96,26 @@ const innerCard: React.CSSProperties = {
   borderRadius: 'var(--radius-md)',
   padding: '8px 11px 9px'
 };
-const subTitle: React.CSSProperties = { fontSize: 12, fontWeight: 600, color: 'var(--text-primary)' };
-const muted: React.CSSProperties = { fontSize: 11, color: 'var(--text-secondary)', fontWeight: 400 };
-const link: React.CSSProperties = { fontSize: 11.5, color: 'var(--blue-text)' };
+const subTitle: React.CSSProperties = { fontSize: 13, fontWeight: 600, color: 'var(--text-primary)' };
+const muted: React.CSSProperties = { fontSize: 12, color: 'var(--text-secondary)', fontWeight: 400 };
+const link: React.CSSProperties = { fontSize: 12.5, color: 'var(--blue-text)' };
 const softBlueBtn: React.CSSProperties = {
   display: 'inline-flex',
   alignItems: 'center',
   justifyContent: 'center',
   gap: 5,
-  height: 22,
-  padding: '0 8px',
-  borderRadius: 5,
+  height: 28,
+  padding: '0 10px',
+  borderRadius: 6,
   border: '1px solid var(--blue-border)',
   background: 'var(--blue-light)',
   color: 'var(--blue-text)',
-  fontSize: 10,
+  fontSize: 12,
   fontWeight: 500,
   whiteSpace: 'nowrap',
   flexShrink: 0
 };
-const smallBtn: React.CSSProperties = { height: 27, padding: '0 16px', fontSize: 11, gap: 7 };
+const smallBtn: React.CSSProperties = { height: 36, padding: '0 18px', fontSize: 13, gap: 7 };
 
 /* ---------- small helpers ---------- */
 
@@ -197,7 +201,7 @@ export const ConsultationScreen: React.FC = () => {
   const [newMed, setNewMed] = useState<Omit<ConsultationRxRow, 'id'>>({
     medicine: '',
     dose: '650 mg',
-    frequency: 'TID',
+    frequency: 'TDS',
     duration: '3 Days',
     instruction: 'After food'
   });
@@ -205,6 +209,11 @@ export const ConsultationScreen: React.FC = () => {
   const uhid = activePatient?.uhid;
   useLoader(async () => (uhid ? consultationService.getSoapNote(uhid) : null), setSoapNote, [uhid]);
   const { chart } = usePatientChart(uhid);
+  // The patient's latest saved prescription, for "Repeat last prescription".
+  const [lastRx, setLastRx] = useState<PrescriptionRecord | null>(null);
+  const [rxSaving, setRxSaving] = useState(false);
+  useLoader(async () => (uhid ? prescriptionService.getPrescription(uhid) : null), setLastRx, [uhid]);
+  const lastRxForPatient = lastRx && lastRx.uhid === uhid ? lastRx : null;
   // Never show the previous patient's note while the next one loads.
   const soapNote = loadedNote && loadedNote.uhid === uhid ? loadedNote : null;
 
@@ -319,6 +328,59 @@ export const ConsultationScreen: React.FC = () => {
     setRxSearch('');
   };
 
+  /** One click: the medicines of the patient's last prescription, skipping any already on the list. */
+  const repeatLastRx = () => {
+    if (!lastRxForPatient?.items.length) return;
+    const existing = new Set(prescriptions.map((p) => p.medicine.toLowerCase()));
+    const rows = lastRxForPatient.items
+      .filter((it) => it.status !== 'Stopped' && !existing.has(it.medicine.toLowerCase()))
+      .map((it, i) => ({
+        id: `crx-${Date.now()}-${i}`,
+        medicine: it.medicine,
+        dose: it.dose,
+        frequency: it.frequency,
+        duration: it.duration,
+        instruction: it.instructions ?? 'After food'
+      }));
+    if (!rows.length) return showToast('Everything from the last prescription is already on the list.', 'info');
+    setPrescriptions((prev) => [...prev, ...rows]);
+    showToast(`Repeated ${rows.length} medicine${rows.length === 1 ? '' : 's'} from ${lastRxForPatient.date}. Check doses before saving.`);
+  };
+
+  /** Saves the list as the patient's prescription; saving also sends it to the pharmacy queue. */
+  const saveAndSendRx = async () => {
+    if (!activePatient || !prescriptions.length) return showToast('Add medicines first.', 'info');
+    const incomplete = prescriptions.filter((p) => !p.dose.trim() || !p.duration.trim());
+    if (incomplete.length) return showToast(`Set dose and duration for ${incomplete.map((p) => p.medicine).join(', ')}`, 'warning');
+    setRxSaving(true);
+    try {
+      const saved = await prescriptionService.savePrescription({
+        uhid: activePatient.uhid,
+        date: displayDate(),
+        doctor: '',
+        type: consultType,
+        items: prescriptions.map((p) => ({
+          medicine: p.medicine,
+          dose: p.dose,
+          frequency: toRecordFrequency(p.frequency),
+          duration: p.duration,
+          route: 'Oral',
+          instructions: toRecordInstruction(p.instruction),
+          status: 'Active'
+        })) as PrescriptionItem[],
+        additionalInstructions: '',
+        options: { printAdvice: true, includeDiagnosis: true, includeVitals: true, includeNextVisit: true, includeLabSummary: false }
+      });
+      setLastRx(saved);
+      setPrescriptions(() => []);
+      showToast('Prescription saved and sent to the pharmacy');
+    } catch (err) {
+      showToast(`Prescription not saved: ${errorMessage(err)}`, 'error');
+    } finally {
+      setRxSaving(false);
+    }
+  };
+
   const renderSoapSection = (key: SoapKey) => {
     const meta = SOAP_META[key];
     const isSubjective = key === 'subjective';
@@ -328,105 +390,57 @@ export const ConsultationScreen: React.FC = () => {
       { icon: Underline, label: 'Underline', onClick: () => setSubjFormat((f) => ({ ...f, underline: !f.underline })), active: subjFormat.underline, sep: true },
       { icon: List, label: 'Bulleted list', onClick: () => toggleSubjectiveList('bullet') },
       { icon: ListOrdered, label: 'Numbered list', onClick: () => toggleSubjectiveList('number') },
-      { icon: ListTodo, label: 'Checklist', onClick: () => toggleSubjectiveList('check'), sep: true },
-      { icon: AtSign, label: 'Mention', onClick: () => showToast('Mention a colleague: type @name', 'info') },
-      { icon: Link2, label: 'Insert link', onClick: () => showToast('Link to report or document inserted', 'info') },
-      { icon: Ellipsis, label: 'More', onClick: () => showToast('More formatting options coming soon', 'info') }
+      { icon: ListTodo, label: 'Checklist', onClick: () => toggleSubjectiveList('check') }
     ];
 
+    // One roomy card per section: a coloured edge and letter, the title with its hint, and a large text area.
     return (
-      <div key={key} style={{ display: 'flex', gap: 10 }}>
-        <div
-          style={{
-            width: 36,
-            height: 38,
-            borderRadius: 7,
-            background: meta.tileBg,
-            color: meta.tileFg,
-            fontSize: 20,
-            fontWeight: 700,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            flexShrink: 0,
-            marginTop: 1
-          }}
-        >
-          {meta.letter}
-        </div>
-        <div
-          style={{
-            flex: 1,
-            minWidth: 0,
-            border: '1px solid var(--border-color)',
-            borderRadius: 'var(--radius-md)',
-            background: 'var(--bg-subtle)',
-            padding: '3px 8px 5px 9px'
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, minHeight: 20 }}>
-            <div style={{ display: 'flex', alignItems: 'baseline', gap: 7, minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden' }}>
-              <span style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--text-primary)' }}>{meta.title}</span>
-              <span style={{ fontSize: 10.5, color: 'var(--text-secondary)', overflow: 'hidden', textOverflow: 'ellipsis' }}>{meta.hint}</span>
+      <div key={key} className="soap-sec" style={{ borderLeftColor: meta.tileFg }}>
+        <div className="soap-sec-head">
+          <span className="soap-letter" style={{ background: meta.tileBg, color: meta.tileFg }}>{meta.letter}</span>
+          <div className="soap-sec-title">
+            <span>{meta.title}</span>
+            <small>{meta.hint.replace(/[()]/g, '')}</small>
+          </div>
+          {isSubjective && (
+            <div className="soap-toolbar" role="toolbar" aria-label="Subjective formatting">
+              {toolbar.map(({ icon: Icon, label, onClick, active, sep }) => (
+                <React.Fragment key={label}>
+                  <button title={label} aria-label={label} aria-pressed={active} onClick={onClick} className={active ? 'on' : ''}>
+                    <Icon size={15} strokeWidth={2.2} />
+                  </button>
+                  {sep && <span className="soap-toolbar-sep" />}
+                </React.Fragment>
+              ))}
             </div>
-            <button style={softBlueBtn} onClick={() => askAi(`Suggest what to write in the ${meta.title} section of this note, as short lines.`, 'consultation', key)}>
-              <Sparkles size={10} />
-              <span>{meta.aiLabel}</span>
-            </button>
-          </div>
-          <div
-            style={{
-              marginTop: 2,
-              border: '1px solid var(--border-subtle)',
-              borderRadius: 6,
-              background: 'var(--bg-input)',
-              padding: isSubjective ? '1px 9px 3px' : '3px 9px'
-            }}
-          >
-            {isSubjective && (
-              <div style={{ display: 'flex', alignItems: 'center', gap: 2, height: 18, marginBottom: 1, marginLeft: -4 }}>
-                {toolbar.map(({ icon: Icon, label, onClick, active, sep }) => (
-                  <React.Fragment key={label}>
-                    <button
-                      title={label}
-                      aria-label={label}
-                      onClick={onClick}
-                      style={{
-                        width: 20,
-                        height: 18,
-                        borderRadius: 3,
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        color: active ? 'var(--blue-text)' : 'var(--text-primary)',
-                        background: active ? 'var(--blue-light)' : 'transparent'
-                      }}
-                    >
-                      <Icon size={12} strokeWidth={2.2} />
-                    </button>
-                    {sep && <span style={{ width: 1, height: 12, background: 'var(--border-color)', margin: '0 4px' }} />}
-                  </React.Fragment>
-                ))}
-              </div>
-            )}
-            <AutoTextarea
-              label={meta.title}
-              value={soapNote[key]}
-              onChange={(v) => updateSoap(key, v)}
-              style={
-                isSubjective
-                  ? {
-                      fontWeight: subjFormat.bold ? 600 : 400,
-                      fontStyle: subjFormat.italic ? 'italic' : 'normal',
-                      textDecoration: subjFormat.underline ? 'underline' : 'none'
-                    }
-                  : key === 'plan'
-                    ? { lineHeight: '13.5px' }
-                    : undefined
-              }
-            />
-          </div>
+          )}
+          <button className="soap-ai-btn" onClick={() => askAi(`Suggest what to write in the ${meta.title} section of this note, as short lines.`, 'consultation', key)}>
+            <Sparkles size={14} />
+            <span>{meta.aiLabel}</span>
+          </button>
         </div>
+        <AutoTextarea
+          label={meta.title}
+          value={soapNote[key]}
+          onChange={(v) => updateSoap(key, v)}
+          placeholder={`Write the ${meta.title.toLowerCase()} here…`}
+          style={{
+            fontSize: 14,
+            lineHeight: 1.6,
+            minHeight: 64,
+            padding: '10px 12px',
+            borderRadius: 8,
+            background: 'var(--bg-input)',
+            border: '1px solid var(--border-subtle)',
+            ...(isSubjective
+              ? {
+                  fontWeight: subjFormat.bold ? 600 : 400,
+                  fontStyle: subjFormat.italic ? 'italic' : 'normal',
+                  textDecoration: subjFormat.underline ? 'underline' : 'none'
+                }
+              : {})
+          }}
+        />
       </div>
     );
   };
@@ -465,18 +479,18 @@ export const ConsultationScreen: React.FC = () => {
 
   const rxCell: React.CSSProperties = {
     padding: '0 10px',
-    height: 22,
-    fontSize: 11,
+    height: 34,
+    fontSize: 13,
     color: 'var(--text-primary)',
     borderTop: '1px solid var(--border-color)',
     borderBottom: '1px solid var(--border-color)',
     background: 'var(--bg-card)',
     whiteSpace: 'nowrap',
     verticalAlign: 'middle',
-    lineHeight: '20px'
+    lineHeight: '32px'
   };
-  const rxHead: React.CSSProperties = { padding: '0 10px 3px', fontSize: 10.5, fontWeight: 600, textAlign: 'left', color: 'var(--text-primary)', whiteSpace: 'nowrap' };
-  const rxInput: React.CSSProperties = { height: 20, padding: '0 5px', fontSize: 10.5, border: '1px solid var(--border-strong)', borderRadius: 4, background: 'var(--bg-input)', width: '100%' };
+  const rxHead: React.CSSProperties = { padding: '0 10px 4px', fontSize: 12, fontWeight: 600, textAlign: 'left', color: 'var(--text-primary)', whiteSpace: 'nowrap' };
+  const rxInput: React.CSSProperties = { height: 28, padding: '0 6px', fontSize: 12.5, border: '1px solid var(--border-strong)', borderRadius: 4, background: 'var(--bg-input)', width: '100%' };
 
   return (
     <div className="page-scroll-body">
@@ -532,7 +546,8 @@ export const ConsultationScreen: React.FC = () => {
       <div
         className="ws-3"
         style={{
-          ...ws3('280px', '420px', 'minmax(0, 300fr) minmax(0, 540fr) minmax(0, 440fr)'),
+          // The note and prescription get the most room; the assistant column is mostly chat.
+          ...ws3('280px', '420px', 'minmax(0, 290fr) minmax(0, 640fr) minmax(0, 350fr)'),
           gap: 10,
           alignItems: 'stretch'
         }}
@@ -721,7 +736,7 @@ export const ConsultationScreen: React.FC = () => {
               </span>
             </div>
 
-            <div style={{ padding: '3px 12px 6px 12px', display: 'flex', flexDirection: 'column', gap: 4 }}>
+            <div style={{ padding: '10px 14px 14px', display: 'flex', flexDirection: 'column', gap: 12 }}>
               {/* Workspace tabs */}
               <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 7, marginBottom: 1 }}>
                 {(
@@ -734,42 +749,34 @@ export const ConsultationScreen: React.FC = () => {
                   <button
                     key={t.id}
                     className={`page-tab-btn ${workspaceTab === t.id ? 'active' : ''}`}
-                    style={{ height: 25, padding: '0 17px', fontSize: 11, gap: 6 }}
+                    style={{ height: 34, padding: '0 18px', fontSize: 13, gap: 6 }}
                     onClick={() => setWorkspaceTab(t.id)}
                   >
                     {t.label}
                   </button>
                 ))}
+                {/* One button for dictation: it opens Voice to Notes, which records and drafts the SOAP note. */}
                 <button
-                  className="page-tab-btn"
-                  style={{ height: 25, padding: '0 17px', fontSize: 11, gap: 6 }}
                   onClick={() => setActiveScreen('voice-to-notes')}
-                >
-                  <Mic size={12} />
-                  Voice to Note
-                </button>
-                <button
-                  onClick={() => {
-                    showToast('Recording started – opening Voice to Notes', 'info');
-                    setActiveScreen('voice-to-notes');
-                  }}
+                  title="Open Voice to Notes to record this consultation"
                   style={{
-                    marginLeft: 11,
+                    marginLeft: 'auto',
                     display: 'inline-flex',
                     alignItems: 'center',
-                    gap: 6,
-                    height: 24,
-                    padding: '0 8px 0 6px',
-                    borderRadius: 5,
+                    gap: 8,
+                    height: 34,
+                    padding: '0 14px 0 10px',
+                    borderRadius: 6,
                     border: '1px solid var(--red-border)',
                     background: 'var(--bg-card-raised)',
                     color: 'var(--red-dark)',
-                    fontSize: 10.5,
+                    fontSize: 13,
                     fontWeight: 500
                   }}
                 >
                   <RecGlyph />
-                  REC
+                  <Mic size={14} />
+                  Dictate
                 </button>
               </div>
 
@@ -838,35 +845,48 @@ export const ConsultationScreen: React.FC = () => {
           </div>
 
           {/* Prescription */}
-          <div style={{ ...card, padding: '4px 12px 8px', flex: 1 }}>
-            <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '4px 10px', minHeight: 27 }}>
-              <span style={{ ...bandTitle, fontSize: 12, marginRight: 4 }}>
-                <Tablets size={15} strokeWidth={2} />
+          <div style={{ ...card, padding: '10px 14px 12px', flex: 1 }}>
+            <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 10, minHeight: 36 }}>
+              <span style={{ ...bandTitle, fontSize: 15, marginRight: 4 }}>
+                <Tablets size={18} strokeWidth={2} />
                 Prescription
               </span>
+              {/* The quickest path for a follow-up: last visit's medicines in one click. */}
+              <button
+                className="btn-primary"
+                style={{ marginLeft: 'auto', height: 36, padding: '0 14px', fontSize: 13, gap: 8 }}
+                disabled={!lastRxForPatient?.items.length}
+                title={lastRxForPatient ? lastRxForPatient.items.map((i) => `${i.medicine} ${i.dose} ${i.frequency}`).join('\n') : 'No earlier prescription for this patient'}
+                onClick={repeatLastRx}
+              >
+                <History size={16} />
+                {lastRxForPatient?.items.length ? `Repeat last Rx · ${lastRxForPatient.date} (${lastRxForPatient.items.length})` : 'No earlier prescription'}
+              </button>
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>
               <input
                 className="input-field"
-                placeholder="Search medicine..."
+                placeholder="Search medicine and press Enter…"
                 value={rxSearch}
                 onChange={(e) => setRxSearch(e.target.value)}
                 onKeyDown={(e) => e.key === 'Enter' && handleRxSearch()}
-                style={{ width: 146, height: 24, fontSize: 10.5, padding: '0 9px', background: 'var(--bg-subtle)' }}
+                style={{ flex: '1 1 200px', height: 36, fontSize: 13, padding: '0 12px', background: 'var(--bg-subtle)' }}
               />
-              <button className="btn-outline-blue" style={{ height: 24, padding: '0 10px', fontSize: 10.5, gap: 6 }} onClick={handleAddFromTemplate}>
-                <Plus size={12} />
-                Add from Template
-              </button>
               <select
                 className="form-select"
                 aria-label="Prescription template"
                 value={rxTemplate}
                 onChange={(e) => setRxTemplate(e.target.value)}
-                style={{ width: 104, height: 26, fontSize: 10.5, padding: '0 8px', marginLeft: 'auto' }}
+                style={{ width: 130, height: 36, fontSize: 13, padding: '0 10px' }}
               >
                 {Object.keys(mockRxTemplates).map((t) => (
                   <option key={t}>{t}</option>
                 ))}
               </select>
+              <button className="btn-outline-blue" style={{ height: 36, padding: '0 14px', fontSize: 13, gap: 6 }} onClick={handleAddFromTemplate}>
+                <Plus size={15} />
+                Add template
+              </button>
             </div>
 
             <div className="table-scroll" style={tableMin(380)}>
@@ -977,45 +997,54 @@ export const ConsultationScreen: React.FC = () => {
               </table>
             </div>
 
-            <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 4, marginTop: 'auto', paddingTop: 5 }}>
+            {!prescriptions.length && !showAddMedRow && (
+              <p style={{ ...muted, fontSize: 13, textAlign: 'center', padding: '14px 8px' }}>
+                No medicines yet. {lastRxForPatient?.items.length ? 'Repeat the last prescription, ' : ''}search a medicine, or add a template.
+              </p>
+            )}
+
+            <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginTop: 'auto', paddingTop: 10 }}>
               <button
                 className="btn-outline-blue"
-                style={{ height: 28, padding: '0 7px', fontSize: 10.5, gap: 4, background: 'var(--blue-light)', flexShrink: 0 }}
+                style={{ height: 36, padding: '0 14px', fontSize: 13, gap: 6, background: 'var(--blue-light)', flexShrink: 0 }}
                 onClick={() => setShowAddMedRow(true)}
               >
-                <Plus size={12} />
+                <Plus size={15} />
                 Add Medicine
               </button>
               <button
-                style={{ ...softBlueBtn, height: 26, fontSize: 9, gap: 2, padding: '0 4px', background: 'var(--red-light)', borderColor: 'transparent', color: 'var(--red-dark)' }}
+                style={{ ...softBlueBtn, height: 36, fontSize: 13, gap: 6, padding: '0 12px', background: 'var(--red-light)', borderColor: 'transparent', color: 'var(--red-dark)' }}
                 onClick={() =>
                   prescriptions.length
                     ? askAi('Check the medicines being prescribed for interactions, allergies, duplications and dose problems for this patient.', 'prescription')
                     : showToast('Add medicines first, then check interactions.', 'info')
                 }
               >
-                <Pill size={9} />
+                <Pill size={14} />
                 Check Interactions
               </button>
               <button
-                style={{ ...softBlueBtn, height: 26, fontSize: 9, gap: 2, padding: '0 4px', background: 'var(--purple-light)', borderColor: 'transparent', color: 'var(--purple-dark)' }}
+                style={{ ...softBlueBtn, height: 36, fontSize: 13, gap: 6, padding: '0 12px', background: 'var(--purple-light)', borderColor: 'transparent', color: 'var(--purple-dark)' }}
                 onClick={() =>
                   prescriptions.length
                     ? askAi('Suggest suitable alternatives (generic names) for each medicine being prescribed, considering this patient\'s allergies and conditions.', 'prescription')
                     : showToast('Add medicines first, then view alternatives.', 'info')
                 }
               >
-                <Pill size={9} />
-                View Alternatives
+                <Pill size={14} />
+                Alternatives
               </button>
-              <button className="btn-outline-blue" style={{ height: 30, padding: '0 7px', fontSize: 10, marginLeft: 'auto', flexShrink: 0 }} onClick={() => {
-                  showToast('Printing is done from the Prescriptions screen.', 'info');
-                  setActiveScreen('prescriptions');
-                }}>
-                Print Prescription
+              <button className="btn-outline-blue" style={{ height: 36, padding: '0 14px', fontSize: 13, marginLeft: 'auto', flexShrink: 0 }} onClick={() => setActiveScreen('prescriptions')} title="Print from the Prescriptions screen">
+                Print
               </button>
-              <button className="btn-primary" style={{ height: 30, padding: '0 8px', fontSize: 10, flexShrink: 0 }} onClick={() => showToast('Nothing was sent: this list is not linked to the pharmacy yet. Order medicines from the Patients screen or the Pharmacy agent.', 'warning')}>
-                Send to Pharmacy
+              <button
+                className="btn-primary"
+                style={{ height: 36, padding: '0 16px', fontSize: 13, gap: 7, flexShrink: 0 }}
+                disabled={rxSaving || !prescriptions.length}
+                onClick={() => void saveAndSendRx()}
+              >
+                <Send size={15} />
+                {rxSaving ? 'Saving…' : 'Save & send to pharmacy'}
               </button>
             </div>
           </div>

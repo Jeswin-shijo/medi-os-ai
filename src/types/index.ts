@@ -1,6 +1,7 @@
 export type ScreenId =
   | 'dashboard'
   | 'agent-swarm'
+  | 'ambulance'
   | 'patients'
   | 'appointments'
   | 'queue'
@@ -828,6 +829,8 @@ export interface AgentScript {
   /** Inbound agent: values for its variables (no call supplies them). */
   defaults?: Record<string, string>;
   welcome: string;
+  /** The welcome line in spoken Tamil, for an agent set to Tamil. */
+  welcomeTa?: string;
   instructions: string;
   outcomes: { label: string; outcome: string }[];
   dataFields: { name: string; description: string }[];
@@ -3750,4 +3753,112 @@ export interface SupportContactInput {
   updatesToIndex?: number;
   consent?: { messages: boolean; calls: boolean };
   via?: 'desk' | 'ward';
+}
+
+/** A colleague who can be messaged (GET /messages/staff/people). */
+export interface StaffPerson {
+  id: string;
+  name: string;
+  role: string;
+  department: string;
+  avatar?: string;
+}
+
+/** A staff conversation: one-to-one, or a group with a title. */
+export interface StaffConversation {
+  id: string;
+  isGroup: boolean;
+  title: string;
+  members: { id: string; name: string; role: string; department: string }[];
+  lastText: string;
+  lastSenderName: string;
+  lastAt: string | null;
+  unread: number;
+}
+
+export interface StaffChatMessage {
+  id: string;
+  senderId: string;
+  senderName: string;
+  senderRole: string;
+  text: string;
+  /** The patient the message is about, if one was tagged. */
+  uhid?: string;
+  patientName?: string;
+  at: string;
+}
+
+export type AmbulanceStatus = 'dispatched' | 'to-scene' | 'at-scene' | 'to-hospital' | 'arrived' | 'cancelled';
+export type AmbulancePriority = 'critical' | 'urgent' | 'normal';
+export interface GeoFix {
+  lat: number;
+  lng: number;
+  accuracy?: number;
+  speedKmh?: number;
+  heading?: number;
+  at: string;
+}
+
+/** One ambulance run, tracked by the driver's phone (GET /ambulance/trips). */
+export interface AmbulanceTrip {
+  id: string;
+  code: string;
+  vehicle: string;
+  driverName: string;
+  driverPhone: string;
+  patientName: string;
+  callerPhone: string;
+  complaint: string;
+  ageSex: string;
+  priority: AmbulancePriority;
+  pickupAddress: string;
+  pickup: { lat: number; lng: number } | null;
+  status: AmbulanceStatus;
+  events: { status: AmbulanceStatus; at: string; by: string }[];
+  last: GeoFix | null;
+  distanceKm: number | null;
+  etaMinutes: number | null;
+  erExpectedId: string | null;
+  linkExpiresAt: string;
+  createdAt: string;
+  createdByName: string;
+  /** The alert phase: a new run, patient on the way in, 5 min out, 1 min out, arrived. Alerts fire once per phase. */
+  phase: 'dispatch' | 'incoming' | 'eta5' | 'eta1' | 'arrived';
+  /** The doctor who took the case (first "I'm on it"); later alerts go to them alone. */
+  assignedTo: { userId: string; name: string; role: string; at: string } | null;
+  /** 'dispatch' (sent by the hospital) or 'driver' (started by the driver from the driver app). */
+  source: 'dispatch' | 'driver';
+  /** A readable place name for the pick-up point. */
+  pickupLabel: string;
+  /** When the patient was picked up (the run turned for the hospital). */
+  pickedUpAt: string | null;
+  /** Who said they are on it, per phase. */
+  acks: { userId: string; name: string; role: string; phase: string; at: string }[];
+  /** WhatsApp alerts sent for this run. */
+  notifications?: { to: string; phase: string; status: 'sent' | 'simulated' | 'failed' | 'off'; error?: string; at: string }[];
+  track?: { lat: number; lng: number; at: string }[];
+}
+
+export interface AmbulanceBase {
+  lat: number | null;
+  lng: number | null;
+  label: string;
+  /** Mobiles that get WhatsApp emergency alerts. */
+  alertNumbers?: string[];
+  /** meta (real WhatsApp), simulated (development) or none. */
+  whatsappProvider?: string;
+}
+
+export interface AmbulanceDispatchInput {
+  vehicle: string;
+  driverName: string;
+  driverPhone?: string;
+  patientName?: string;
+  callerPhone?: string;
+  complaint: string;
+  ageSex?: string;
+  priority: AmbulancePriority;
+  pickupAddress?: string;
+  pickupLat?: number;
+  pickupLng?: number;
 }

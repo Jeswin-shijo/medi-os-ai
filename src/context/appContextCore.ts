@@ -23,7 +23,13 @@ export interface AppContextType {
   /** Applies a Settings "Session Timeout" value (e.g. "30 minutes") to the inactivity sign-out. */
   setSessionTimeout: (label: string) => void;
   activeScreen: ScreenId;
-  setActiveScreen: (screen: ScreenId) => void;
+  /**
+   * Opens a screen. Moving between a patient's screens (Consultation → Lab Reports) remembers where the trip began,
+   * so the page can offer "Back to Consultation"; `fromNav` (the sidebar) starts afresh.
+   */
+  setActiveScreen: (screen: ScreenId, opts?: { fromNav?: boolean }) => void;
+  /** The patient screen a trip through the patient's tabs began on; null when there is none. */
+  patientOrigin: ScreenId | null;
   /** All patients, most recently updated first. */
   patients: Patient[];
   /** Reloads `patients` (and the active patient's copy) from the API. */

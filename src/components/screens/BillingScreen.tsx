@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useApp } from '../../context/appContextCore';
-import { PatientBanner, BannerTab } from '../layout/PatientBanner';
+import { PatientBanner } from '../layout/PatientBanner';
 import { ScreenHeader } from '../common/ScreenHeader';
 import { AiSparkle } from '../common/icons';
 import { mockAIBillingSuggestions } from '../../mock/billingData';
@@ -10,6 +10,11 @@ import { useLoader } from '../../hooks/useLoader';
 import { usePatientChart } from '../../hooks/usePatientChart';
 import { canReadRevenue } from '../../utils/revenue';
 import { PatientRevenueBills } from '../revenue/PatientRevenueBills';
+import { RevenueBills } from '../revenue/RevenueBills';
+import { RevenuePayments } from '../revenue/RevenuePayments';
+import { RevenueEstimates } from '../revenue/RevenueEstimates';
+import { useRevenue } from '../../hooks/useRevenue';
+import type { RevenueCardKey } from '../../types';
 import {
   Search,
   Printer,
@@ -28,15 +33,15 @@ import {
   Mail,
   MessageCircle,
   Smartphone,
-  ReceiptIndianRupee,
-  FilePlus,
-  CreditCard,
-  SquareArrowUp,
+  UserRound,
+  Files,
+  Wallet,
+  Calculator,
+  IndianRupee,
   FileClock,
-  Receipt,
-  RotateCcw,
-  SquareUserRound,
-  FlaskConical
+  BadgeIndianRupee,
+  HandCoins,
+  RotateCcw
 } from 'lucide-react';
 import { ws3 } from '../../utils/layout';
 
@@ -44,17 +49,6 @@ type BillFilter = 'All Bills' | 'Unpaid' | 'Partially Paid' | 'Paid';
 type AiTab = 'Suggestions' | 'Coding' | 'Insurance' | 'Patient Insights';
 type Dot = 'check-green' | 'check-red' | 'ring-gray' | 'ring-orange' | 'ring-red';
 
-const BILLING_TABS: BannerTab[] = [
-  { id: 'billing', label: 'Billing Overview', icon: ReceiptIndianRupee },
-  { id: 'create-bill', label: 'Create Bill', icon: FilePlus },
-  { id: 'payments', label: 'Payments', icon: CreditCard },
-  { id: 'insurance', label: 'Insurance', icon: SquareArrowUp },
-  { id: 'estimates', label: 'Estimates', icon: FileClock },
-  { id: 'receipts', label: 'Receipts', icon: Receipt },
-  { id: 'refunds', label: 'Refunds', icon: RotateCcw },
-  { id: 'patient-ledger', label: 'Patient Ledger', icon: SquareUserRound },
-  { id: 'reports', label: 'Reports', icon: FlaskConical }
-];
 
 /** List caption and status marker for a bill. */
 const billMeta = (b: BillInvoice): { label: string; dot: Dot } => ({
@@ -140,7 +134,100 @@ export const BillingScreen: React.FC = () => {
   return <BillingDesk />;
 };
 
+type DeskTab = 'patient' | 'bills' | 'payments' | 'estimates';
+
+/** The day at a glance; each card opens the list that acts on it. */
+const DESK_CARDS: { key: RevenueCardKey; label: string; icon: typeof IndianRupee; tint: string; tab: DeskTab }[] = [
+  { key: 'collectedToday', label: 'Collected today', icon: IndianRupee, tint: 'green', tab: 'payments' },
+  { key: 'openBills', label: 'Open bills', icon: Files, tint: 'blue', tab: 'bills' },
+  { key: 'depositsDue', label: 'Deposits due', icon: Wallet, tint: 'orange', tab: 'bills' },
+  { key: 'finalWaiting', label: 'Final bills waiting', icon: FileClock, tint: 'purple', tab: 'bills' },
+  { key: 'refundsDue', label: 'Refunds due', icon: RotateCcw, tint: 'red', tab: 'bills' }
+];
+
+const MODE_LABEL: Record<string, string> = { cash: 'Cash', upi: 'UPI', card: 'Card', kiosk: 'Kiosk' };
+
+/**
+ * The front desk's billing: the day's money on top, then four working lists. "This patient" is the open patient's
+ * running bill (take payment, add charge, final bill); the others are the hospital-wide lists from the Revenue Agent.
+ */
 const BillingDesk: React.FC = () => {
+  const { activePatient } = useApp();
+  const revenue = useRevenue();
+  const [tab, setTab] = useState<DeskTab>(activePatient ? 'patient' : 'bills');
+  const needs = revenue.overview?.needsAction.length ?? 0;
+  const byMode = revenue.overview?.byMode;
+
+  const tabs: { id: DeskTab; label: string; icon: typeof IndianRupee; count?: number }[] = [
+    { id: 'patient', label: activePatient ? `This patient · ${activePatient.name}` : 'This patient', icon: UserRound },
+    { id: 'bills', label: 'All bills', icon: Files, count: needs || undefined },
+    { id: 'payments', label: "Today's payments", icon: HandCoins },
+    { id: 'estimates', label: 'Estimates', icon: Calculator }
+  ];
+
+  return (
+    <div className="page-scroll-body">
+      <ScreenHeader title="Billing" subtitle="Running bills, payments, deposits and estimates for the day" />
+
+      {/* The day's money */}
+      <div className="bill-kpis">
+        {DESK_CARDS.map((c) => {
+          const card = revenue.overview?.cards[c.key];
+          const Icon = c.icon;
+          return (
+            <button key={c.key} className={`bill-kpi tint-${c.tint}`} onClick={() => setTab(c.tab)} title={card?.note}>
+              <span className="bill-kpi-icon">
+                <Icon size={22} />
+              </span>
+              <span className="bill-kpi-text">
+                <span className="bill-kpi-label">{c.label}</span>
+                <span className="bill-kpi-value">{card ? (card.display ?? card.value) : '–'}</span>
+                <span className="bill-kpi-note">{card?.note ?? (revenue.error ? 'Not loaded' : 'Loading…')}</span>
+              </span>
+            </button>
+          );
+        })}
+      </div>
+      {byMode && (
+        <div className="bill-modes" aria-label="Collected today by payment mode">
+          <BadgeIndianRupee size={16} />
+          {Object.entries(byMode).map(([mode, amount]) => (
+            <span key={mode} className="bill-mode">
+              {MODE_LABEL[mode] ?? mode} <b>₹{inr(amount)}</b>
+            </span>
+          ))}
+        </div>
+      )}
+
+      <div className="bill-tabs" role="tablist" aria-label="Billing lists">
+        {tabs.map((t) => {
+          const Icon = t.icon;
+          return (
+            <button key={t.id} role="tab" aria-selected={tab === t.id} className={`bill-tab${tab === t.id ? ' active' : ''}`} onClick={() => setTab(t.id)}>
+              <Icon size={17} />
+              <span>{t.label}</span>
+              {t.count ? <span className="bill-tab-count">{t.count}</span> : null}
+            </button>
+          );
+        })}
+      </div>
+
+      {tab === 'patient' &&
+        (activePatient ? (
+          <PatientBilling />
+        ) : (
+          <div className="medios-card">
+            <p className="data-empty">Search a patient in the header to see their running bill, or open All bills.</p>
+          </div>
+        ))}
+      {tab === 'bills' && <RevenueBills version={revenue.version} onChanged={revenue.reload} />}
+      {tab === 'payments' && <RevenuePayments version={revenue.version} onChanged={revenue.reload} />}
+      {tab === 'estimates' && <RevenueEstimates version={revenue.version} onChanged={revenue.reload} />}
+    </div>
+  );
+};
+
+const PatientBilling: React.FC = () => {
   const { showToast, activePatient, setActiveScreen } = useApp();
   const uhid = activePatient?.uhid;
   const [loaded, setLoaded] = useState<{ uhid: string; bills: BillInvoice[] } | null>(null);
@@ -150,7 +237,6 @@ const BillingDesk: React.FC = () => {
   const [selectedBillId, setSelectedBillId] = useState('');
   const [billFilter, setBillFilter] = useState<BillFilter>('All Bills');
   const [searchBill, setSearchBill] = useState('');
-  const [bannerTab, setBannerTab] = useState('billing');
   const [aiTab, setAiTab] = useState<AiTab>('Suggestions');
   const [openMenu, setOpenMenu] = useState<'send' | 'more' | null>(null);
 
@@ -169,15 +255,6 @@ const BillingDesk: React.FC = () => {
       b.items.some((i) => i.service.toLowerCase().includes(q));
     return matchesSearch && (billFilter === 'All Bills' || b.status === billFilter);
   });
-
-  const newBill = () => showToast('Invoice creation is not built yet', 'info');
-
-  const handleBannerTab = (id: string) => {
-    setBannerTab(id);
-    const tab = BILLING_TABS.find((t) => t.id === id);
-    if (id === 'create-bill') newBill();
-    else if (tab && id !== 'billing') showToast(`${tab.label} view opened`, 'info');
-  };
 
   // Assistant tabs, built from this patient's records (no AI model is connected yet).
   const latestDiagnoses = chart?.visits[0]?.icd10 ?? [];
@@ -218,9 +295,8 @@ const BillingDesk: React.FC = () => {
 
   if (!currentBill) {
     return (
-      <div className="page-scroll-body">
-        <ScreenHeader title="Billing" subtitle="Create, manage and track patient billing, payments and invoices" />
-        <PatientBanner tabs={BILLING_TABS} activeTab={bannerTab} onTabChange={handleBannerTab} />
+      <div className="bill-panel">
+        <PatientBanner showSubtabs={false} />
         <PatientRevenueBills uhid={uhid} />
         {uhid && (
           <div className="medios-card">
@@ -238,9 +314,7 @@ const BillingDesk: React.FC = () => {
   const statusTone = paid ? 'var(--green-dark)' : partial ? 'var(--orange-dark)' : 'var(--red-dark)';
 
   return (
-    <div className="page-scroll-body">
-      <ScreenHeader title="Billing" subtitle="Create, manage and track patient billing, payments and invoices" />
-
+    <div className="bill-panel">
       <PatientBanner
         metrics={[
           { label: 'Last Visit', value: activePatient?.lastVisit || '—' },
@@ -254,9 +328,7 @@ const BillingDesk: React.FC = () => {
             <span>Patient Summary</span>
           </button>
         }
-        tabs={BILLING_TABS}
-        activeTab={bannerTab}
-        onTabChange={handleBannerTab}
+        showSubtabs={false}
       />
 
       <PatientRevenueBills uhid={uhid} />

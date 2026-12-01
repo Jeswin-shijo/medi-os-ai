@@ -938,6 +938,14 @@ const ScriptsPanel: React.FC<{ config: CallAgentConfig | null }> = ({ config }) 
               </div>
               <pre style={pre}>{s.welcome}</pre>
             </div>
+            {s.welcomeTa && (
+              <div>
+                <div style={{ ...sectionTitle, display: 'flex', justifyContent: 'space-between' }}>
+                  Welcome line, Tamil (use this when Language is Tamil) <CopyButton text={s.welcomeTa} label={`${s.title} Tamil welcome line`} />
+                </div>
+                <pre style={{ ...pre, whiteSpace: 'pre-wrap' }}>{s.welcomeTa}</pre>
+              </div>
+            )}
             <div>
               <div style={{ ...sectionTitle, display: 'flex', justifyContent: 'space-between' }}>
                 Instructions <CopyButton text={s.instructions} label={`${s.title} instructions`} />

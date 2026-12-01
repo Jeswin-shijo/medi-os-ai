@@ -31,6 +31,11 @@ import { ClinicalGuidelinesScreen } from './components/screens/ClinicalGuideline
 import { VoiceToNotesScreen } from './components/screens/VoiceToNotesScreen';
 import { TasksAlertsScreen } from './components/screens/TasksAlertsScreen';
 import { MessagesScreen } from './components/screens/MessagesScreen';
+import { AmbulanceScreen } from './components/screens/AmbulanceScreen';
+import { DriverScreen } from './components/ambulance/DriverScreen';
+import { EmergencyAlerts } from './components/ambulance/EmergencyAlerts';
+import { DriverHome } from './components/ambulance/DriverHome';
+import { DoctorQueueBar } from './components/queue/DoctorQueueBar';
 import { SettingsScreen } from './components/screens/SettingsScreen';
 import { CoordinatorScreen } from './components/screens/CoordinatorScreen';
 import { AgentSwarmScreen } from './components/screens/AgentSwarmScreen';
@@ -98,8 +103,11 @@ const MainLayout: React.FC = () => {
     }
     switch (activeScreen) {
       case 'dashboard':
-        // A nurse's home is the nurse dashboard.
-        return isNurse ? <NurseDashboardScreen /> : <DashboardScreen />;
+        // Each role's home is where its day happens: a nurse's the nurse dashboard, a pharmacist's the pharmacy, lab staff's the lab.
+        if (isNurse) return <NurseDashboardScreen />;
+        if (user?.role === 'pharmacist') return <PharmacyAgentScreen />;
+        if (user?.role === 'lab') return <LabAgentScreen />;
+        return <DashboardScreen />;
       case 'patients':
         return <PatientsScreen />;
       case 'appointments':
@@ -160,6 +168,8 @@ const MainLayout: React.FC = () => {
         return <VoiceToNotesScreen />;
       case 'tasks-alerts':
         return <TasksAlertsScreen />;
+      case 'ambulance':
+        return <AmbulanceScreen />;
       case 'messages':
         return <MessagesScreen />;
       case 'settings':
@@ -179,6 +189,10 @@ const MainLayout: React.FC = () => {
       <div className="app-main">
         {/* Top Header with ⌘K Search, Notifications & Doctor Profile */}
         <Header onOpenNav={() => setNavOpen(true)} />
+        {/* The doctor's own token line, on every page */}
+        <DoctorQueueBar />
+        {/* Ambulance emergencies, on every page */}
+        <EmergencyAlerts />
 
         {/* Scrollable Viewport for Active Screen */}
         <main
@@ -204,7 +218,7 @@ const MainLayout: React.FC = () => {
 
 /** Sign-in gate: the workstation only renders for a verified session. */
 const SessionGate: React.FC = () => {
-  const { authStatus } = useApp();
+  const { authStatus, user } = useApp();
 
   if (authStatus === 'checking') {
     return <div className="session-checking" role="status">Restoring your session…</div>;
@@ -217,10 +231,32 @@ const SessionGate: React.FC = () => {
       </>
     );
   }
+  // Ambulance drivers get the driver app only.
+  if (user?.role === 'driver') {
+    return (
+      <>
+        <DriverHome />
+        <ToastContainer />
+      </>
+    );
+  }
   return <MainLayout />;
 };
 
+/** An ambulance driver's link (?driver=…&t=…) opens their page without signing in. */
+const driverParams = (() => {
+  try {
+    const q = new URLSearchParams(window.location.search);
+    const id = q.get('driver');
+    const t = q.get('t');
+    return id && t ? { id, t } : null;
+  } catch {
+    return null;
+  }
+})();
+
 export default function App() {
+  if (driverParams) return <DriverScreen tripId={driverParams.id} token={driverParams.t} />;
   return (
     <AppProvider>
       <SessionGate />

@@ -6,7 +6,8 @@ export const AutoTextarea: React.FC<{
   onChange: (value: string) => void;
   label: string;
   style?: React.CSSProperties;
-}> = ({ value, onChange, label, style }) => {
+  placeholder?: string;
+}> = ({ value, onChange, label, style, placeholder }) => {
   const ref = useRef<HTMLTextAreaElement>(null);
 
   useLayoutEffect(() => {
@@ -27,6 +28,7 @@ export const AutoTextarea: React.FC<{
       ref={ref}
       rows={1}
       aria-label={label}
+      placeholder={placeholder}
       value={value}
       onChange={(e) => onChange(e.target.value)}
       style={{

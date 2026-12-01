@@ -22,6 +22,9 @@ export interface BannerTab {
   screen?: ScreenId;
 }
 
+/** The clinical tabs shown in the bar; the rest sit under "More" so the bar reads at a glance. */
+export const PRIMARY_CLINICAL_TABS = ['consultation', 'timeline', 'lab-reports', 'prescriptions', 'vitals'];
+
 /** Cross-module clinical tabs (Consultation design). Screens pass their own set when the design differs. */
 export const CLINICAL_TABS: BannerTab[] = [
   { id: 'consultation', label: 'Consultation', icon: SquareUserRound, screen: 'consultation' },

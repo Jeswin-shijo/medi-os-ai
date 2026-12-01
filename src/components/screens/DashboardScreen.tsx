@@ -27,6 +27,10 @@ import {
   UserRoundPlus,
   CalendarDays,
   Folder,
+  Ticket,
+  BedDouble,
+  PhoneCall,
+  IndianRupee,
   type LucideIcon
 } from 'lucide-react';
 
@@ -144,6 +148,18 @@ const QUICK_ACTIONS: { label: string; icon: LucideIcon; screen: ScreenId }[] = [
   { label: 'Create Invoice', icon: ReceiptText, screen: 'billing' }
 ];
 
+/** The front desk's day: register, book, check in, admit, take payment, call. */
+const DESK_ACTIONS: { label: string; icon: LucideIcon; screen: ScreenId }[] = [
+  { label: 'Register\nPatient', icon: UserRoundPlus, screen: 'patients' },
+  { label: 'Book\nAppointment', icon: CalendarDays, screen: 'appointments' },
+  { label: 'Check in /\nToken', icon: Ticket, screen: 'queue' },
+  { label: 'Admit to\nBed', icon: BedDouble, screen: 'beds' },
+  { label: 'Take\nPayment', icon: IndianRupee, screen: 'billing' },
+  { label: 'Follow-ups', icon: Clock, screen: 'follow-ups' },
+  { label: 'AI Call\nAgent', icon: PhoneCall, screen: 'call-agent' },
+  { label: 'Lab\nReports', icon: FlaskConical, screen: 'lab-reports' }
+];
+
 // Layout: the design fits the whole dashboard in one 1536x1024 viewport. Narrower
 // windows fall back to fewer columns (scoped here so shared CSS stays untouched).
 const LAYOUT_CSS = `
@@ -243,7 +259,10 @@ export const DashboardScreen: React.FC = () => {
 
   // The API sends billing: null to everyone but admin and front desk; the card (and Create Invoice) are theirs alone.
   const deskBilling = canReadRevenue(user?.role ?? '') && (stats === null || stats.billing !== null);
-  const kpis = buildKpis(stats, deskBilling);
+  // The front desk does not consult: no consultation tile, no clinical assistant, and its own quick actions on top.
+  const isDesk = user?.role === 'staff';
+  const kpis = buildKpis(stats, deskBilling).filter((k) => !isDesk || k.label !== 'Consultations');
+  const quickActions = isDesk ? DESK_ACTIONS : QUICK_ACTIONS.filter((act) => act.screen !== 'billing' || canReadRevenue(user?.role ?? ''));
   const schedule = (stats?.schedule ?? []).map((a) => ({ ...a, ...SCHEDULE_PILL[a.status] }));
   const completedCount = schedule.filter((a) => a.status === 'Completed').length;
   const filteredSchedule = schedule.filter((item) => {
@@ -284,6 +303,42 @@ export const DashboardScreen: React.FC = () => {
   }));
   const maxBar = Math.max(1, ...consultTypes.map((b) => b.count));
 
+  const quickActionsCard = (
+    <div className="medios-card" style={{ padding: '9px 10px 11px 10px', flexShrink: 0 }}>
+      <h3 className="card-title" style={{ padding: '0 4px', marginBottom: 8 }}>Quick Actions</h3>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 8 }}>
+        {quickActions.map((act) => {
+          const Icon = act.icon;
+          const label = act.label.replace('\n', ' ');
+          return (
+            <button
+              key={act.label}
+              onClick={() => setActiveScreen(act.screen)}
+              title={label}
+              style={{
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                justifyContent: 'flex-start',
+                padding: isDesk ? '12px 2px 10px' : '9px 2px 8px',
+                borderRadius: 8,
+                backgroundColor: 'var(--bg-card)',
+                border: '1px solid var(--border-color)',
+                gap: 5,
+                textAlign: 'center'
+              }}
+              onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = 'var(--blue-light)')}
+              onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = 'var(--bg-card)')}
+            >
+              <Icon size={isDesk ? 24 : 22} color="var(--blue-text)" strokeWidth={1.9} />
+              <span style={{ fontSize: isDesk ? 12 : 10.5, color: 'var(--text-primary)', lineHeight: 1.25, whiteSpace: 'pre-line', letterSpacing: '-0.1px' }}>{act.label}</span>
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+
   const openPatient = (uhid: string) => {
     const patient = patients.find((p) => p.uhid === uhid);
     if (patient) navigateToPatientScreen('consultation', patient);
@@ -300,7 +355,7 @@ export const DashboardScreen: React.FC = () => {
           <div style={{ fontSize: 16, fontWeight: 500, color: 'var(--text-primary)', marginTop: 3, lineHeight: 1.3 }}>
             Welcome back, {user?.name ?? 'Doctor'} 👋
           </div>
-          <p style={{ marginTop: 0 }}>Here's your hospital overview for today.</p>
+          <p style={{ marginTop: 0 }}>{isDesk ? "Here's the front desk for today." : "Here's your hospital overview for today."}</p>
         </div>
         <div className="dash-date">
           <div style={{ fontWeight: 500, color: 'var(--text-primary)' }}>
@@ -432,7 +487,9 @@ export const DashboardScreen: React.FC = () => {
 
         {/* Right column */}
         <div className="dash-right">
+          {isDesk && quickActionsCard}
           {/* AI Clinical Assistant */}
+          {!isDesk && (
           <div className="ai-assistant-card" style={{ gap: 0, padding: '14px 12px 14px 13px', flexShrink: 0 }}>
             <div className="ai-header-bar">
               <div className="ai-title-row" style={{ fontSize: 14.5 }}>
@@ -457,6 +514,7 @@ export const DashboardScreen: React.FC = () => {
               />
             </div>
           </div>
+          )}
 
           {/* Tasks & Alerts */}
           <div className="medios-card" style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', padding: '14px 12px 5px 13px' }}>
@@ -502,8 +560,10 @@ export const DashboardScreen: React.FC = () => {
                       style={{
                         display: 'flex',
                         alignItems: 'center',
-                        gap: 26,
+                        gap: 14,
                         minHeight: 46,
+                        flexShrink: 0,
+                        cursor: 'pointer',
                         padding: '5px 2px 5px 14px',
                         borderTop: i === 0 ? 'none' : '1px solid var(--border-subtle)'
                       }}
@@ -512,7 +572,7 @@ export const DashboardScreen: React.FC = () => {
                         <Icon size={19} />
                       </div>
                       <div style={{ flex: 1, minWidth: 0, lineHeight: 1.35 }}>
-                        <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-primary)' }}>{a.title}</div>
+                        <div title={a.title} style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-primary)', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>{a.title}</div>
                         <div style={{ fontSize: 12, color: 'var(--text-secondary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{a.sub}</div>
                       </div>
                       <span style={{ fontSize: 'var(--fs-sm)', color: a.timeColor ?? 'var(--text-primary)', flexShrink: 0 }}>{a.time}</span>
@@ -523,45 +583,7 @@ export const DashboardScreen: React.FC = () => {
             </div>
           </div>
 
-          {/* Quick Actions */}
-          <div className="medios-card" style={{ padding: '9px 10px 11px 10px', flexShrink: 0 }}>
-            <h3 className="card-title" style={{ padding: '0 4px', marginBottom: 8 }}>Quick Actions</h3>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 8 }}>
-              {QUICK_ACTIONS.filter((act) => act.screen !== 'billing' || canReadRevenue(user?.role ?? '')).map((act) => {
-                const Icon = act.icon;
-                const label = act.label.replace('\n', ' ');
-                return (
-                  <button
-                    key={act.label}
-                    onClick={() => {
-                      setActiveScreen(act.screen);
-                      showToast(`Navigated to ${label}`);
-                    }}
-                    title={label}
-                    style={{
-                      display: 'flex',
-                      flexDirection: 'column',
-                      alignItems: 'center',
-                      justifyContent: 'flex-start',
-                      padding: '9px 2px 8px',
-                      borderRadius: 8,
-                      backgroundColor: 'var(--bg-card)',
-                      border: '1px solid var(--border-color)',
-                      gap: 5,
-                      textAlign: 'center'
-                    }}
-                    onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = 'var(--blue-light)')}
-                    onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = 'var(--bg-card)')}
-                  >
-                    <Icon size={22} color="var(--blue-text)" strokeWidth={1.9} />
-                    <span style={{ fontSize: 10.5, color: 'var(--text-primary)', lineHeight: 1.25, whiteSpace: 'pre-line', letterSpacing: '-0.1px' }}>
-                      {act.label}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
+          {!isDesk && quickActionsCard}
         </div>
 
         {/* Patient Flow */}

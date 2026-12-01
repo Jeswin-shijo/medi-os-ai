@@ -3,65 +3,20 @@ import { useApp } from '../../context/appContextCore';
 import { Patient, SoapNote } from '../../types';
 import { consultationService } from '../../services';
 import { errorMessage } from '../../services/api';
-import { usePatientChart, labHighlightsOf } from '../../hooks/usePatientChart';
+import { usePatientChart } from '../../hooks/usePatientChart';
 import { displayDate, displayTime } from '../../utils/clinicDate';
-import { PatientBanner, type BannerTab } from '../layout/PatientBanner';
+import { PatientBanner } from '../layout/PatientBanner';
+import { CLINICAL_TABS } from '../layout/patientTabs';
 import { ScreenHeader } from '../common/ScreenHeader';
 import { AiSparkle } from '../common/icons';
 import { AiAskPanel } from '../common/AiAskPanel';
 import { AutoTextarea } from '../common/AutoTextarea';
-import { StudyThumb } from '../common/StudyThumb';
-import {
-  Activity,
-  Bold,
-  CalendarClock,
-  ChevronDown,
-  CircleCheck,
-  Clock3,
-  Cross,
-  FileSignature,
-  FileText,
-  Files,
-  FlaskConical,
-  History,
-  ImagePlay,
-  Italic,
-  Link2,
-  List,
-  ListOrdered,
-  ListTodo,
-  Pill,
-  Plus,
-  Search,
-  Sparkles,
-  Table2,
-  TriangleAlert,
-  CircleCheckBig,
-  Unlink,
-  Waves,
-  ClipboardPlus,
-  ClipboardList
-} from 'lucide-react';
-import { cols, ws3 } from '../../utils/layout';
+import { Activity, List, ListOrdered, ListTodo, Mic, Plus, Search, Sparkles, Save, CheckCheck } from 'lucide-react';
+import { ws3 } from '../../utils/layout';
 
-type NoteType = 'SOAP' | 'Structured Form' | 'Free Text';
+type NoteType = 'SOAP' | 'Free Text';
 type SoapKey = 'subjective' | 'objective' | 'assessment' | 'plan';
 const NOTE_PROMPTS = ['What is missing from this note?', 'Summarise the previous visits', 'Explain the latest lab results', 'Suggest a follow-up plan'];
-
-/** Tab strip exactly as in the EMR design. */
-const EMR_TABS: BannerTab[] = [
-  { id: 'emr', label: 'Clinical Notes', icon: FileText, screen: 'emr' },
-  { id: 'timeline', label: 'History Timeline', icon: History, screen: 'timeline' },
-  { id: 'vitals', label: 'Vitals', icon: Activity, screen: 'vitals' },
-  { id: 'lab-reports', label: 'Lab Reports', icon: FlaskConical, screen: 'lab-reports' },
-  { id: 'imaging', label: 'Imaging', icon: ImagePlay, screen: 'imaging' },
-  { id: 'medications', label: 'Medications', icon: Pill, screen: 'medications' },
-  { id: 'prescriptions', label: 'Prescriptions', icon: FileSignature, screen: 'prescriptions' },
-  { id: 'documents', label: 'Documents', icon: Files, screen: 'documents' },
-  { id: 'care-plan', label: 'Care Plan', icon: CircleCheck },
-  { id: 'allergies', label: 'Allergies', icon: TriangleAlert },
-  { id: 'follow-ups', label: 'Follow-ups', icon: CalendarClock, screen: 'follow-ups' }
-];
 
 const card: React.CSSProperties = {
   background: 'var(--bg-card)',
@@ -72,35 +27,13 @@ const card: React.CSSProperties = {
   flexDirection: 'column',
   minWidth: 0
 };
-const softBlueBtn: React.CSSProperties = {
-  display: 'inline-flex',
-  alignItems: 'center',
-  justifyContent: 'center',
-  gap: 5,
-  height: 21,
-  padding: '0 8px',
-  borderRadius: 5,
-  border: '1px solid var(--blue-border)',
-  background: 'var(--blue-light)',
-  color: 'var(--blue-text)',
-  fontSize: 10,
-  fontWeight: 400,
-  whiteSpace: 'nowrap',
-  flexShrink: 0
-};
-const miniTitle: React.CSSProperties = { display: 'flex', alignItems: 'center', gap: 7, fontSize: 11.5, fontWeight: 600, color: 'var(--text-primary)', whiteSpace: 'nowrap' };
-const viewAll: React.CSSProperties = { fontSize: 11, color: 'var(--blue-text)' };
-const fieldLabel: React.CSSProperties = { display: 'block', fontSize: 10.5, lineHeight: '14px', color: 'var(--text-primary)', marginBottom: 2 };
-const fieldBox: React.CSSProperties = { height: 26, fontSize: 10.5, padding: '0 9px', borderRadius: 5 };
 
 const SOAP_META: Record<SoapKey, { letter: string; title: string; hint: string; tileBg: string; tileFg: string }> = {
-  subjective: { letter: 'S', title: 'Subjective', hint: 'Patient’s complaints, history and symptoms', tileBg: 'var(--blue-light)', tileFg: 'var(--blue-text)' },
-  objective: { letter: 'O', title: 'Objective', hint: 'Examination findings, vitals, systemic examination', tileBg: 'var(--green-light)', tileFg: 'var(--green-dark)' },
+  subjective: { letter: 'S', title: 'Subjective', hint: 'Complaints, history and symptoms', tileBg: 'var(--blue-light)', tileFg: 'var(--blue-text)' },
+  objective: { letter: 'O', title: 'Objective', hint: 'Examination findings and vitals', tileBg: 'var(--green-light)', tileFg: 'var(--green-dark)' },
   assessment: { letter: 'A', title: 'Assessment', hint: 'Clinical impression / differential diagnosis', tileBg: 'var(--orange-light)', tileFg: 'var(--orange-dark)' },
   plan: { letter: 'P', title: 'Plan', hint: 'Investigations, treatment, advice, follow-up', tileBg: 'var(--purple-light)', tileFg: 'var(--purple-dark)' }
 };
-
-const NOTE_TEMPLATES = ['General Consultation', 'Follow-up Visit', 'Hypertension Review', 'Diabetes Review'];
 
 const VISITS_SHOWN = 6;
 const CONSULT_TYPES = ['Follow-up', 'New Consultation', 'Review'];
@@ -138,20 +71,21 @@ const composeFreeText = (patient: Patient | null, note: SoapNote) => {
   return [...header, '', ...sections].join('\n').trim();
 };
 
+/**
+ * The patient's clinical notes: the visits on the left, the note being written in the middle (SOAP or free text),
+ * and the AI assistant on the right. Only what saves to the record is on screen.
+ */
 export const ClinicalNotesScreen: React.FC = () => {
   const { activePatient, showToast, setActiveScreen, user } = useApp();
   const uhid = activePatient?.uhid;
   const { chart, patchChart } = usePatientChart(uhid);
-  const [activeTab, setActiveTab] = useState('emr');
   const [selectedVisitId, setSelectedVisitId] = useState('');
   /** A note started with "New Note" and not yet saved. */
   const [newNote, setNewNote] = useState<SoapNote | null>(null);
   const [visitQuery, setVisitQuery] = useState('');
   const [showOlder, setShowOlder] = useState(false);
   const [noteType, setNoteType] = useState<NoteType>('SOAP');
-  const [showTemplates, setShowTemplates] = useState(false);
-  const [isFinal, setIsFinal] = useState(false);
-  const [fillFromVitals, setFillFromVitals] = useState(true);
+  const [saving, setSaving] = useState(false);
   // The AI panel: which section "Add" writes to, and questions asked by buttons outside the panel.
   const [applyTo, setApplyTo] = useState<SoapKey>('plan');
   const [aiRequest, setAiRequest] = useState<{ key: number; question?: string }>({ key: 0 });
@@ -160,7 +94,6 @@ export const ClinicalNotesScreen: React.FC = () => {
     setAiRequest((r) => ({ key: r.key + 1, question }));
   };
   const [consultType, setConsultType] = useState('Follow-up');
-  const [visitType, setVisitType] = useState('OPD');
 
   // Editor state, loaded from the selected visit's note.
   const [soap, setSoap] = useState<Record<SoapKey, string>>({ subjective: '', objective: '', assessment: '', plan: '' });
@@ -175,14 +108,12 @@ export const ClinicalNotesScreen: React.FC = () => {
   const shownVisits = showOlder ? allVisits : allVisits.slice(0, VISITS_SHOWN);
   const q = visitQuery.trim().toLowerCase();
   const visits = q
-    ? shownVisits.filter((v) => `${v.visitDate} ${v.visitType} ${v.doctor} ${v.reason ?? ''}`.toLowerCase().includes(q))
+    ? allVisits.filter((v) => `${v.visitDate} ${v.visitType} ${v.doctor} ${v.reason ?? ''}`.toLowerCase().includes(q))
     : shownVisits;
   const selectedVisit = allVisits.find((v) => visitKey(v) === selectedVisitId) ?? allVisits[0];
   const selectedKey = selectedVisit ? `${uhid}:${visitKey(selectedVisit)}` : '';
   const vitals = activePatient?.vitals;
-  const activeMeds = chart?.medications.filter((m) => m.status === 'Active') ?? [];
-  const recentLabs = labHighlightsOf(chart?.labs ?? [], 3);
-  const recentStudies = chart?.studies.slice(0, 2) ?? [];
+  const olderCount = allVisits.length - VISITS_SHOWN;
 
   // Load the editor whenever a different note is opened.
   useEffect(() => {
@@ -196,7 +127,6 @@ export const ClinicalNotesScreen: React.FC = () => {
     setReason(selectedVisit.reason ?? '');
     setIcdCode(selectedVisit.icd10[0]?.code ?? '');
     setIcdDesc(selectedVisit.icd10[0]?.description ?? '');
-    setIsFinal(selectedVisit.isFinal);
     setConsultType(selectedVisit.visitType || 'Follow-up');
     setFreeTextNote(selectedVisit.freeText || composeFreeText(activePatient, selectedVisit));
     // Keyed on the note's identity, not the object, so a save does not reset edits.
@@ -204,12 +134,6 @@ export const ClinicalNotesScreen: React.FC = () => {
   }, [selectedKey]);
 
   const updateSoap = (key: SoapKey, value: string) => setSoap((prev) => ({ ...prev, [key]: value }));
-
-  const handleTabChange = (id: string) => {
-    setActiveTab(id);
-    const tab = EMR_TABS.find((t) => t.id === id);
-    if (tab && !tab.screen) showToast(`${tab.label}: showing entries from the clinical record`, 'info');
-  };
 
   const startNewNote = () => {
     if (!activePatient) return;
@@ -230,17 +154,17 @@ export const ClinicalNotesScreen: React.FC = () => {
     });
     setSelectedVisitId('new');
     setNoteType('SOAP');
-    showToast('New clinical note started for today', 'info');
   };
 
   const saveNote = async (final: boolean) => {
-    if (!selectedVisit) return;
+    if (!selectedVisit || saving) return;
     const existing = selectedVisit.icd10;
     const icd10 = icdCode.trim()
       ? [{ code: icdCode.trim(), description: icdDesc.trim(), type: existing[0]?.type ?? 'Acute' }, ...existing.slice(1)]
       : existing.slice(1);
     // Only keep free text the doctor actually wrote, not the generated starting text.
     const composed = composeFreeText(activePatient, selectedVisit);
+    setSaving(true);
     try {
       const saved = await consultationService.saveSoapNote({
         ...selectedVisit,
@@ -257,10 +181,11 @@ export const ClinicalNotesScreen: React.FC = () => {
       }));
       if (!selectedVisit.id) setNewNote(null);
       setSelectedVisitId(saved.id ?? '');
-      setIsFinal(saved.isFinal);
-      showToast(final ? 'Final note stored in EMR' : 'Draft note saved');
+      showToast(final ? 'Note finalised and saved to EMR' : 'Draft saved');
     } catch (err) {
       showToast(`Note not saved: ${errorMessage(err)}`, 'error');
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -273,14 +198,14 @@ export const ClinicalNotesScreen: React.FC = () => {
   /** What the AI sees of the note on screen. */
   const notesDraft = () =>
     [
-      `Note type: ${noteType}; consultation: ${consultType}; visit: ${visitType}`,
+      `Note type: ${noteType}; consultation: ${consultType}`,
       `Chief complaint: ${reason || '(empty)'}`,
       ...(['subjective', 'objective', 'assessment', 'plan'] as SoapKey[]).map((k) => `${SOAP_META[k].title}: ${soap[k] || '(empty)'}`),
       `Diagnosis: ${[icdCode, icdDesc].filter(Boolean).join(' ') || '(none)'}`,
       ...(noteType === 'Free Text' ? [`Free text: ${freeTextNote}`] : [])
     ].join('\n');
 
-  /** "Fill from Vitals": the latest recorded vitals as one line in Objective. */
+  /** The latest recorded vitals as one line, for Objective. */
   const vitalsLine = () => {
     if (!vitals) return '';
     const parts = [
@@ -292,460 +217,243 @@ export const ClinicalNotesScreen: React.FC = () => {
     ].filter(Boolean);
     return parts.length ? `Vitals (${vitals.recordedAt}): ${parts.join(', ')}` : '';
   };
+  const addVitals = () => {
+    const line = vitalsLine();
+    if (!line) return showToast('No vitals recorded for this patient.', 'info');
+    if (soap.objective.includes(line)) return showToast('Latest vitals are already in Objective.', 'info');
+    updateSoap('objective', soap.objective.trim() ? `${soap.objective}\n${line}` : line);
+  };
 
   const listPrefix = (kind: 'bullet' | 'number' | 'check') => {
     const lines = soap.subjective.split('\n').map((l) => l.replace(/^(•|\d+\.|☐)\s*/, ''));
     updateSoap('subjective', lines.map((l, i) => `${kind === 'bullet' ? '• ' : kind === 'number' ? `${i + 1}. ` : '☐ '}${l}`).join('\n'));
   };
 
-  const renderSectionAction = (key: SoapKey) => {
-    if (key === 'objective') {
-      return (
-        <label style={{ ...softBlueBtn, cursor: 'pointer', gap: 6 }}>
-          <input
-            type="checkbox"
-            checked={fillFromVitals}
-            onChange={(e) => {
-              setFillFromVitals(e.target.checked);
-              if (!e.target.checked) return;
-              const line = vitalsLine();
-              if (!line) showToast('No vitals recorded for this patient.', 'info');
-              else if (soap.objective.includes(line)) showToast('Latest vitals are already in Objective.', 'info');
-              else {
-                updateSoap('objective', soap.objective.trim() ? `${soap.objective}\n${line}` : line);
-                showToast('Latest vitals added to Objective');
-              }
-            }}
-            style={{ width: 11, height: 11, accentColor: 'var(--blue-primary)' }}
-          />
-          Fill from Vitals
-        </label>
-      );
-    }
+  /** One action per section, each doing something real. */
+  const sectionAction = (key: SoapKey) => {
     const cfg = {
-      subjective: { label: 'Record with Voice', run: () => setActiveScreen('voice-to-notes') },
-      assessment: { label: 'Get AI Suggestions', run: () => askAi('Suggest a possible assessment / differential diagnosis for this note, as short lines.', 'assessment') },
-      plan: { label: 'Use AI Plan', run: () => askAi('Suggest a plan (investigations, treatment, advice, follow-up) for this note, as short lines.', 'plan') }
+      subjective: { label: 'Dictate', icon: Mic, run: () => setActiveScreen('voice-to-notes') },
+      objective: { label: 'Add latest vitals', icon: Activity, run: addVitals },
+      assessment: { label: 'AI suggestions', icon: Sparkles, run: () => askAi('Suggest a possible assessment / differential diagnosis for this note, as short lines.', 'assessment') },
+      plan: { label: 'AI plan', icon: Sparkles, run: () => askAi('Suggest a plan (investigations, treatment, advice, follow-up) for this note, as short lines.', 'plan') }
     }[key];
+    const Icon = cfg.icon;
     return (
-      <button style={softBlueBtn} onClick={cfg.run}>
-        <Sparkles size={10} />
-        {cfg.label}
+      <button className="soap-ai-btn" onClick={cfg.run}>
+        <Icon size={14} />
+        <span>{cfg.label}</span>
       </button>
     );
   };
 
   const renderSoapSection = (key: SoapKey) => {
     const meta = SOAP_META[key];
-    const isSubjective = key === 'subjective';
-    const toolbar = [
-      { icon: Bold, label: 'Bold' },
-      { icon: Italic, label: 'Italic', sep: true },
-      { icon: List, label: 'Bulleted list', onClick: () => listPrefix('bullet') },
-      { icon: ListOrdered, label: 'Numbered list', onClick: () => listPrefix('number') },
-      { icon: ListTodo, label: 'Checklist', onClick: () => listPrefix('check'), sep: true },
-      { icon: Table2, label: 'Insert table' },
-      { icon: Link2, label: 'Insert link' },
-      { icon: Unlink, label: 'Remove link' },
-      { icon: Waves, label: 'Clear formatting' }
-    ];
     return (
-      <div key={key} style={{ display: 'flex', gap: 9 }}>
-        <div
-          style={{
-            width: 40,
-            height: 35,
-            borderRadius: 7,
-            background: meta.tileBg,
-            color: meta.tileFg,
-            fontSize: 21,
-            fontWeight: 700,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            flexShrink: 0,
-            marginTop: 2
-          }}
-        >
-          {meta.letter}
-        </div>
-        <div style={{ flex: 1, minWidth: 0, border: '1px solid var(--border-color)', borderRadius: 'var(--radius-md)', background: 'var(--bg-subtle)', padding: '2px 7px 4px 8px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, minHeight: 20 }}>
-            <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden' }}>
-              <span style={{ fontSize: 10.5, fontWeight: 600 }}>{meta.title}</span>
-              <span style={{ fontSize: 10, color: 'var(--text-secondary)', overflow: 'hidden', textOverflow: 'ellipsis' }}>{meta.hint}</span>
+      <div key={key} className="soap-sec" style={{ borderLeftColor: meta.tileFg }}>
+        <div className="soap-sec-head">
+          <span className="soap-letter" style={{ background: meta.tileBg, color: meta.tileFg }}>{meta.letter}</span>
+          <div className="soap-sec-title">
+            <span>{meta.title}</span>
+            <small>{meta.hint}</small>
+          </div>
+          {key === 'subjective' && (
+            <div className="soap-toolbar" role="toolbar" aria-label="List style">
+              <button title="Bulleted list" aria-label="Bulleted list" onClick={() => listPrefix('bullet')}>
+                <List size={15} />
+              </button>
+              <button title="Numbered list" aria-label="Numbered list" onClick={() => listPrefix('number')}>
+                <ListOrdered size={15} />
+              </button>
+              <button title="Checklist" aria-label="Checklist" onClick={() => listPrefix('check')}>
+                <ListTodo size={15} />
+              </button>
             </div>
-            {renderSectionAction(key)}
-          </div>
-          <div style={{ marginTop: 2, border: '1px solid var(--border-subtle)', borderRadius: 5, background: 'var(--bg-input)', padding: isSubjective ? '0 8px 2px' : '2px 8px' }}>
-            {isSubjective && (
-              <div style={{ display: 'flex', alignItems: 'center', gap: 3, height: 16, marginLeft: -3, borderBottom: '1px solid var(--border-subtle)', marginBottom: 2 }}>
-                {toolbar.map(({ icon: Icon, label, onClick, sep }) => (
-                  <React.Fragment key={label}>
-                    <button
-                      title={label}
-                      aria-label={label}
-                      onClick={onClick ?? (() => showToast(`${label} applied`, 'info'))}
-                      style={{ width: 19, height: 16, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text-primary)' }}
-                    >
-                      <Icon size={11} strokeWidth={2.2} />
-                    </button>
-                    {sep && <span style={{ width: 1, height: 11, background: 'var(--border-color)', margin: '0 3px' }} />}
-                  </React.Fragment>
-                ))}
-              </div>
-            )}
-            <AutoTextarea label={meta.title} value={soap[key]} onChange={(v) => updateSoap(key, v)} style={{ fontSize: 10.5, lineHeight: '13px' }} />
-          </div>
+          )}
+          {sectionAction(key)}
         </div>
+        <AutoTextarea
+          label={meta.title}
+          value={soap[key]}
+          onChange={(v) => updateSoap(key, v)}
+          placeholder={`Write the ${meta.title.toLowerCase()} here…`}
+          style={{ fontSize: 14, lineHeight: 1.6, minHeight: 64, padding: '10px 12px', borderRadius: 8, background: 'var(--bg-input)', border: '1px solid var(--border-subtle)' }}
+        />
       </div>
     );
   };
 
-  const show = (n?: number) => (n === undefined || n === null ? '—' : n);
-  const vitalCells = [
-    { label: 'BP', value: vitals ? `${vitals.bpSystolic}/${vitals.bpDiastolic}` : '—', unit: 'mmHg', alert: !!vitals && (vitals.bpSystolic >= 140 || vitals.bpDiastolic >= 90) },
-    { label: 'HR', value: show(vitals?.heartRate), unit: 'bpm' },
-    { label: 'Temp', value: show(vitals?.temperature), unit: '°F' },
-    { label: 'SpO₂', value: show(vitals?.spo2), unit: '%' },
-    { label: 'Weight', value: show(vitals?.weightKg), unit: 'kg' },
-    { label: 'BMI', value: show(vitals?.bmi), unit: vitals?.bmiStatus ? `(${vitals.bmiStatus})` : '' }
-  ];
-
   return (
     <div className="page-scroll-body">
-      <ScreenHeader title="EMR / Clinical Notes" subtitle="View and manage complete medical records" />
+      <ScreenHeader title="EMR / Clinical Notes" subtitle="Write and review the patient's clinical notes" />
 
       <PatientBanner
         metrics={[
           { label: 'Last Visit', value: activePatient?.lastVisit ?? '—' },
-          {
-            label: 'Next Appointment',
-            value: activePatient?.nextAppointment?.replace(/\s\d{1,2}:\d{2}.*$/, '') ?? '—',
-            sub: activePatient?.nextAppointment?.match(/\d{1,2}:\d{2}.*$/)?.[0]
-          },
-          { label: 'Department', value: activePatient?.department ?? '—' }
+          { label: 'Department', value: activePatient?.department ?? '—' },
+          { label: 'Blood Group', value: activePatient?.bloodGroup || '—' }
         ]}
-        extra={
-          <div className="metric-column" style={{ minWidth: 100 }}>
-            <span className="metric-label">Blood Group</span>
-            <span className="metric-value">{activePatient?.bloodGroup || '—'}</span>
-          </div>
-        }
-        action={
-          <button className="btn-outline-blue patient-banner-action" style={{ minWidth: 150, height: 40, padding: '0 14px', marginLeft: 12 }} onClick={() => setActiveScreen('patients')}>
-            <ClipboardList size={17} />
-            <span>Patient Summary</span>
-          </button>
-        }
-        tabs={EMR_TABS}
-        activeTab={activeTab}
-        onTabChange={handleTabChange}
+        action={null}
+        tabs={CLINICAL_TABS}
+        activeTab="emr"
       />
 
-      {/* Main 3-column EMR layout */}
-      <div className="ws-3" style={{ ...ws3('250px', '380px', 'minmax(0, 244fr) minmax(0, 643fr) minmax(0, 394fr)'), gap: 10, alignItems: 'stretch' }}>
-        {/* Left: Visits timeline */}
-        <div style={{ ...card, padding: '8px 9px 9px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 7 }}>
-            <h4 style={{ fontSize: 14, fontWeight: 700, paddingLeft: 3 }}>Visits</h4>
-            <button className="btn-primary" style={{ height: 28, padding: '0 14px', fontSize: 11, gap: 7 }} onClick={startNewNote} disabled={!activePatient}>
-              <Plus size={14} />
-              <span>New Note</span>
+      <div className="ws-3" style={{ ...ws3('260px', '380px', 'minmax(0, 250fr) minmax(0, 660fr) minmax(0, 370fr)'), gap: 12, alignItems: 'stretch' }}>
+        {/* Left: visits */}
+        <div style={{ ...card, padding: 12, gap: 10 }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <h4 style={{ fontSize: 16, fontWeight: 700 }}>Visits</h4>
+            <button className="btn-primary" style={{ height: 34, padding: '0 14px', fontSize: 13, gap: 6 }} onClick={startNewNote} disabled={!activePatient}>
+              <Plus size={15} />
+              <span>New note</span>
             </button>
           </div>
-
-          <div style={{ position: 'relative' }}>
-            <Search size={13} style={{ position: 'absolute', left: 10, top: 8, color: 'var(--text-secondary)' }} />
-            <input
-              type="text"
-              className="input-field"
-              style={{ height: 29, fontSize: 10.5, paddingLeft: 30, borderRadius: 5 }}
-              placeholder="Search visits..."
-              value={visitQuery}
-              onChange={(e) => setVisitQuery(e.target.value)}
-            />
+          <div className="chat-search" style={{ margin: 0 }}>
+            <Search size={15} />
+            <input placeholder="Search visits" value={visitQuery} onChange={(e) => setVisitQuery(e.target.value)} aria-label="Search visits" />
           </div>
-
-          {/* Scroll area is absolutely positioned so the list never stretches the row. */}
-          <div style={{ position: 'relative', flex: 1, marginTop: 7, minHeight: 240 }}>
-            <div style={{ position: 'absolute', inset: 0, overflowY: 'auto' }}>
-            <div style={{ position: 'relative' }}>
-            <span style={{ position: 'absolute', left: 8, top: 14, bottom: 14, width: 1, background: 'var(--border-strong)' }} />
-            {visits.map((visit, i) => {
+          <div className="emr-visits">
+            {visits.map((visit) => {
               const isSelected = selectedVisit !== undefined && visitKey(selectedVisit) === visitKey(visit);
               return (
-                <button
-                  key={visitKey(visit)}
-                  onClick={() => setSelectedVisitId(visitKey(visit))}
-                  style={{
-                    position: 'relative',
-                    display: 'grid',
-                    gridTemplateColumns: '18px 87px 1fr',
-                    width: '100%',
-                    textAlign: 'left',
-                    padding: '9px 4px 8px 0',
-                    borderRadius: 6,
-                    background: isSelected ? 'var(--blue-light)' : 'transparent',
-                    borderTop: i && !isSelected && (!selectedVisit || visitKey(selectedVisit) !== visitKey(visits[i - 1])) ? '1px solid var(--border-subtle)' : '1px solid transparent',
-                    marginLeft: 0
-                  }}
-                >
-                  <span
-                    style={{
-                      width: 9,
-                      height: 9,
-                      borderRadius: '50%',
-                      background: visitColor(visit),
-                      boxShadow: `0 0 0 2.5px ${isSelected ? 'var(--blue-border)' : 'var(--border-color)'}`,
-                      marginTop: 5,
-                      marginLeft: 4,
-                      position: 'relative'
-                    }}
-                  />
-                  <span style={{ display: 'flex', flexDirection: 'column', paddingLeft: 5 }}>
-                    <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-primary)', lineHeight: '18px' }}>{visit.visitDate}</span>
-                    {isSelected && <span style={{ fontSize: 12, color: 'var(--text-primary)', lineHeight: '17px' }}>{visit.visitTime}</span>}
+                <button key={visitKey(visit)} className={`emr-visit${isSelected ? ' active' : ''}`} onClick={() => setSelectedVisitId(visitKey(visit))}>
+                  <span className="emr-visit-dot" style={{ background: visitColor(visit) }} />
+                  <span className="emr-visit-main">
+                    <b>
+                      {visit.visitDate} <small>{visit.visitTime}</small>
+                    </b>
+                    <span>
+                      {visit.id ? visit.visitType : `${visit.visitType} · not saved`}
+                      {visit.doctor ? ` · ${visit.doctor}` : ''}
+                    </span>
+                    {visit.reason && <small>{visit.reason}</small>}
                   </span>
-                  <span style={{ display: 'flex', flexDirection: 'column', fontSize: 10.8, lineHeight: '17.5px', color: 'var(--text-primary)' }}>
-                    <span>{visit.id ? visit.visitType : `${visit.visitType} (unsaved)`}</span>
-                    <span style={{ color: 'var(--text-secondary)' }}>{visit.doctor}</span>
-                    <span style={{ color: 'var(--text-secondary)' }}>{visit.reason}</span>
-                  </span>
+                  {!visit.isFinal && <span className="emr-draft">Draft</span>}
                 </button>
               );
             })}
             {!visits.length && (
-              <div style={{ fontSize: 11, color: 'var(--text-muted)', padding: '12px 4px' }}>
-                {q ? <>No visits match “{visitQuery}”.</> : chart ? 'No visits recorded yet. Start a new note.' : 'Loading visits…'}
-              </div>
+              <p className="chat-empty-note">{q ? <>No visits match “{visitQuery}”.</> : chart ? 'No visits yet. Start a new note.' : 'Loading visits…'}</p>
             )}
-            </div>
-            </div>
           </div>
-
-          <button
-            className="btn-secondary"
-            style={{ width: '100%', height: 29, fontSize: 11, color: 'var(--blue-text)', marginTop: 7, flexShrink: 0 }}
-            onClick={() => {
-              const older = allVisits.length - VISITS_SHOWN;
-              if (showOlder || older <= 0) {
-                showToast('All visits loaded', 'info');
-              } else {
-                setShowOlder(true);
-                showToast(`${older} older visit${older === 1 ? '' : 's'} loaded`);
-              }
-            }}
-          >
-            Load More
-          </button>
+          {!q && !showOlder && olderCount > 0 && (
+            <button className="btn-secondary" style={{ height: 34, fontSize: 13 }} onClick={() => setShowOlder(true)}>
+              Show {olderCount} older visit{olderCount === 1 ? '' : 's'}
+            </button>
+          )}
         </div>
 
-        {/* Center: Clinical Note editor */}
-        <div style={{ ...card, padding: '6px 10px 7px 11px', gap: 3 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 9, height: 22 }}>
-            <h3 style={{ fontSize: 15, fontWeight: 700, whiteSpace: 'nowrap' }}>
-              {selectedVisit ? (
-                <>
-                  Clinical Note - {selectedVisit.visitDate} <span style={{ fontSize: 13, fontWeight: 400, color: 'var(--text-secondary)' }}>({selectedVisit.visitTime})</span>
-                </>
-              ) : (
-                'Clinical Note'
+        {/* Center: the note */}
+        <div style={{ ...card, padding: 14, gap: 12 }}>
+          <div className="emr-note-head">
+            <div>
+              <h3>{selectedVisit ? `Clinical note · ${selectedVisit.visitDate}` : 'Clinical note'}</h3>
+              {selectedVisit && (
+                <small>
+                  {selectedVisit.visitTime}
+                  {selectedVisit.doctor ? ` · ${selectedVisit.doctor}` : ''}
+                </small>
               )}
-            </h3>
-            {selectedVisit && (
-              <span className="status-pill blue" style={{ height: 20, fontSize: 10.5, padding: '0 8px', marginLeft: 6 }}>
-                {selectedVisit.visitType || 'Visit'}
-              </span>
-            )}
+            </div>
+            {selectedVisit && <span className={`status-pill ${selectedVisit.isFinal ? 'completed' : 'blue'}`}>{selectedVisit.isFinal ? 'Final' : 'Draft'}</span>}
+            <div className="emr-mode" role="tablist" aria-label="Note format">
+              {(['SOAP', 'Free Text'] as const).map((t) => (
+                <button key={t} role="tab" aria-selected={noteType === t} className={noteType === t ? 'active' : ''} onClick={() => setNoteType(t)}>
+                  {t === 'SOAP' ? 'SOAP' : 'Free text'}
+                </button>
+              ))}
+            </div>
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 3, position: 'relative' }}>
-            {(['SOAP', 'Structured Form', 'Free Text'] as const).map((tab) => (
-              <button
-                key={tab}
-                onClick={() => setNoteType(tab)}
-                style={{
-                  height: 24,
-                  padding: tab === 'SOAP' ? '0 22px' : '0 16px',
-                  borderRadius: 5,
-                  fontSize: 10,
-                  background: noteType === tab ? 'var(--blue-primary)' : 'var(--bg-tab)',
-                  color: noteType === tab ? '#ffffff' : 'var(--text-primary)'
-                }}
-              >
-                {tab}
-              </button>
-            ))}
-            <button
-              className="btn-secondary"
-              style={{ height: 24, padding: '0 9px 0 11px', fontSize: 10.5, color: 'var(--blue-text)', borderColor: 'var(--blue-border)', marginLeft: 6, gap: 8, minWidth: 84 }}
-              onClick={() => setShowTemplates((v) => !v)}
-            >
-              Templates
-              <ChevronDown size={13} />
-            </button>
-            {showTemplates && <div style={{ position: 'fixed', inset: 0, zIndex: 9 }} onClick={() => setShowTemplates(false)} />}
-            {showTemplates && (
-              <div
-                style={{
-                  position: 'absolute',
-                  top: 28,
-                  right: 0,
-                  zIndex: 10,
-                  background: 'var(--bg-card-raised)',
-                  border: '1px solid var(--border-color)',
-                  borderRadius: 6,
-                  boxShadow: 'var(--shadow-md)',
-                  padding: 4,
-                  minWidth: 170
-                }}
-              >
-                {NOTE_TEMPLATES.map((t) => (
-                  <button
-                    key={t}
-                    onClick={() => {
-                      setShowTemplates(false);
-                      setNoteType('SOAP');
-                      showToast(`${t} template applied`);
-                    }}
-                    style={{ display: 'block', width: '100%', textAlign: 'left', fontSize: 11, padding: '5px 8px', borderRadius: 4 }}
-                  >
-                    {t}
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
+          {!selectedVisit && <p className="data-empty">{chart ? 'No clinical notes for this patient yet. Use “New note” to start one.' : 'Loading notes…'}</p>}
 
-          {!selectedVisit && (
-            <p className="data-empty">{chart ? 'No clinical notes for this patient yet. Use “New Note” to start one.' : 'Loading notes…'}</p>
+          {selectedVisit && (
+            <div className="emr-fields">
+              <label className="emr-field emr-field-wide">
+                <span>Chief complaint</span>
+                <input className="input-field" placeholder="e.g. Fever and cough for 3 days" value={reason} onChange={(e) => setReason(e.target.value)} />
+              </label>
+              <label className="emr-field">
+                <span>Consultation type</span>
+                <select className="form-select" value={consultType} onChange={(e) => setConsultType(e.target.value)}>
+                  {(CONSULT_TYPES.includes(consultType) ? CONSULT_TYPES : [consultType, ...CONSULT_TYPES]).map((t) => (
+                    <option key={t}>{t}</option>
+                  ))}
+                </select>
+              </label>
+            </div>
           )}
+
           {selectedVisit && noteType === 'SOAP' && (['subjective', 'objective', 'assessment', 'plan'] as const).map(renderSoapSection)}
 
           {selectedVisit && noteType === 'Free Text' && (
-            <div style={{ border: '1px solid var(--border-color)', borderRadius: 8, padding: '6px 9px', background: 'var(--bg-subtle)' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
-                <span style={{ fontSize: 11, fontWeight: 600 }}>Unstructured Clinical Free Text Note</span>
+            <div className="soap-sec">
+              <div className="soap-sec-head">
+                <div className="soap-sec-title">
+                  <span>Free-text note</span>
+                  <small>Write it your way; AI can sort it into SOAP</small>
+                </div>
                 <button
-                  style={softBlueBtn}
+                  className="soap-ai-btn"
                   onClick={() =>
                     freeTextNote.trim()
                       ? askAi('Organise this free-text note into Subjective, Objective, Assessment and Plan lines, keeping only what is written.', 'subjective')
                       : showToast('Write the free-text note first.', 'info')
                   }
                 >
-                  <Sparkles size={10} />
-                  AI Auto-Format
+                  <Sparkles size={14} />
+                  <span>Sort into SOAP</span>
                 </button>
               </div>
-              <div style={{ border: '1px solid var(--border-subtle)', borderRadius: 5, background: 'var(--bg-input)', padding: '5px 8px' }}>
-                <AutoTextarea label="Free text note" value={freeTextNote} onChange={setFreeTextNote} style={{ fontSize: 10.5, lineHeight: '14px', fontFamily: 'var(--font-mono)' }} />
-              </div>
+              <AutoTextarea
+                label="Free text note"
+                value={freeTextNote}
+                onChange={setFreeTextNote}
+                style={{ fontSize: 14, lineHeight: 1.6, minHeight: 280, padding: '10px 12px', borderRadius: 8, background: 'var(--bg-input)', border: '1px solid var(--border-subtle)' }}
+              />
             </div>
           )}
 
-          {selectedVisit && noteType === 'Structured Form' && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-              {(
-                [
-                  { key: 'chiefComplaint', label: 'Chief Complaint (Primary Concern)' },
-                  { key: 'examination', label: 'Systemic Examination' },
-                  { key: 'impression', label: 'Provisional Clinical Impression' }
-                ] as const
-              ).map((f) => (
-                <div key={f.key} style={{ border: '1px solid var(--border-color)', borderRadius: 8, padding: '6px 9px', background: 'var(--bg-subtle)' }}>
-                  <label style={{ ...fieldLabel, fontWeight: 600 }}>{f.label}</label>
-                  <input
-                    className="input-field"
-                    style={fieldBox}
-                    value={f.key === 'chiefComplaint' ? reason : f.key === 'examination' ? soap.objective : soap.assessment}
-                    onChange={(e) =>
-                      f.key === 'chiefComplaint'
-                        ? setReason(e.target.value)
-                        : updateSoap(f.key === 'examination' ? 'objective' : 'assessment', e.target.value)
-                    }
-                  />
-                </div>
-              ))}
-            </div>
-          )}
-
-          {/* Additional details + actions */}
-          <div style={{ border: '1px solid var(--border-subtle)', borderRadius: 8, padding: '4px 8px 6px', marginTop: 'auto' }}>
-            <div style={{ fontSize: 10.5, fontWeight: 600, lineHeight: '14px', marginBottom: 2 }}>Additional Details</div>
-            <div className="cols-3" style={{ ...cols('minmax(0, 1.6fr) minmax(0, 1.18fr) minmax(0, 0.97fr)'), gap: 8 }}>
-              <div>
-                <label style={fieldLabel}>Diagnosis (ICD-10)</label>
-                <div style={{ display: 'flex', alignItems: 'center', height: 26, border: '1px solid var(--border-color)', borderRadius: 5, padding: '0 8px', gap: 12, background: 'var(--bg-input)' }}>
-                  <input aria-label="ICD-10 code" value={icdCode} onChange={(e) => setIcdCode(e.target.value)} style={{ width: 36, border: 'none', outline: 'none', background: 'transparent', fontSize: 10.5, fontWeight: 500 }} />
-                  <input aria-label="Diagnosis" value={icdDesc} onChange={(e) => setIcdDesc(e.target.value)} style={{ flex: 1, minWidth: 0, border: 'none', outline: 'none', background: 'transparent', fontSize: 10.5 }} />
-                  <button aria-label="Search ICD-10" onClick={() => askAi('Suggest the most fitting ICD-10 codes (code and description) for this note\'s assessment.', 'assessment')} style={{ display: 'flex', color: 'var(--text-primary)' }}>
-                    <Search size={13} />
+          {selectedVisit && (
+            <div className="emr-footer">
+              <label className="emr-field emr-diagnosis">
+                <span>Diagnosis (ICD-10)</span>
+                <div className="emr-icd">
+                  <input aria-label="ICD-10 code" placeholder="Code" value={icdCode} onChange={(e) => setIcdCode(e.target.value)} className="emr-icd-code" />
+                  <input aria-label="Diagnosis" placeholder="Diagnosis" value={icdDesc} onChange={(e) => setIcdDesc(e.target.value)} />
+                  <button aria-label="Suggest ICD-10 codes with AI" title="Suggest ICD-10 codes with AI" onClick={() => askAi("Suggest the most fitting ICD-10 codes (code and description) for this note's assessment.", 'assessment')}>
+                    <Sparkles size={15} />
                   </button>
                 </div>
-              </div>
-              <div>
-                <label style={fieldLabel}>Consultation Type</label>
-                <select className="form-select" style={fieldBox} value={consultType} onChange={(e) => setConsultType(e.target.value)}>
-                  {(CONSULT_TYPES.includes(consultType) ? CONSULT_TYPES : [consultType, ...CONSULT_TYPES]).map((t) => (
-                    <option key={t}>{t}</option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label style={fieldLabel}>Visit Type</label>
-                <select className="form-select" style={fieldBox} value={visitType} onChange={(e) => setVisitType(e.target.value)}>
-                  <option>OPD</option>
-                  <option>IPD</option>
-                  <option>Emergency</option>
-                </select>
-              </div>
-            </div>
-
-            <div className="cols-4" style={{ ...cols('minmax(0, 1fr) minmax(0, 0.8fr) minmax(0, 1.3fr) minmax(0, 1fr)'), alignItems: 'center', gap: 8, marginTop: 5 }}>
-              <label style={{ display: 'flex', alignItems: 'center', gap: 9, fontSize: 10.5, cursor: 'pointer', paddingLeft: 4 }}>
-                <input type="checkbox" checked={isFinal} onChange={(e) => setIsFinal(e.target.checked)} style={{ width: 13, height: 13, accentColor: 'var(--blue-primary)' }} />
-                <span>Mark as Final</span>
               </label>
-              <button className="btn-outline-blue" style={{ height: 28, fontSize: 10.5 }} onClick={() => saveNote(false)} disabled={!selectedVisit}>
-                Save as Draft
-              </button>
-              <button className="btn-outline-blue" style={{ height: 28, fontSize: 10.5, gap: 7 }} onClick={() => {
-                  showToast('Discharge summaries are drafted and signed in the Discharge agent.', 'info');
-                  setActiveScreen('discharge-agent');
-                }}>
-                <ClipboardPlus size={13} />
-                Generate Discharge Summary
-              </button>
-              <button
-                className="btn-primary"
-                style={{ height: 28, fontSize: 11 }}
-                onClick={() => saveNote(isFinal)}
-                disabled={!selectedVisit}
-              >
-                <Plus size={15} />
-                Save to EMR
-              </button>
+              <div className="emr-actions">
+                <button className="btn-secondary" style={{ height: 40, padding: '0 18px', fontSize: 14, gap: 7 }} onClick={() => void saveNote(false)} disabled={saving}>
+                  <Save size={16} />
+                  Save draft
+                </button>
+                <button className="btn-primary" style={{ height: 40, padding: '0 20px', fontSize: 14, gap: 7 }} onClick={() => void saveNote(true)} disabled={saving}>
+                  <CheckCheck size={16} />
+                  {saving ? 'Saving…' : 'Save & finalise'}
+                </button>
+              </div>
             </div>
-          </div>
+          )}
         </div>
 
         {/* Right: AI Clinical Assistant (real AI on this patient's record) */}
-        <div style={{ ...card, padding: '7px 10px 9px', gap: 7, background: 'var(--bg-subtle)' }}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', height: 26, gap: 8 }}>
-            <span style={{ display: 'flex', alignItems: 'center', gap: 9, fontSize: 15, fontWeight: 600, whiteSpace: 'nowrap' }}>
-              <AiSparkle size={19} />
-              AI Clinical Assistant
+        <div style={{ ...card, padding: 12, gap: 10, background: 'var(--bg-subtle)' }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
+            <span style={{ display: 'flex', alignItems: 'center', gap: 9, fontSize: 16, fontWeight: 700, whiteSpace: 'nowrap' }}>
+              <AiSparkle size={20} />
+              AI Assistant
             </span>
-            <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 10.5, color: 'var(--text-secondary)' }}>
+            <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12.5, color: 'var(--text-secondary)' }}>
               Add to
               <select
                 className="form-select"
                 aria-label="Section that AI suggestions are added to"
                 value={applyTo}
                 onChange={(e) => setApplyTo(e.target.value as SoapKey)}
-                style={{ height: 24, fontSize: 10.5, width: 'auto', padding: '0 20px 0 7px' }}
+                style={{ height: 32, fontSize: 13, width: 'auto', padding: '0 24px 0 8px' }}
               >
                 {(['subjective', 'objective', 'assessment', 'plan'] as SoapKey[]).map((k) => (
                   <option key={k} value={k}>
@@ -766,121 +474,8 @@ export const ClinicalNotesScreen: React.FC = () => {
               placeholder="Ask about this patient… (type or speak)"
               onApply={(text) => applySuggestion(applyTo, text)}
               applyLabel={`Add to ${SOAP_META[applyTo].title}`}
-              compact
             />
           </div>
-        </div>
-      </div>
-
-      {/* Bottom context row: Vitals / Current Medications / Recent Lab Reports / Recent Imaging */}
-      <div className="cols-4" style={{ ...cols('minmax(0, 384fr) minmax(0, 329fr) minmax(0, 340fr) minmax(0, 218fr)'), gap: 10 }}>
-        <div style={{ ...card, padding: '6px 10px 8px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
-            <span style={miniTitle}>
-              <Clock3 size={13} color="var(--blue-text)" strokeWidth={2.2} />
-              <span style={{ fontSize: 12.5 }}>Vitals</span>
-              <span style={{ fontSize: 10, fontWeight: 400, color: 'var(--text-secondary)' }}>({vitals?.recordedAt.replace(',', '') ?? 'not recorded'})</span>
-            </span>
-            <button style={{ ...viewAll, display: 'flex', alignItems: 'center', gap: 5 }} onClick={() => setActiveScreen('vitals')}>
-              <Plus size={12} />
-              Add Vitals
-            </button>
-          </div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(54px, 1fr))', gap: 5 }}>
-            {vitalCells.map((c) => (
-              <div key={c.label} style={{ border: '1px solid var(--border-subtle)', borderRadius: 6, padding: '5px 4px 5px 8px', display: 'flex', flexDirection: 'column', minWidth: 0 }}>
-                <span style={{ fontSize: 10.5, lineHeight: '15px' }}>{c.label}</span>
-                <span style={{ fontSize: 13, fontWeight: 700, lineHeight: '19px', color: c.alert ? 'var(--red-dark)' : 'var(--text-primary)' }}>{c.value}</span>
-                <span style={{ fontSize: 9.5, lineHeight: '15px', color: 'var(--text-secondary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{c.unit}</span>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        <div style={{ ...card, padding: '6px 10px 8px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 3 }}>
-            <span style={miniTitle}>
-              <Cross size={13} color="var(--blue-text)" strokeWidth={2.2} />
-              Current Medications
-            </span>
-            <button style={viewAll} onClick={() => setActiveScreen('medications')}>
-              View All
-            </button>
-          </div>
-          {!activeMeds.length && <p style={{ fontSize: 10.8, color: 'var(--text-muted)', padding: '4px 7px' }}>{chart ? 'No active medications.' : 'Loading…'}</p>}
-          {activeMeds.slice(0, 3).map(({ id, medicine: name, frequency: dose }, i) => (
-            <div key={id} style={{ display: 'flex', alignItems: 'center', gap: 10, height: 25, padding: '0 8px 0 7px', borderTop: i ? '1px solid var(--border-subtle)' : 'none' }}>
-              <CircleCheck size={14} fill="var(--green-emerald)" color="#ffffff" strokeWidth={2.4} />
-              <span style={{ flex: 1, fontSize: 10.8 }}>{name}</span>
-              <span style={{ fontSize: 10.8, color: 'var(--text-secondary)' }}>{dose}</span>
-            </div>
-          ))}
-        </div>
-
-        <div style={{ ...card, padding: '6px 10px 8px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 3 }}>
-            <span style={miniTitle}>
-              <FlaskConical size={13} color="var(--blue-text)" strokeWidth={2.2} />
-              Recent Lab Reports
-            </span>
-            <button style={viewAll} onClick={() => setActiveScreen('lab-reports')}>
-              View All
-            </button>
-          </div>
-          {!recentLabs.length && <p style={{ fontSize: 10.8, color: 'var(--text-muted)', padding: '4px 6px' }}>{chart ? 'No lab results.' : 'Loading…'}</p>}
-          {recentLabs.map((l) => {
-            const normal = l.status === 'Normal';
-            return {
-              name: l.name,
-              value: `${l.result} ${l.unit}`,
-              date: l.date,
-              color: normal ? 'var(--text-primary)' : 'var(--red-dark)',
-              icon: normal ? 'var(--green-emerald)' : l.status === 'Abnormal' ? 'var(--orange-amber)' : 'var(--red-rose)'
-            };
-          }).map((lab, i) => (
-            <div key={lab.name} style={{ display: 'grid', gridTemplateColumns: '16px 1fr auto 80px', alignItems: 'center', gap: 9, height: 25, padding: '0 4px 0 6px', borderTop: i ? '1px solid var(--border-subtle)' : 'none' }}>
-              <CircleCheck size={13} color={lab.icon} strokeWidth={2.2} />
-              <span style={{ fontSize: 11, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={lab.name}>{lab.name}</span>
-              <span style={{ fontSize: 11, fontWeight: 600, color: lab.color }}>{lab.value}</span>
-              <span style={{ fontSize: 9.8, color: 'var(--text-secondary)', textAlign: 'right' }}>{lab.date}</span>
-            </div>
-          ))}
-        </div>
-
-        <div style={{ ...card, padding: '7px 9px 8px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 3 }}>
-            <span style={{ ...miniTitle, fontSize: 11 }}>
-              <CircleCheckBig size={12} color="var(--blue-text)" strokeWidth={2.2} />
-              Recent Imaging
-            </span>
-            <button style={{ ...viewAll, fontSize: 10.5 }} onClick={() => setActiveScreen('imaging')}>
-              View All
-            </button>
-          </div>
-          {!recentStudies.length && <p style={{ fontSize: 10.5, color: 'var(--text-muted)', padding: '4px 0' }}>{chart ? 'No imaging studies.' : 'Loading…'}</p>}
-          {recentStudies.map((study) => ({
-            id: study.id,
-            title: study.title,
-            date: study.date,
-            result: study.impression || (study.status === 'Pending' ? 'Report pending' : study.status),
-            dot: study.status === 'Pending' ? 'var(--orange-amber)' : 'var(--blue-primary)',
-            thumb: study.thumbnailUrl ? <StudyThumb src={study.thumbnailUrl} alt={study.title} width={46} height={42} /> : null
-          })).map((img) => (
-            <button key={img.id} onClick={() => setActiveScreen('imaging')} style={{ display: 'flex', alignItems: 'center', gap: 9, textAlign: 'left', padding: '1px 0' }}>
-              {img.thumb}
-              <span style={{ display: 'flex', flexDirection: 'column', lineHeight: '14px', minWidth: 0 }}>
-                <span style={{ fontSize: 10.8, fontWeight: 600 }}>{img.title}</span>
-                <span style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 9.5, color: 'var(--text-secondary)' }}>
-                  <Clock3 size={9} />
-                  {img.date}
-                </span>
-                <span style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 9.5, color: 'var(--text-secondary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                  <span style={{ width: 6, height: 6, borderRadius: '50%', background: img.dot, flexShrink: 0 }} />
-                  {img.result}
-                </span>
-              </span>
-            </button>
-          ))}
         </div>
       </div>
     </div>

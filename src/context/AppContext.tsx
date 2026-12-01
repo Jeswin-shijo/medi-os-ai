@@ -7,6 +7,11 @@ import { UNAUTHORIZED_EVENT, errorMessage } from '../services/api';
 import { AppContext, type AuthStatus, type Toast } from './appContextCore';
 
 const LAST_PATIENT_KEY = 'medios_last_patient';
+
+/** The screens about one patient, reached from each other through the patient tabs. */
+const PATIENT_SCREENS = new Set<ScreenId>([
+  'consultation', 'timeline', 'emr', 'lab-reports', 'imaging', 'medications', 'prescriptions', 'documents', 'vitals', 'billing', 'follow-ups'
+] as ScreenId[]);
 /** How often the bell re-counts open alerts, which others (the Bed Agent, other staff) raise and close. */
 const ALERT_REFRESH_MS = 60_000;
 
@@ -42,8 +47,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   // Screen changes run as a view transition where the browser supports it (styles in index.css):
   // the content crossfades and the sidebar highlight glides to the new item. Elsewhere it is instant.
   const activeScreenRef = useRef(activeScreen);
-  const setActiveScreen = useCallback((screen: ScreenId) => {
+  const [patientOrigin, setPatientOrigin] = useState<ScreenId | null>(null);
+  const originRef = useRef<ScreenId | null>(null);
+  const setActiveScreen = useCallback((screen: ScreenId, opts?: { fromNav?: boolean }) => {
     if (screen === activeScreenRef.current) return;
+    // A hop between a patient's screens keeps the first one as the way back; anything else forgets it.
+    const from = activeScreenRef.current;
+    const origin = !opts?.fromNav && PATIENT_SCREENS.has(from) && PATIENT_SCREENS.has(screen) ? (originRef.current ?? from) : null;
+    originRef.current = origin === screen ? null : origin;
+    setPatientOrigin(originRef.current);
     activeScreenRef.current = screen;
     const swap = () => {
       setActiveScreenState(screen);
@@ -113,8 +125,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setAuthStatus('signed-out');
   }, []);
 
-  /** Loads what every screen shares once a session starts. */
-  const loadSessionData = useCallback(() => {
+  /** Loads what every screen shares once a session starts. An ambulance driver uses the driver app only: nothing to load. */
+  const loadSessionData = useCallback((role?: string) => {
+    if (role === 'driver') return;
     refreshPatients().catch(err => showToast(errorMessage(err), 'error'));
     messageService
       .getUnreadCount()
@@ -136,7 +149,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }
       setUser(me);
       setAuthStatus('signed-in');
-      loadSessionData();
+      loadSessionData(me.role);
     });
   }, [resetSession, loadSessionData]);
 
@@ -156,7 +169,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const me = await authService.login(email, password);
     setUser(me);
     setAuthStatus('signed-in');
-    loadSessionData();
+    loadSessionData(me.role);
   };
 
   const signOut = useCallback(() => {
@@ -166,7 +179,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   // Keep the bell live while signed in: every minute while the tab is visible, and on coming back to it.
   useEffect(() => {
-    if (authStatus !== 'signed-in') return;
+    if (authStatus !== 'signed-in' || user?.role === 'driver') return;
     const refreshIfVisible = () => {
       if (document.visibilityState === 'visible') void refreshAlertCount();
     };
@@ -176,7 +189,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       window.clearInterval(timer);
       document.removeEventListener('visibilitychange', refreshIfVisible);
     };
-  }, [authStatus, refreshAlertCount]);
+  }, [authStatus, refreshAlertCount, user?.role]);
 
   // Sign out unattended workstations (Settings → Session Timeout).
   useIdleSignOut(authStatus === 'signed-in' ? idleMinutes : null, () => {
@@ -219,6 +232,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         signOut,
         activeScreen,
         setActiveScreen,
+        patientOrigin,
         patients,
         refreshPatients,
         activePatient,

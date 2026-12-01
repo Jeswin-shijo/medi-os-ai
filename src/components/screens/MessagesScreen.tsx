@@ -1,672 +1,411 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { MessageSquarePlus, Search, Send, Users, X, UserRound, ArrowLeft } from 'lucide-react';
 import { useApp } from '../../context/appContextCore';
-import { mockMessageTemplates } from '../../mock/messagesData';
-import { MessageThread } from '../../types';
-import { messageService } from '../../services';
+import { messageService, staffChatService } from '../../services';
 import { errorMessage } from '../../services/api';
-import { useLoader } from '../../hooks/useLoader';
-import { ScreenHeader } from '../common/ScreenHeader';
+import type { StaffChatMessage, StaffConversation, StaffPerson } from '../../types';
 import { Avatar } from '../common/Avatar';
-import { ConditionBadge } from '../common/ConditionBadge';
-import {
-  createLucideIcon,
-  SquarePen,
-  Search,
-  Filter,
-  Phone,
-  Video,
-  MoreVertical,
-  Paperclip,
-  Image as ImageIcon,
-  Smile,
-  Send,
-  Download,
-  ClipboardList,
-  FileText,
-  CalendarDays,
-  Bell,
-  ChevronRight,
-  CheckCheck,
-  Microscope,
-  HeartPulse,
-  Hospital,
-  HouseHeart,
-  LucideIcon
-} from 'lucide-react';
-import { ws3 } from '../../utils/layout';
+import { ScreenHeader } from '../common/ScreenHeader';
 
-// ---------------------------------------------------------------------------
-// Local icons the design uses that Lucide doesn't ship
-// ---------------------------------------------------------------------------
+/** How often the open conversation and the list look for new messages. */
+const CHAT_POLL_MS = 4000;
+const LIST_POLL_MS = 12000;
 
-/** Nurse with cap — "Nursing Station" thread tile. */
-const NurseIcon = createLucideIcon('nurse', [
-  ['path', { d: 'M6.5 3.8C8.5 2.4 15.5 2.4 17.5 3.8L17 8H7z', key: 'cap' }],
-  ['path', { d: 'M12 4.2v2.4', key: 'c1' }],
-  ['path', { d: 'M10.8 5.4h2.4', key: 'c2' }],
-  ['circle', { cx: '12', cy: '11.5', r: '3.5', key: 'head' }],
-  ['path', { d: 'M4.5 21.5v-1a5 5 0 0 1 5-5h5a5 5 0 0 1 5 5v1z', key: 'body' }],
-]);
+const ROLE_LABEL: Record<string, string> = {
+  doctor: 'Doctor',
+  nurse: 'Nurse',
+  admin: 'Admin',
+  staff: 'Front desk',
+  pharmacist: 'Pharmacy',
+  lab: 'Lab',
+  pathologist: 'Pathology',
+  radiologist: 'Radiology'
+};
+const roleLabel = (r: string) => ROLE_LABEL[r] ?? (r ? r[0].toUpperCase() + r.slice(1) : '');
 
-/** "Rx" prescription glyph — Share Prescription quick action. */
-const RxIcon = createLucideIcon('rx', [
-  ['path', { d: 'M5 17V3h5.5a4 4 0 0 1 0 8H5', key: 'r' }],
-  ['path', { d: 'M9.5 11 19 21', key: 'leg' }],
-  ['path', { d: 'M19 13.5 12.5 21', key: 'x' }],
-]);
-
-/** Half-filled capsule — Pharmacy thread tile. */
-const CapsuleIcon: React.FC<{ size?: number }> = ({ size = 22 }) => (
-  <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">
-    <g transform="rotate(-45 12 12)">
-      <rect x="2.5" y="7.5" width="19" height="9" rx="4.5" fill="#ffffff" stroke="#ea4b35" strokeWidth="2" />
-      <path d="M7 8.5h5v7H7a3.5 3.5 0 0 1 0-7z" fill="#f26b3a" />
-    </g>
-  </svg>
-);
-
-/** Solid red PDF document — Recent Files rows. */
-const PdfIcon: React.FC<{ size?: number }> = ({ size = 20 }) => (
-  <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">
-    <path d="M6 1.5h8.5L20.5 7.5V21a1.5 1.5 0 0 1-1.5 1.5H6A1.5 1.5 0 0 1 4.5 21V3A1.5 1.5 0 0 1 6 1.5z" fill="#dc2626" />
-    <path d="M14.5 1.5v6h6" fill="#f87171" />
-    <text x="12.5" y="18" textAnchor="middle" fontSize="6.4" fontWeight="700" fill="#ffffff">PDF</text>
-  </svg>
-);
-
-// ---------------------------------------------------------------------------
-// Category styling (thread tiles + type chips)
-// ---------------------------------------------------------------------------
-
-type Category = MessageThread['category'];
-
-const CHIP_STYLE: Record<Category, React.CSSProperties> = {
-  Patient: { backgroundColor: 'var(--purple-light)', color: 'var(--purple-dark)' },
-  Lab: { backgroundColor: 'var(--blue-light)', color: 'var(--blue-text)' },
-  Pharmacy: { backgroundColor: 'var(--orange-light)', color: 'var(--orange-dark)' },
-  Imaging: { backgroundColor: 'var(--purple-light)', color: 'var(--purple-dark)' },
-  Nursing: { backgroundColor: 'var(--green-light)', color: 'var(--green-dark)' },
-  Department: { backgroundColor: 'var(--blue-light)', color: 'var(--blue-text)' },
-  Admin: { backgroundColor: 'var(--gray-pill-bg)', color: 'var(--gray-pill-text)' },
+const timeOf = (iso: string | null) => {
+  if (!iso) return '';
+  const d = new Date(iso);
+  const today = new Date();
+  return d.toDateString() === today.toDateString()
+    ? d.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })
+    : d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+};
+const dayOf = (iso: string) => {
+  const d = new Date(iso);
+  const today = new Date();
+  const y = new Date(today);
+  y.setDate(today.getDate() - 1);
+  if (d.toDateString() === today.toDateString()) return 'Today';
+  if (d.toDateString() === y.toDateString()) return 'Yesterday';
+  return d.toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' });
 };
 
-const BLUE_TILE = 'var(--blue-light)';
-const RED_TILE = 'var(--red-light)';
-
-/** Icon tile shown instead of a photo for department / staff threads. */
-const THREAD_TILES: Record<string, { bg: string; render: (size: number) => React.ReactNode }> = {
-  'Lab Department': { bg: BLUE_TILE, render: s => <Microscope size={s} color="var(--blue-text)" strokeWidth={2.2} /> },
-  Pharmacy: { bg: RED_TILE, render: s => <CapsuleIcon size={s + 4} /> },
-  Radiology: { bg: BLUE_TILE, render: s => <ImageIcon size={s} color="var(--blue-text)" strokeWidth={2.2} /> },
-  'Nursing Station': { bg: BLUE_TILE, render: s => <NurseIcon size={s} color="var(--blue-text)" strokeWidth={2.2} /> },
-  'Cardiology Dept.': { bg: RED_TILE, render: s => <HeartPulse size={s} color="var(--red-rose)" strokeWidth={2.4} /> },
-  'Hospital Admin': { bg: BLUE_TILE, render: s => <Hospital size={s} color="var(--blue-text)" strokeWidth={2.2} /> },
-};
-
-const ThreadAvatar: React.FC<{ name: string; size: number }> = ({ name, size }) => {
-  const tile = THREAD_TILES[name];
-  if (tile) {
-    return (
-      <span
-        style={{
-          width: size,
-          height: size,
-          borderRadius: '50%',
-          backgroundColor: tile.bg,
-          display: 'inline-flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          flexShrink: 0,
-        }}
-      >
-        {tile.render(Math.round(size * 0.58))}
-      </span>
-    );
-  }
-  return <Avatar name={name} size={size} />;
-};
-
-const CategoryChip: React.FC<{ category: Category; withIcon?: boolean }> = ({ category, withIcon }) => (
-  <span className="status-pill" style={{ ...CHIP_STYLE[category], height: 20, padding: '0 7px', gap: 4 }}>
-    {withIcon && category === 'Patient' && <HouseHeart size={12} strokeWidth={2.6} />}
-    {category}
-  </span>
-);
-
-// ---------------------------------------------------------------------------
-// Static side-panel content
-// ---------------------------------------------------------------------------
-
-const RECENT_FILES = [
-  { name: 'BP Reading - 24 Sep 2026', meta: 'Image • 248 KB', date: '24 Sep', kind: 'image' as const },
-  { name: 'Lab Report - CBC', meta: 'PDF • 1.2 MB', date: '18 Sep', kind: 'pdf' as const },
-  { name: 'Prescription', meta: 'PDF • 320 KB', date: '12 Sep', kind: 'pdf' as const },
-];
-
-const QUICK_ACTIONS: { label: string; icon: LucideIcon; toast: string }[] = [
-  { label: 'Start Video Call', icon: Video, toast: 'Video call ringing...' },
-  { label: 'Share Lab Report', icon: FileText, toast: 'Lab report shared' },
-  { label: 'Share Prescription', icon: RxIcon, toast: 'Prescription shared' },
-  { label: 'Schedule Follow-up', icon: CalendarDays, toast: 'Follow-up scheduled' },
-  { label: 'Send Reminder', icon: Bell, toast: 'Reminder sent to patient' },
-  { label: 'Send Appointment', icon: Send, toast: 'Appointment details sent' },
-];
-
-const PAGE_TABS: { label: string; badge?: number }[] = [
-  { label: 'All Messages', badge: 3 },
-  { label: 'Patient Messages' },
-  { label: 'Staff Messages' },
-  { label: 'Department Chats' },
-  { label: 'Broadcasts' },
-  { label: 'Archived' },
-];
-
-const FILTERS = ['All', 'Unread', 'Important', 'Starred'];
-
-// ---------------------------------------------------------------------------
-// Shared inline styles
-// ---------------------------------------------------------------------------
-
-const S = {
-  cardTitle: { fontSize: 15, fontWeight: 700, color: 'var(--text-primary)' } as React.CSSProperties,
-  sep: { width: 1, height: 12, backgroundColor: 'var(--border-strong)', display: 'inline-block' } as React.CSSProperties,
-  bubbleText: { fontSize: 14, lineHeight: '20px', color: 'var(--text-primary)', whiteSpace: 'pre-line' } as React.CSSProperties,
-  bubbleTime: { fontSize: 11.5, color: 'var(--text-muted)', whiteSpace: 'nowrap' } as React.CSSProperties,
-};
-
-/** Short, single-line messages show their time inline (as in the design). */
-const isInline = (text: string) => !text.includes('\n') && text.length <= 44;
-
+/**
+ * Staff messaging: doctors, nurses and the rest of the team talk one-to-one or in groups. A message can be tagged
+ * with a patient, so the reader opens that patient's consultation in one click.
+ */
 export const MessagesScreen: React.FC = () => {
-  const { setActiveScreen, showToast, user, patients, navigateToPatientScreen, setUnreadMessagesCount } = useApp();
-  const [threads, setThreads] = useState<MessageThread[]>([]);
-  const [selectedThreadId, setSelectedThreadId] = useState('');
-  const [activeTab, setActiveTab] = useState('All Messages');
-  const [filterPill, setFilterPill] = useState('All');
-  const [inputText, setInputText] = useState('');
-  const [search, setSearch] = useState('');
-  const chatBodyRef = useRef<HTMLDivElement>(null);
+  const { user, showToast, patients, navigateToPatientScreen, setUnreadMessagesCount } = useApp();
+  const me = user?.id ?? '';
+  const [convs, setConvs] = useState<StaffConversation[] | null>(null);
+  const [listError, setListError] = useState<string | null>(null);
+  const [activeId, setActiveId] = useState<string | null>(null);
+  const [msgs, setMsgs] = useState<StaffChatMessage[]>([]);
+  const [loadingMsgs, setLoadingMsgs] = useState(false);
+  const [text, setText] = useState('');
+  const [tagUhid, setTagUhid] = useState('');
+  const [sending, setSending] = useState(false);
+  const [query, setQuery] = useState('');
+  const [picker, setPicker] = useState(false);
+  const endRef = useRef<HTMLDivElement>(null);
+  const lastAtRef = useRef<string | undefined>(undefined);
 
-  const { loading } = useLoader(() => messageService.getThreads(), setThreads, []);
+  const active = convs?.find((c) => c.id === activeId) ?? null;
 
-  const filteredThreads = threads.filter(th => {
-    const matchesSearch = th.contactName.toLowerCase().includes(search.toLowerCase()) ||
-      th.preview.toLowerCase().includes(search.toLowerCase()) ||
-      th.category.toLowerCase().includes(search.toLowerCase());
-    if (!matchesSearch) return false;
+  /** Shows a conversation; the effect below loads it. */
+  const openConv = (id: string | null) => {
+    if (id === activeId) return;
+    setMsgs([]);
+    setLoadingMsgs(!!id);
+    lastAtRef.current = undefined;
+    setActiveId(id);
+  };
 
-    // Filter by Top Tab
-    if (activeTab === 'Patient Messages' && th.category !== 'Patient') return false;
-    if (activeTab === 'Staff Messages' && (th.category !== 'Nursing' && th.category !== 'Pharmacy' && th.category !== 'Lab' && th.category !== 'Imaging')) return false;
-    if (activeTab === 'Department Chats' && th.category !== 'Department') return false;
-    if (activeTab === 'Broadcasts' && th.category !== 'Admin') return false;
-
-    // Filter by Secondary Pill
-    if (filterPill === 'Unread' && th.unreadCount === 0) return false;
-    if (filterPill === 'Important' && !th.condition) return false;
-    if (filterPill === 'Starred' && !th.online) return false;
-
-    return true;
-  });
-
-  const activeThread = filteredThreads.find(t => t.id === selectedThreadId) || filteredThreads[0] || threads.find(t => t.id === selectedThreadId) || threads[0];
-  const messageCount = activeThread?.messages.length ?? 0;
-
-  // Keep the newest message in view (initial load, thread switch, after sending).
-  useEffect(() => {
-    const el = chatBodyRef.current;
-    if (el) el.scrollTop = el.scrollHeight;
-  }, [activeThread?.id, messageCount]);
-
-  // Opening a thread marks it read, here and in the sidebar badge.
-  const openedThreadId = activeThread?.id;
-  const openedUnread = activeThread?.unreadCount ?? 0;
-  useEffect(() => {
-    if (!openedThreadId || openedUnread === 0) return;
-    messageService
-      .markAsRead(openedThreadId)
-      .then(updated => {
-        setThreads(prev => prev.map(t => (t.id === updated.id ? updated : t)));
-        return messageService.getUnreadCount();
+  const loadList = useCallback(() => {
+    staffChatService
+      .conversations()
+      .then((rows) => {
+        setConvs(rows);
+        setListError(null);
       })
-      .then(setUnreadMessagesCount)
-      .catch(err => showToast(errorMessage(err), 'error'));
-  }, [openedThreadId, openedUnread, setUnreadMessagesCount, showToast]);
+      .catch((err) => setListError(errorMessage(err)));
+  }, []);
 
-  const handleSendMessage = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!inputText.trim() || !activeThread) return;
+  const refreshBadge = useCallback(() => {
+    messageService.getUnreadCount().then(setUnreadMessagesCount).catch(() => {});
+  }, [setUnreadMessagesCount]);
 
+  useEffect(() => {
+    loadList();
+    const t = window.setInterval(loadList, LIST_POLL_MS);
+    return () => window.clearInterval(t);
+  }, [loadList]);
+
+  // Opening a conversation loads it, marks it read, then keeps looking for newer messages.
+  useEffect(() => {
+    if (!activeId) return;
+    let alive = true;
+    staffChatService
+      .messages(activeId)
+      .then((rows) => {
+        if (!alive) return;
+        setMsgs(rows);
+        lastAtRef.current = rows.at(-1)?.at;
+        return staffChatService.read(activeId).then(() => {
+          setConvs((cs) => cs?.map((c) => (c.id === activeId ? { ...c, unread: 0 } : c)) ?? cs);
+          refreshBadge();
+        });
+      })
+      .catch((err) => alive && showToast(errorMessage(err), 'error'))
+      .finally(() => alive && setLoadingMsgs(false));
+    const t = window.setInterval(() => {
+      staffChatService
+        .messages(activeId, lastAtRef.current)
+        .then((rows) => {
+          if (!alive || !rows.length) return;
+          setMsgs((prev) => {
+            const seen = new Set(prev.map((m) => m.id));
+            return [...prev, ...rows.filter((m) => !seen.has(m.id))];
+          });
+          lastAtRef.current = rows.at(-1)?.at;
+          void staffChatService.read(activeId).then(refreshBadge);
+        })
+        .catch(() => {
+          // The next poll tries again.
+        });
+    }, CHAT_POLL_MS);
+    return () => {
+      alive = false;
+      window.clearInterval(t);
+    };
+  }, [activeId, refreshBadge, showToast]);
+
+  useEffect(() => {
+    endRef.current?.scrollIntoView({ block: 'end' });
+  }, [msgs.length, activeId]);
+
+  const send = async () => {
+    if (!activeId || !text.trim() || sending) return;
+    setSending(true);
     try {
-      const updated = await messageService.sendMessage(activeThread.id, inputText.trim());
-      setThreads(prev => prev.map(t => (t.id === updated.id ? updated : t)));
-      setInputText('');
-      showToast('Message sent');
+      const saved = await staffChatService.send(activeId, text.trim(), tagUhid || undefined);
+      setMsgs((prev) => [...prev, saved]);
+      lastAtRef.current = saved.at;
+      setText('');
+      setTagUhid('');
+      setConvs((cs) => {
+        if (!cs) return cs;
+        const updated = cs.map((c) => (c.id === activeId ? { ...c, lastText: saved.text, lastSenderName: saved.senderName, lastAt: saved.at } : c));
+        return [...updated].sort((a, b) => (b.lastAt ?? '').localeCompare(a.lastAt ?? ''));
+      });
     } catch (err) {
-      showToast(`Message not sent: ${errorMessage(err)}`, 'error');
+      showToast(`Not sent: ${errorMessage(err)}`, 'error');
+    } finally {
+      setSending(false);
     }
   };
 
-  const handleApplyTemplate = (tpl: string) => {
-    setInputText(`Hello, this is ${user?.name ?? 'your doctor'}. Regarding your ${tpl.toLowerCase()}, please review and follow up.`);
+  const startChat = async (ids: string[], title?: string) => {
+    try {
+      const conv = await staffChatService.open(ids, title);
+      setConvs((cs) => (cs?.some((c) => c.id === conv.id) ? cs : [conv, ...(cs ?? [])]));
+      openConv(conv.id);
+      setPicker(false);
+    } catch (err) {
+      showToast(errorMessage(err), 'error');
+    }
   };
 
-  if (!activeThread) {
-    return <div className="page-scroll-body">{loading ? 'Loading messages...' : <p className="data-empty">No conversations yet.</p>}</div>;
-  }
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return (convs ?? []).filter((c) => !q || c.title.toLowerCase().includes(q) || c.members.some((m) => m.name.toLowerCase().includes(q)));
+  }, [convs, query]);
 
-  const isPatient = activeThread.category === 'Patient';
-  // Patient threads link to the patient record by UHID; show only what that record says.
-  const contactPatient = isPatient ? patients.find(p => p.uhid === activeThread.uhid) : undefined;
-  const uhid = activeThread.uhid;
-  const age = activeThread.age ?? contactPatient?.age;
-  const gender = activeThread.gender || contactPatient?.gender;
+  const subtitleOf = (c: StaffConversation) => {
+    if (c.isGroup) return `${c.members.length} people`;
+    const other = c.members.find((m) => m.id !== me);
+    return [roleLabel(other?.role ?? ''), other?.department].filter(Boolean).join(' · ');
+  };
 
   return (
-    <div className="page-scroll-body" style={{ height: '100%' }}>
+    <div className="page-scroll-body">
       <ScreenHeader
         title="Messages"
-        subtitle="Secure communication with patients, staff and departments"
+        subtitle="Talk to doctors, nurses and the team. Tag a patient so they can open the record in one click."
         actions={
-          <button className="btn-primary" style={{ padding: '0 26px 0 24px', gap: 10 }} onClick={() => showToast('New secure conversation dialog opened')}>
-            <SquarePen size={18} />
-            <span>New Message</span>
+          <button className="btn-primary" onClick={() => setPicker(true)}>
+            <MessageSquarePlus size={17} />
+            <span>New message</span>
           </button>
         }
       />
 
-      {/* Page tabs */}
-      <div className="page-tabs" style={{ gap: 4, marginTop: -6 }}>
-        {PAGE_TABS.map(t => {
-          const active = activeTab === t.label;
-          return (
-            <button
-              key={t.label}
-              className={`page-tab-btn${active ? ' active' : ''}`}
-              style={{ height: 42, padding: '0 18px', gap: 8, backgroundColor: active ? undefined : 'transparent' }}
-              onClick={() => setActiveTab(t.label)}
-            >
-              <span>{t.label}</span>
-              {t.badge && (
-                <span style={{ minWidth: 18, height: 18, borderRadius: 9, backgroundColor: 'var(--red-rose)', color: '#fff', fontSize: 11, fontWeight: 600, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
-                  {t.badge}
+      <div className={`chat-shell${activeId ? ' has-active' : ''}`}>
+        {/* Conversation list */}
+        <aside className="chat-list" aria-label="Conversations">
+          <div className="chat-search">
+            <Search size={16} />
+            <input placeholder="Search people or groups" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Search conversations" />
+          </div>
+          <div className="chat-list-rows">
+            {convs === null && !listError && <p className="chat-empty-note">Loading…</p>}
+            {listError && <p className="chat-empty-note">Could not load: {listError}</p>}
+            {convs && !convs.length && (
+              <div className="chat-empty-note">
+                <p>No conversations yet.</p>
+                <button className="btn-outline-blue" onClick={() => setPicker(true)}>
+                  Start one
+                </button>
+              </div>
+            )}
+            {filtered.map((c) => (
+              <button key={c.id} className={`chat-row${c.id === activeId ? ' active' : ''}`} onClick={() => openConv(c.id)}>
+                {c.isGroup ? (
+                  <span className="chat-group-icon">
+                    <Users size={20} />
+                  </span>
+                ) : (
+                  <Avatar name={c.title} size={42} />
+                )}
+                <span className="chat-row-main">
+                  <span className="chat-row-top">
+                    <b>{c.title}</b>
+                    <small>{timeOf(c.lastAt)}</small>
+                  </span>
+                  <span className="chat-row-sub">{c.lastText ? `${c.lastSenderName === user?.name ? 'You: ' : c.isGroup ? `${c.lastSenderName.split(' ')[0]}: ` : ''}${c.lastText}` : subtitleOf(c)}</span>
                 </span>
-              )}
-            </button>
-          );
-        })}
+                {c.unread > 0 && <span className="chat-unread">{c.unread}</span>}
+              </button>
+            ))}
+          </div>
+        </aside>
+
+        {/* Open conversation */}
+        <section className="chat-pane" aria-label="Conversation">
+          {!active ? (
+            <div className="chat-placeholder">
+              <MessageSquarePlus size={40} />
+              <h3>Choose a conversation</h3>
+              <p>Or start a new one with a colleague.</p>
+              <button className="btn-primary" onClick={() => setPicker(true)}>
+                New message
+              </button>
+            </div>
+          ) : (
+            <>
+              <header className="chat-pane-head">
+                <button className="chat-back" aria-label="Back to conversations" onClick={() => openConv(null)}>
+                  <ArrowLeft size={18} />
+                </button>
+                {active.isGroup ? (
+                  <span className="chat-group-icon">
+                    <Users size={20} />
+                  </span>
+                ) : (
+                  <Avatar name={active.title} size={42} />
+                )}
+                <div>
+                  <h3>{active.title}</h3>
+                  <p>{active.isGroup ? active.members.map((m) => m.name).join(', ') : subtitleOf(active)}</p>
+                </div>
+              </header>
+
+              <div className="chat-messages">
+                {loadingMsgs && <p className="chat-empty-note">Loading…</p>}
+                {!loadingMsgs && !msgs.length && <p className="chat-empty-note">No messages yet. Say hello.</p>}
+                {msgs.map((m, i) => {
+                  const mine = m.senderId === me;
+                  const newDay = i === 0 || dayOf(msgs[i - 1].at) !== dayOf(m.at);
+                  const showName = !mine && active.isGroup && (i === 0 || msgs[i - 1].senderId !== m.senderId || newDay);
+                  return (
+                    <React.Fragment key={m.id}>
+                      {newDay && <div className="chat-day">{dayOf(m.at)}</div>}
+                      <div className={`chat-bubble-row${mine ? ' mine' : ''}`}>
+                        <div className="chat-bubble">
+                          {showName && <span className="chat-sender">{m.senderName}</span>}
+                          {m.uhid && (
+                            <button
+                              className="chat-patient-chip"
+                              title="Open this patient's consultation"
+                              onClick={() => {
+                                const p = patients.find((x) => x.uhid === m.uhid);
+                                if (p) navigateToPatientScreen('consultation', p);
+                                else showToast('That patient is not in your list.', 'info');
+                              }}
+                            >
+                              <UserRound size={13} />
+                              {m.patientName} · {m.uhid}
+                            </button>
+                          )}
+                          <span className="chat-text">{m.text}</span>
+                          <span className="chat-time">{timeOf(m.at)}</span>
+                        </div>
+                      </div>
+                    </React.Fragment>
+                  );
+                })}
+                <div ref={endRef} />
+              </div>
+
+              <footer className="chat-compose">
+                <select className="form-select chat-tag" value={tagUhid} onChange={(e) => setTagUhid(e.target.value)} aria-label="Tag a patient">
+                  <option value="">Tag patient (optional)</option>
+                  {patients.map((p) => (
+                    <option key={p.uhid} value={p.uhid}>
+                      {p.name} · {p.uhid}
+                    </option>
+                  ))}
+                </select>
+                <textarea
+                  className="chat-input"
+                  rows={1}
+                  placeholder="Type a message. Enter to send, Shift+Enter for a new line"
+                  value={text}
+                  onChange={(e) => setText(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' && !e.shiftKey) {
+                      e.preventDefault();
+                      void send();
+                    }
+                  }}
+                  maxLength={2000}
+                  aria-label="Message"
+                />
+                <button className="btn-primary chat-send" onClick={() => void send()} disabled={!text.trim() || sending} aria-label="Send">
+                  <Send size={18} />
+                </button>
+              </footer>
+            </>
+          )}
+        </section>
       </div>
 
-      {/* 3-column layout: thread list | conversation | contact info */}
-      <div
-        className="ws-3 msg-ws"
-        style={{
-          ...ws3('300px', '300px', 'minmax(290px, 371fr) minmax(0, 543fr) minmax(280px, 347fr)'),
-          gap: 14,
-          flex: 1,
-          minHeight: 600,
-          marginTop: -9,
-          marginBottom: 14,
-        }}
-      >
-        {/* ===== Left: thread list ===== */}
-        <div className="medios-card" style={{ padding: 0, display: 'flex', flexDirection: 'column', minHeight: 0, overflow: 'hidden' }}>
-          <div style={{ display: 'flex', gap: 8, padding: '15px 6px 0 2px' }}>
-            <div style={{ position: 'relative', flex: 1 }}>
-              <Search size={17} className="search-icon-left" style={{ left: 13 }} />
-              <input
-                type="text"
-                className="global-search-input"
-                style={{ height: 38, paddingLeft: 40, paddingRight: 12, fontSize: 12.5 }}
-                placeholder="Search messages..."
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-              />
-            </div>
-            <button className="icon-btn" style={{ width: 38, height: 38, color: 'var(--blue-text)' }} onClick={() => showToast('Message filters opened')} aria-label="Filter messages">
-              <Filter size={17} />
-            </button>
-          </div>
+      {picker && <PeoplePicker onClose={() => setPicker(false)} onStart={startChat} />}
+    </div>
+  );
+};
 
-          <div className="card-tabs" style={{ borderBottom: 'none', justifyContent: 'space-between', padding: '0 14px 0 0', marginTop: 7 }}>
-            {FILTERS.map(filter => (
-              <button
-                key={filter}
-                className={`card-tab-btn${filterPill === filter ? ' active' : ''}`}
-                style={{ height: 38, padding: '0 20px', minWidth: 0, flexShrink: 1, color: filterPill === filter ? undefined : 'var(--text-primary)' }}
-                onClick={() => setFilterPill(filter)}
-              >
-                {filter === 'Unread' ? `Unread (${threads.filter(t => t.unreadCount > 0).length})` : filter}
-              </button>
-            ))}
-          </div>
+/** Choose one colleague for a one-to-one chat, or several (with a name) for a group. */
+const PeoplePicker: React.FC<{ onClose: () => void; onStart: (ids: string[], title?: string) => void }> = ({ onClose, onStart }) => {
+  const [people, setPeople] = useState<StaffPerson[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [q, setQ] = useState('');
+  const [role, setRole] = useState('');
+  const [picked, setPicked] = useState<string[]>([]);
+  const [title, setTitle] = useState('');
 
-          <div style={{ flex: 1, overflowY: 'auto', marginTop: 6 }}>
-            {filteredThreads.length === 0 ? (
-              <div style={{ padding: 16, textAlign: 'center', color: 'var(--text-muted)', fontSize: 'var(--fs-sm)' }}>
-                No messages found
-              </div>
-            ) : (
-              filteredThreads.map((th, idx) => {
-                const isSelected = activeThread.id === th.id;
-                const unread = th.unreadCount > 0;
-                const nextSelected = filteredThreads[idx + 1]?.id === activeThread.id;
-                return (
-                  <div
-                    key={th.id}
-                    onClick={() => setSelectedThreadId(th.id)}
-                    style={{
-                      height: 71,
-                      padding: '0 14px',
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: 10,
-                      cursor: 'pointer',
-                      backgroundColor: isSelected ? 'var(--blue-light)' : undefined,
-                      boxShadow: isSelected ? 'inset 2px 0 0 var(--blue-primary), inset -2px 0 0 var(--blue-primary)' : undefined,
-                      position: 'relative',
-                    }}
-                  >
-                    <ThreadAvatar name={th.contactName} size={44} />
-                    <div style={{ flex: 1, minWidth: 0, marginLeft: 4 }}>
-                      <div style={{ fontSize: 15, fontWeight: 600, color: 'var(--text-primary)', lineHeight: '20px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                        {th.contactName}
-                      </div>
-                      <div style={{ fontSize: 13.3, color: 'var(--text-secondary)', lineHeight: '20px', marginTop: 2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                        {th.preview}
-                      </div>
-                      {unread && (
-                        <div style={{ marginTop: 1 }}>
-                          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 12, lineHeight: '16px', padding: '0 4px', borderRadius: 4, ...CHIP_STYLE[th.category] }}>
-                            {th.category === 'Patient' && <HouseHeart size={12} strokeWidth={2.6} />}
-                            {th.category}
-                          </span>
-                        </div>
-                      )}
-                    </div>
-                    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 7, alignSelf: 'flex-start', paddingTop: unread ? 7 : 13, flexShrink: 0 }}>
-                      <span style={{ fontSize: 13.5, color: 'var(--text-primary)', lineHeight: '18px' }}>{th.time}</span>
-                      {unread ? (
-                        <span style={{ minWidth: 20, height: 20, borderRadius: 10, backgroundColor: 'var(--red-rose)', color: '#fff', fontSize: 11.5, fontWeight: 600, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
-                          {th.unreadCount}
-                        </span>
-                      ) : (
-                        <CategoryChip category={th.category} />
-                      )}
-                    </div>
-                    {!isSelected && !nextSelected && idx < filteredThreads.length - 1 && (
-                      <span style={{ position: 'absolute', left: 14, right: 14, bottom: 0, height: 1, backgroundColor: 'var(--border-subtle)' }} />
-                    )}
-                  </div>
-                );
-              })
-            )}
-          </div>
+  useEffect(() => {
+    staffChatService.people().then(setPeople).catch((err) => setError(errorMessage(err)));
+  }, []);
+
+  const roles = [...new Set((people ?? []).map((p) => p.role))];
+  const shown = (people ?? []).filter(
+    (p) => (!role || p.role === role) && (!q.trim() || `${p.name} ${p.department}`.toLowerCase().includes(q.trim().toLowerCase()))
+  );
+  const toggle = (id: string) => setPicked((ids) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]));
+
+  return (
+    <div className="modal-overlay" role="dialog" aria-modal="true" aria-label="New message" onClick={onClose}>
+      <div className="modal-card chat-picker" onClick={(e) => e.stopPropagation()}>
+        <div className="modal-header">
+          <h3>New message</h3>
+          <button className="icon-btn" aria-label="Close" onClick={onClose}>
+            <X size={18} />
+          </button>
         </div>
-
-        {/* ===== Center: conversation ===== */}
-        <div className="medios-card" style={{ padding: 0, display: 'flex', flexDirection: 'column', minHeight: 0, overflow: 'hidden' }}>
-          {/* Conversation header */}
-          <div style={{ padding: '14px 10px 13px 14px', borderBottom: '1px solid var(--border-subtle)', display: 'flex', alignItems: 'flex-start', flexWrap: 'wrap', gap: 12 }}>
-            <ThreadAvatar name={activeThread.contactName} size={54} />
-            <div style={{ flex: '1 1 180px', minWidth: 0, paddingTop: 1, overflow: 'hidden' }}>
-              <div style={{ fontSize: 15, fontWeight: 600, color: 'var(--text-primary)', lineHeight: '22px' }}>{activeThread.contactName}</div>
-              <div style={{ fontSize: 12.5, color: 'var(--text-secondary)', display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: 7, lineHeight: '20px', whiteSpace: 'nowrap' }}>
-                {isPatient ? (
-                  <>
-                    {age !== undefined && <span>{age} years</span>}
-                    {gender && (
-                      <>
-                        <span style={S.sep} />
-                        <span>{gender}</span>
-                      </>
-                    )}
-                    {uhid && (
-                      <>
-                        <span style={S.sep} />
-                        <span>UHID: {uhid}</span>
-                      </>
-                    )}
-                  </>
-                ) : (
-                  <>
-                    <span>{activeThread.category === 'Department' || activeThread.category === 'Admin' ? 'Department' : 'Staff'} channel</span>
-                    <span style={S.sep} />
-                    <span>St. Mary&apos;s Hospital</span>
-                  </>
-                )}
-              </div>
-              {activeThread.condition && (
-                <div style={{ fontSize: 12.5, color: 'var(--text-secondary)', display: 'flex', alignItems: 'center', gap: 6, lineHeight: '20px' }}>
-                  <Phone size={13} color="var(--blue-text)" strokeWidth={2.4} style={{ flexShrink: 0 }} />
-                  <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{activeThread.condition}</span>
-                </div>
-              )}
+        <div className="modal-body">
+          <p className="chat-picker-hint">Pick one person to chat, or several to make a group.</p>
+          <div className="chat-picker-filters">
+            <div className="chat-search">
+              <Search size={16} />
+              <input autoFocus placeholder="Search name or department" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search colleagues" />
             </div>
-
-            <div style={{ display: 'flex', alignItems: 'center', gap: 3, paddingTop: 4, flexShrink: 0, marginLeft: 'auto' }}>
-              {activeThread.online && (
-                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, height: 23, padding: '0 9px', borderRadius: 4, backgroundColor: 'var(--green-light)', color: 'var(--green-dark)', fontSize: 12, marginRight: 6, alignSelf: 'flex-start', marginTop: 6 }}>
-                  <span style={{ width: 7, height: 7, borderRadius: '50%', backgroundColor: 'var(--green-emerald)' }} />
-                  Online
-                </span>
-              )}
-              <button style={{ width: 30, height: 36, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', color: 'var(--blue-text)' }} onClick={() => showToast('Starting voice consultation call')} aria-label="Voice call">
-                <Phone size={19} strokeWidth={2.2} />
-              </button>
-              <button style={{ width: 34, height: 36, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', color: 'var(--blue-text)' }} onClick={() => showToast('Opening video telemedicine conference')} aria-label="Video call">
-                <Video size={21} strokeWidth={2.2} />
-              </button>
-              <button className="icon-btn" style={{ width: 34, height: 36, marginLeft: 2, color: 'var(--blue-text)' }} onClick={() => showToast('Conversation options')} aria-label="More options">
-                <MoreVertical size={17} />
-              </button>
-            </div>
-          </div>
-
-          {/* Messages */}
-          <div ref={chatBodyRef} style={{ flex: 1, padding: '14px 14px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 14 }}>
-            {activeThread.messages.map((msg) => {
-              const isDoctor = msg.sender === 'doctor';
-              const read = msg.status === 'read';
-
-              if (msg.attachment) {
-                return (
-                  <div
-                    key={msg.id}
-                    style={{
-                      alignSelf: isDoctor ? 'flex-end' : 'flex-start',
-                      width: 334,
-                      maxWidth: '80%',
-                      border: '1px solid var(--border-color)',
-                      borderRadius: 8,
-                      backgroundColor: 'var(--bg-card-raised)',
-                      padding: '12px 14px 8px 14px',
-                    }}
-                  >
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
-                      <span style={{ width: 34, height: 34, borderRadius: 6, backgroundColor: 'var(--blue-light)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                        {msg.attachment.type === 'pdf' ? <PdfIcon size={20} /> : <ImageIcon size={20} color="var(--blue-text)" strokeWidth={2.2} />}
-                      </span>
-                      <div style={{ flex: 1, minWidth: 0 }}>
-                        <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--text-primary)', lineHeight: '20px' }}>{msg.attachment.name}</div>
-                        <div style={{ fontSize: 12, color: 'var(--text-muted)', lineHeight: '18px' }}>{msg.attachment.size}</div>
-                      </div>
-                      <button className="icon-btn" style={{ color: 'var(--blue-text)', alignSelf: 'flex-start' }} onClick={() => showToast('Downloaded blood pressure chart image')} aria-label="Download attachment">
-                        <Download size={16} strokeWidth={2.4} />
-                      </button>
-                    </div>
-                    <div style={{ ...S.bubbleTime, textAlign: 'right', marginTop: 2 }}>{msg.time}</div>
-                  </div>
-                );
-              }
-
-              const inline = isInline(msg.text);
-              return (
-                <div
-                  key={msg.id}
-                  style={{
-                    alignSelf: isDoctor ? 'flex-end' : 'flex-start',
-                    maxWidth: isDoctor ? 'min(418px, 84%)' : 'min(440px, 86%)',
-                    minWidth: inline || !isDoctor ? undefined : 'min(385px, 84%)',
-                    backgroundColor: isDoctor ? 'var(--blue-light)' : 'var(--bg-subtle)',
-                    borderRadius: 8,
-                    padding: inline ? '9px 14px' : isDoctor ? '9px 14px 7px 14px' : '9px 17px 7px 14px',
-                    display: inline ? 'flex' : 'block',
-                    alignItems: 'baseline',
-                    gap: 18,
-                  }}
-                >
-                  <div style={{ ...S.bubbleText, paddingRight: isDoctor && !inline ? 26 : 0 }}>{msg.text}</div>
-                  <div
-                    style={{
-                      ...S.bubbleTime,
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: isDoctor && !inline ? 'flex-end' : 'flex-start',
-                      gap: 6,
-                      marginTop: inline ? 0 : 2,
-                    }}
-                  >
-                    <span>{msg.time}</span>
-                    {isDoctor && <CheckCheck size={14} color={read ? 'var(--blue-text)' : 'var(--text-muted)'} />}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-
-          {/* Composer */}
-          <form onSubmit={handleSendMessage} style={{ padding: '12px 20px 14px 14px', borderTop: '1px solid var(--border-subtle)', display: 'flex', alignItems: 'center', gap: 7 }}>
-            <div style={{ height: 44, display: 'flex', alignItems: 'center', border: '1px solid var(--border-color)', borderRadius: 6, padding: '0 6px', flexShrink: 0 }}>
-              <button type="button" style={{ width: 32, height: 32, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', color: 'var(--blue-text)' }} onClick={() => showToast('Attach file / document')} aria-label="Attach file">
-                <Paperclip size={18} />
-              </button>
-              <button type="button" style={{ width: 32, height: 32, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', color: 'var(--blue-text)' }} onClick={() => showToast('Attach image')} aria-label="Attach image">
-                <ImageIcon size={18} />
-              </button>
-            </div>
-            <div style={{ flex: 1, height: 44, display: 'flex', alignItems: 'center', border: '1px solid var(--border-color)', borderRadius: 6, padding: '0 8px 0 12px', minWidth: 0 }}>
-              <input
-                type="text"
-                placeholder="Type a message..."
-                value={inputText}
-                onChange={(e) => setInputText(e.target.value)}
-                style={{ flex: 1, minWidth: 0, border: 'none', outline: 'none', background: 'transparent', fontSize: 14, color: 'var(--text-primary)' }}
-              />
-              <button type="button" style={{ width: 30, height: 30, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', color: 'var(--blue-text)' }} onClick={() => setInputText(t => `${t}🙂`)} aria-label="Insert emoji">
-                <Smile size={20} />
-              </button>
-            </div>
-            <button type="submit" className="btn-primary" style={{ width: 44, height: 44, padding: 0, flexShrink: 0 }} aria-label="Send message">
-              <Send size={18} />
-            </button>
-          </form>
-        </div>
-
-        {/* ===== Right: contact info, files, actions, templates ===== */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 12, minHeight: 0, overflowY: 'auto' }}>
-          {/* Patient Information */}
-          <div className="medios-card" style={{ padding: '12px 12px 14px 14px' }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-              <span style={S.cardTitle}>{isPatient ? 'Patient Information' : 'Contact Information'}</span>
-              <button className="btn-outline-blue btn-sm" style={{ fontSize: 11.5, height: 28, padding: '0 9px', gap: 6 }} onClick={() => (contactPatient ? navigateToPatientScreen('emr', contactPatient) : setActiveScreen('emr'))}>
-                <ClipboardList size={14} />
-                <span>Open EMR</span>
-              </button>
-            </div>
-
-            <div style={{ display: 'flex', gap: 14, alignItems: 'flex-start', marginTop: 2 }}>
-              <ThreadAvatar name={activeThread.contactName} size={72} />
-              <div style={{ paddingTop: 2, paddingLeft: 12, fontSize: 13, color: 'var(--text-secondary)', lineHeight: '20px' }}>
-                <div style={{ fontSize: 15, fontWeight: 600, color: 'var(--text-primary)', lineHeight: '22px', marginBottom: 1 }}>{activeThread.contactName}</div>
-                {isPatient ? (
-                  <>
-                    {uhid && <div>UHID: {uhid}</div>}
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 9 }}>
-                      {age !== undefined && <span>{age} years</span>}
-                      {age !== undefined && gender && <span style={S.sep} />}
-                      {gender && <span>{gender}</span>}
-                    </div>
-                  </>
-                ) : (
-                  <div>{activeThread.category} • Internal</div>
-                )}
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <Phone size={13} color="var(--blue-text)" fill="var(--blue-text)" />
-                  <span>{isPatient ? contactPatient?.phone ?? 'Not on record' : 'Ext. 2104'}</span>
-                </div>
-              </div>
-            </div>
-
-            {!!contactPatient?.conditions.length && (
-              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 12 }}>
-                {contactPatient.conditions.map(c => (
-                  <ConditionBadge key={c} condition={c} />
-                ))}
-              </div>
-            )}
-          </div>
-
-          {/* Recent Files */}
-          <div className="medios-card" style={{ padding: '10px 14px 4px' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
-              <span style={S.cardTitle}>Recent Files</span>
-              <button className="text-link" style={{ fontSize: 12.5, fontWeight: 400 }} onClick={() => showToast('Opening all shared files')}>View All</button>
-            </div>
-            {RECENT_FILES.map((f, i) => (
-              <div
-                key={f.name}
-                onClick={() => showToast(`Opening ${f.name}`)}
-                style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '7px 0', cursor: 'pointer', borderTop: i ? '1px solid var(--border-subtle)' : undefined }}
-              >
-                <span style={{ width: 34, height: 34, borderRadius: 6, backgroundColor: f.kind === 'pdf' ? RED_TILE : 'var(--blue-light)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                  {f.kind === 'pdf' ? <PdfIcon size={20} /> : <ImageIcon size={20} color="var(--blue-text)" strokeWidth={2.2} />}
-                </span>
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ fontSize: 13, color: 'var(--text-primary)', lineHeight: '19px' }}>{f.name}</div>
-                  <div style={{ fontSize: 12, color: 'var(--text-muted)', lineHeight: '17px' }}>{f.meta}</div>
-                </div>
-                <span style={{ fontSize: 13, color: 'var(--text-secondary)', alignSelf: 'flex-start', paddingTop: 2 }}>{f.date}</span>
-              </div>
-            ))}
-          </div>
-
-          {/* Quick Actions */}
-          <div className="medios-card" style={{ padding: '12px 12px 12px 14px' }}>
-            <div style={{ ...S.cardTitle, marginBottom: 10 }}>Quick Actions</div>
-            <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', gap: '8px 10px' }}>
-              {QUICK_ACTIONS.map(({ label, icon: Icon, toast }) => (
-                <button
-                  key={label}
-                  className="btn-outline-blue"
-                  style={{ height: 38, justifyContent: 'flex-start', padding: '0 4px 0 13px', gap: 9, fontSize: 12, fontWeight: 400, borderColor: 'var(--border-strong)', minWidth: 0 }}
-                  onClick={() => showToast(toast)}
-                >
-                  <Icon size={16} style={{ flexShrink: 0 }} />
-                  <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{label}</span>
-                </button>
+            <select className="form-select" value={role} onChange={(e) => setRole(e.target.value)} aria-label="Role">
+              <option value="">Everyone</option>
+              {roles.map((r) => (
+                <option key={r} value={r}>
+                  {roleLabel(r)}
+                </option>
               ))}
-            </div>
+            </select>
           </div>
-
-          {/* Message Templates */}
-          <div className="medios-card" style={{ padding: '12px 14px 12px' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
-              <span style={S.cardTitle}>Message Templates</span>
-              <button className="text-link" style={{ fontSize: 12.5, fontWeight: 400 }} onClick={() => showToast('Opening template library')}>View All</button>
-            </div>
-            {mockMessageTemplates.map((tpl, i) => (
-              <div
-                key={tpl}
-                onClick={() => handleApplyTemplate(tpl)}
-                style={{ height: 32, display: 'flex', alignItems: 'center', gap: 14, padding: '0 12px', cursor: 'pointer', fontSize: 13, color: 'var(--text-primary)', borderTop: i ? '1px solid var(--border-subtle)' : undefined }}
-              >
-                <FileText size={16} color="var(--blue-text)" />
-                <span style={{ flex: 1 }}>{tpl}</span>
-                <ChevronRight size={16} color="var(--blue-text)" strokeWidth={2.4} />
-              </div>
+          <div className="chat-people">
+            {!people && !error && <p className="chat-empty-note">Loading…</p>}
+            {error && <p className="chat-empty-note">{error}</p>}
+            {people && !shown.length && <p className="chat-empty-note">Nobody matches.</p>}
+            {shown.map((p) => (
+              <label key={p.id} className={`chat-person${picked.includes(p.id) ? ' on' : ''}`}>
+                <input type="checkbox" checked={picked.includes(p.id)} onChange={() => toggle(p.id)} />
+                <Avatar name={p.name} size={36} src={p.avatar || undefined} />
+                <span>
+                  <b>{p.name}</b>
+                  <small>{[roleLabel(p.role), p.department].filter(Boolean).join(' · ')}</small>
+                </span>
+              </label>
             ))}
           </div>
+          {picked.length > 1 && (
+            <input className="input-field" placeholder="Group name, e.g. Ward A doctors" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={60} aria-label="Group name" style={{ marginTop: 10 }} />
+          )}
+        </div>
+        <div className="modal-footer">
+          <button className="btn-secondary" onClick={onClose}>
+            Cancel
+          </button>
+          <button className="btn-primary" disabled={!picked.length} onClick={() => onStart(picked, title || undefined)}>
+            {picked.length > 1 ? `Start group (${picked.length})` : 'Start chat'}
+          </button>
         </div>
       </div>
     </div>

@@ -32,14 +32,15 @@ import {
   HeartHandshake,
   ChevronDown,
   Stethoscope,
+  Ambulance,
   type LucideIcon
 } from 'lucide-react';
-import { NURSE_NAV, canUseNursing } from '../nursing/nurseNav';
+import { NURSE_NAV, NURSE_SCREENS, canUseNursing } from '../nursing/nurseNav';
 import { NurseCopilotButton } from '../nursing/NurseCopilot';
 import { useNurseBadges } from '../../hooks/useNursing';
 
 /** Below the nurse workstation, a nurse keeps these of the main list. */
-const NURSE_EXTRA: ScreenId[] = ['beds', 'tasks-alerts', 'messages', 'voice-to-notes', 'settings'];
+const NURSE_EXTRA: ScreenId[] = ['beds', 'ambulance', 'tasks-alerts', 'messages', 'voice-to-notes', 'settings'];
 import { Capsules } from '../common/icons';
 import { BrandMark } from './BrandMark';
 import { canReadLab } from '../../utils/lab';
@@ -51,7 +52,7 @@ import { canReadSupport } from '../../utils/support';
 import { canUseCallAgent } from '../../utils/callAgent';
 
 /** The bed pages, and the roles that cannot open them (as the API). */
-const BED_SCREENS: ScreenId[] = ['beds'];
+const BED_SCREENS: ScreenId[] = ['beds', 'ambulance'];
 const NO_BED_ACCESS = ['pharmacist', 'lab'];
 
 /**
@@ -70,12 +71,39 @@ const AGENT_NAV: { id: ScreenId; label: string; icon: LucideIcon; built: boolean
   { id: 'patient-support-agent', label: 'Patient Support Agent', icon: HeartHandshake, built: true, accent: 'support' }
 ];
 
+/**
+ * A role's own workspace, shown right under Dashboard instead of inside the agent group: a pharmacist's day is the
+ * Pharmacy Agent, a lab technician's the Lab Agent.
+ */
+const PRIMARY: Record<string, { id: ScreenId; label: string; icon: LucideIcon; accent: string }> = {
+  pharmacist: { id: 'pharmacy-agent', label: 'Pharmacy', icon: Pill, accent: 'pharmacy' },
+  lab: { id: 'lab-agent', label: 'Lab Workbench', icon: FlaskRound, accent: 'lab' }
+};
+
+/** Screens a role seldom opens, left out of its list to keep it short. They still open from the header search. */
+const HIDDEN: Record<string, ScreenId[]> = {
+  staff: ['consultation', 'emr', 'medications', 'clinical-guidelines', 'voice-to-notes'],
+  pharmacist: ['appointments', 'queue', 'consultation', 'emr', 'imaging', 'follow-ups', 'voice-to-notes'],
+  lab: ['appointments', 'queue', 'consultation', 'emr', 'prescriptions', 'medications', 'follow-ups', 'clinical-guidelines', 'voice-to-notes']
+};
+
+/** The list in sections, so a person scans a heading instead of thirty rows. */
+const SECTIONS: { title?: string; ids: ScreenId[] }[] = [
+  { ids: ['dashboard'] },
+  { title: 'Patient care', ids: ['patients', 'nurse-home', 'beds', 'appointments', 'queue', 'consultation', 'emr', 'lab-reports', 'imaging', 'prescriptions', 'medications'] },
+  { title: 'Emergency', ids: ['ambulance'] },
+  { title: 'Front office', ids: ['billing', 'follow-ups', 'call-agent'] },
+  { title: 'Team & knowledge', ids: ['tasks-alerts', 'messages', 'hospital-knowledge', 'clinical-guidelines', 'voice-to-notes'] },
+  { ids: ['settings'] }
+];
+
 const GROUP_KEY = 'mediosAgentsGroupCollapsed';
+/** The agent group starts folded, so the day's screens come first; a person who opens it keeps it open. */
 const readCollapsed = () => {
   try {
-    return localStorage.getItem(GROUP_KEY) === '1';
+    return localStorage.getItem(GROUP_KEY) !== '0';
   } catch {
-    return false;
+    return true;
   }
 };
 
@@ -94,7 +122,7 @@ interface SidebarProps {
 }
 
 export const Sidebar: React.FC<SidebarProps> = ({ open, onClose }) => {
-  const { activeScreen, setActiveScreen, unreadMessagesCount, user } = useApp();
+  const { activeScreen, setActiveScreen, unreadMessagesCount, user, patientOrigin } = useApp();
   const navRef = useRef<HTMLElement>(null);
   const [collapsed, setCollapsed] = useState(readCollapsed);
   const toggleGroup = () => {
@@ -110,9 +138,13 @@ export const Sidebar: React.FC<SidebarProps> = ({ open, onClose }) => {
   const role = user?.role ?? '';
   const isNurse = role === 'nurse';
   const nurseBadges = useNurseBadges(isNurse);
+  const primary = PRIMARY[role];
+  const hidden = HIDDEN[role] ?? [];
   // Each agent that has its own read rule uses it (pharmacists see Lab and Pharmacy, lab staff see Lab only); the others keep the bed-pages rule.
   const agentItems = AGENT_NAV.filter((a) =>
-    a.id === 'lab-agent'
+    a.id === primary?.id
+      ? false
+      : a.id === 'lab-agent'
       ? canReadLab(role)
       : a.id === 'pharmacy-agent'
         ? canReadPharmacy(role)
@@ -142,8 +174,10 @@ export const Sidebar: React.FC<SidebarProps> = ({ open, onClose }) => {
     [
       { id: 'dashboard', label: 'Dashboard', icon: LayoutGrid },
       { id: 'patients', label: 'Patients', icon: UsersRound },
-      ...(canUseNursing(user?.role) && user?.role !== 'nurse' ? [{ id: 'nurse-home', label: 'Nursing Station', icon: Stethoscope }] : []),
+      // The nurse workstation in the list is for admin; doctors found it confusing in theirs (it still opens from search).
+      ...(canUseNursing(user?.role) && user?.role === 'admin' ? [{ id: 'nurse-home', label: 'Nursing Station', icon: Stethoscope }] : []),
       { id: 'beds', label: 'Beds & Rooms', icon: BedDouble },
+      { id: 'ambulance', label: 'Ambulance', icon: Ambulance },
       { id: 'appointments', label: 'Appointments', icon: CalendarCheck },
       { id: 'queue', label: 'Token Queue', icon: Ticket },
       { id: 'consultation', label: 'Consultation', icon: UserRoundSearch },
@@ -166,7 +200,10 @@ export const Sidebar: React.FC<SidebarProps> = ({ open, onClose }) => {
     (item) =>
       (!BED_SCREENS.includes(item.id) || !NO_BED_ACCESS.includes(user?.role ?? '')) &&
       (item.id !== 'call-agent' || canUseCallAgent(user?.role)) &&
-      (item.id !== 'billing' || canReadRevenue(user?.role ?? ''))
+      (item.id !== 'billing' || canReadRevenue(user?.role ?? '')) &&
+      !hidden.includes(item.id) &&
+      // A role with its own workspace opens there; the general dashboard would only repeat it.
+      !(primary && item.id === 'dashboard')
   );
 
   const renderItem = (item: NavItem & { soon?: boolean; accent?: string }, isActive: boolean) => {
@@ -180,7 +217,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ open, onClose }) => {
         aria-label={item.soon ? `${item.label}, coming soon` : item.badge ? `${item.label}, ${item.badge} unread` : item.label}
         aria-current={isActive ? 'page' : undefined}
         onClick={() => {
-          setActiveScreen(item.id);
+          setActiveScreen(item.id, { fromNav: true });
           onClose();
         }}
       >
@@ -210,7 +247,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ open, onClose }) => {
             onClick={() => {
               if (!canHub) return toggleGroup();
               if (collapsed) toggleGroup();
-              setActiveScreen('agent-swarm');
+              setActiveScreen('agent-swarm', { fromNav: true });
               onClose();
             }}
           >
@@ -234,7 +271,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ open, onClose }) => {
             </button>
           )}
         </div>
-        <div id="nav-agents-list" className={`nav-group-items${collapsed ? ' is-collapsed' : ''}`}>
+        <div id="nav-agents-list" className={`nav-group-items${collapsed && !inSwarm ? ' is-collapsed' : ''}`}>
           {agentItems.map((a) => renderItem({ id: a.id, label: a.label, icon: a.icon, soon: !a.built, accent: a.accent }, activeScreen === a.id))}
         </div>
       </div>
@@ -266,17 +303,40 @@ export const Sidebar: React.FC<SidebarProps> = ({ open, onClose }) => {
               .map((item) => renderItem(item, activeScreen === item.id))}
           </>
         )}
-        {!isNurse && navItems.map((item) => {
-          const isActive = activeScreen === item.id;
-          // The swarm follows the overview, as in the mockup; it is the hub every other page feeds.
-          const group = item.id === 'dashboard' ? renderGroup() : null;
-          return (
-            <React.Fragment key={item.id}>
-              {renderItem(item, isActive)}
-              {group}
-            </React.Fragment>
-          );
-        })}
+        {!isNurse &&
+          SECTIONS.map((section, si) => {
+            const items = section.ids.map((id) => navItems.find((n) => n.id === id)).filter((n): n is NavItem => !!n);
+            if (si === 0 && primary) {
+              return (
+                <React.Fragment key="home">
+                  {renderItem({ id: primary.id, label: primary.label, icon: primary.icon, accent: primary.accent }, activeScreen === primary.id || activeScreen === 'dashboard')}
+                </React.Fragment>
+              );
+            }
+            if (!items.length) return null;
+            return (
+              <React.Fragment key={section.title ?? si}>
+                {/* The agents sit between the day's work and the team tools. */}
+                {section.title === 'Team & knowledge' && showAgents && (
+                  <>
+                    <div className="nav-section-title">AI agents</div>
+                    {renderGroup()}
+                  </>
+                )}
+                {section.title ? <div className="nav-section-title">{section.title}</div> : si > 0 && <div className="nr-nav-sep" aria-hidden="true" />}
+                {items.map((item) => (
+                  <React.Fragment key={item.id}>
+                    {renderItem(item, patientOrigin ? patientOrigin === item.id : activeScreen === item.id)}
+                    {item.id === 'nurse-home' && NURSE_SCREENS.has(activeScreen) && (
+                      <div className="nav-group-items" role="group" aria-label="Nursing Station">
+                        {NURSE_NAV.slice(1).map((n) => renderItem({ id: n.id, label: n.label, icon: n.icon, accent: 'bed' }, activeScreen === n.id))}
+                      </div>
+                    )}
+                  </React.Fragment>
+                ))}
+              </React.Fragment>
+            );
+          })}
       </nav>
       {isNurse && (
         <div className="nr-sidebar-foot">

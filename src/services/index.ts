@@ -1,5 +1,11 @@
 import {
   AssistContext,
+  StaffPerson,
+  AmbulanceTrip,
+  AmbulanceBase,
+  AmbulanceDispatchInput,
+  StaffConversation,
+  StaffChatMessage,
   AssistResult,
   VoiceNoteLanguage,
   VoiceNoteResult,
@@ -415,6 +421,34 @@ export const messageService = {
     const { unreadCount } = await api<{ unreadCount: number }>('/messages/unread-count');
     return unreadCount;
   }
+};
+
+/** Ambulance dispatch and live tracking (the driver's phone reports through its link, not through here). */
+export const ambulanceService = {
+  base: () => api<AmbulanceBase>('/ambulance/base'),
+  setBase: (body: { lat: number; lng: number; label?: string }) => api<AmbulanceBase>('/ambulance/base', { method: 'PUT', body }),
+  trips: (active = true) => api<AmbulanceTrip[]>('/ambulance/trips', { query: { active: active ? 'true' : undefined } }),
+  trip: (id: string) => api<AmbulanceTrip>(`/ambulance/trips/${enc(id)}`),
+  dispatch: (body: AmbulanceDispatchInput) => api<{ trip: AmbulanceTrip; driverToken: string }>('/ambulance/trips', { method: 'POST', body }),
+  newLink: (id: string) => api<{ driverToken: string }>(`/ambulance/trips/${enc(id)}/link`, { method: 'POST' }),
+  setAlertNumbers: (numbers: string[]) => api<AmbulanceBase>('/ambulance/alert-numbers', { method: 'PUT', body: { numbers } }),
+  testAlert: () => api<{ to: string; status: string; error?: string }[]>('/ambulance/alert-numbers/test', { method: 'POST' }),
+  alerts: () => api<AmbulanceTrip[]>('/ambulance/alerts'),
+  driverStart: (body: { vehicle: string; mode: 'to-hospital' | 'to-scene'; lat: number; lng: number; accuracy?: number; complaint?: string; ageSex?: string; landmark?: string; priority?: string }) =>
+    api<{ trip: AmbulanceTrip; driverToken: string }>('/ambulance/driver-app/start', { method: 'POST', body }),
+  driverResume: () => api<{ trip: AmbulanceTrip; driverToken: string } | null>('/ambulance/driver-app/resume', { method: 'POST' }),
+  ack: (id: string) => api<AmbulanceTrip>(`/ambulance/trips/${enc(id)}/ack`, { method: 'POST' }),
+  setStatus: (id: string, status: AmbulanceTrip['status']) => api<AmbulanceTrip>(`/ambulance/trips/${enc(id)}/status`, { method: 'POST', body: { status } })
+};
+
+/** Staff messaging: one-to-one and group chats between doctors, nurses and the rest of the team. */
+export const staffChatService = {
+  people: () => api<StaffPerson[]>('/messages/staff/people'),
+  conversations: () => api<StaffConversation[]>('/messages/staff/conversations'),
+  open: (memberIds: string[], title?: string) => api<StaffConversation>('/messages/staff/conversations', { method: 'POST', body: { memberIds, title } }),
+  messages: (id: string, since?: string) => api<StaffChatMessage[]>(`/messages/staff/conversations/${enc(id)}/messages`, { query: { since } }),
+  send: (id: string, text: string, uhid?: string) => api<StaffChatMessage>(`/messages/staff/conversations/${enc(id)}/messages`, { method: 'POST', body: { text, uhid } }),
+  read: (id: string) => api<{ ok: boolean }>(`/messages/staff/conversations/${enc(id)}/read`, { method: 'POST' })
 };
 
 // Timeline Service

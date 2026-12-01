@@ -2,6 +2,8 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useApp } from '../../context/appContextCore';
 import {
   ChevronRight,
+  ChevronDown,
+  ArrowLeft,
   Phone,
   Mars,
   Venus,
@@ -11,7 +13,7 @@ import { canReadRevenue } from '../../utils/revenue';
 import { Avatar } from '../common/Avatar';
 import { AllergyIcon } from '../common/icons';
 import { ConditionBadge } from '../common/ConditionBadge';
-import { CLINICAL_TABS, type BannerTab } from './patientTabs';
+import { CLINICAL_TABS, PRIMARY_CLINICAL_TABS, type BannerTab } from './patientTabs';
 
 export type { BannerTab };
 
@@ -46,11 +48,12 @@ export const PatientBanner: React.FC<PatientBannerProps> = ({
   currentSubtab,
   showSubtabs = true
 }) => {
-  const { activePatient, activeScreen, setActiveScreen, user } = useApp();
+  const { activePatient, activeScreen, setActiveScreen, user, patientOrigin } = useApp();
   // The Billing tab is for the desk only (the API refuses the rest).
   const tabs = canReadRevenue(user?.role ?? '') ? allTabs : allTabs.filter((t) => t.id !== 'billing');
   const tabsRef = useRef<HTMLDivElement>(null);
   const [canScrollTabs, setCanScrollTabs] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
 
   // Show the "›" affordance (as in the Consultation design) only while tabs overflow.
   useEffect(() => {
@@ -78,8 +81,14 @@ export const PatientBanner: React.FC<PatientBannerProps> = ({
 
   const selectedTab = (activeTab ?? currentSubtab ?? activeScreen).toLowerCase();
   const GenderIcon = activePatient.gender === 'Female' ? Venus : Mars;
+  // The clinical set shows its main tabs in the bar (plus the open one) and the rest under "More".
+  const isClinical = allTabs === CLINICAL_TABS;
+  const inBar = (t: BannerTab) => !isClinical || PRIMARY_CLINICAL_TABS.includes(t.id) || t.id.toLowerCase() === selectedTab;
+  const barTabs = tabs.filter(inBar);
+  const moreTabs = tabs.filter((t) => !inBar(t));
 
   const handleTabClick = (tab: BannerTab) => {
+    setMoreOpen(false);
     if (tab.screen && tab.screen !== activeScreen) {
       setActiveScreen(tab.screen);
     } else {
@@ -87,8 +96,18 @@ export const PatientBanner: React.FC<PatientBannerProps> = ({
     }
   };
 
+  // Where this trip through the patient's tabs began, so a doctor can go straight back.
+  const originLabel = patientOrigin && patientOrigin !== activeScreen ? (CLINICAL_TABS.find((t) => t.screen === patientOrigin)?.label ?? null) : null;
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+      {originLabel && patientOrigin && (
+        <button className="patient-back-btn" onClick={() => setActiveScreen(patientOrigin)}>
+          <ArrowLeft size={16} strokeWidth={2.2} />
+          <span>Back to {originLabel}</span>
+          <span className="patient-back-who">· {activePatient.name}</span>
+        </button>
+      )}
       <div className="patient-banner-card">
         {/* Identity */}
         <div className="patient-banner-left">
@@ -152,7 +171,7 @@ export const PatientBanner: React.FC<PatientBannerProps> = ({
       {showSubtabs && tabs.length > 0 && (
         <div className="subtabs-wrap">
           <div className="secondary-subtabs-bar" ref={tabsRef}>
-            {tabs.map((tab) => {
+            {barTabs.map((tab) => {
               const Icon = tab.icon;
               return (
                 <button
@@ -166,6 +185,35 @@ export const PatientBanner: React.FC<PatientBannerProps> = ({
               );
             })}
           </div>
+          {moreTabs.length > 0 && (
+            <div className="subtabs-more">
+              <button
+                className="subtab-pill-btn"
+                aria-haspopup="menu"
+                aria-expanded={moreOpen}
+                onClick={() => setMoreOpen((o) => !o)}
+              >
+                <span>More</span>
+                <ChevronDown size={15} strokeWidth={2} />
+              </button>
+              {moreOpen && (
+                <>
+                  <div className="subtabs-more-scrim" onClick={() => setMoreOpen(false)} />
+                  <div className="subtabs-more-menu" role="menu">
+                    {moreTabs.map((tab) => {
+                      const Icon = tab.icon;
+                      return (
+                        <button key={tab.id} role="menuitem" onClick={() => handleTabClick(tab)}>
+                          <Icon size={16} strokeWidth={1.9} />
+                          <span>{tab.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </>
+              )}
+            </div>
+          )}
           {canScrollTabs && (
             <button
               className="subtabs-scroll-btn"
